@@ -15,6 +15,7 @@ const doubanHasKey = ref(false)
 const headless = ref(true)
 const autoPublish = ref(false)
 const uploadHeadless = ref(true)
+const detailUploadWaitMs = ref(10000)
 
 onMounted(async () => {
   if (store.priceStrategy) {
@@ -28,6 +29,7 @@ onMounted(async () => {
   headless.value = store.config.headless !== undefined ? store.config.headless : true
   autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
   uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
+  detailUploadWaitMs.value = store.config.upload?.detail_upload_wait_ms ?? 10000
 
   try {
     const doubanConfig = await store.fetchDoubanConfig()
@@ -152,6 +154,7 @@ async function saveUploadConfig() {
   try {
     await store.updateConfig('upload_headless', uploadHeadless.value)
     await store.updateConfig('auto_publish', autoPublish.value)
+    await store.updateConfig('upload.detail_upload_wait_ms', parseInt(detailUploadWaitMs.value))
     alert('上传配置保存成功')
   } catch (e) {
     alert('保存失败：' + e.message)
@@ -338,7 +341,18 @@ async function saveUploadConfig() {
           <p class="text-xs text-gray-500 mt-1 ml-8">勾选后自动提交发布，否则需要手动点击发布按钮</p>
         </div>
 
-        <div class="flex gap-3">
+                <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">详情图上传等待时间 (ms)</label>
+          <input
+            v-model="detailUploadWaitMs"
+            type="number"
+            min="0"
+            step="500"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+          />
+          <p class="text-xs text-gray-500 mt-1">自动发布模式下，详情图上传后等待时间，默认 10000ms</p>
+        </div>
+<div class="flex gap-3">
           <button
             @click="saveUploadConfig"
             :disabled="saving"
@@ -406,3 +420,6 @@ async function saveUploadConfig() {
     </div>
   </div>
 </template>
+
+
+

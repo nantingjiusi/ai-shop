@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 from pathlib import Path
 
@@ -65,3 +65,5 @@ class ConfigManager:
         return round(new_price, 2)
 
 config_manager = ConfigManager()
+
+
