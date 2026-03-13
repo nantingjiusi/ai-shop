@@ -38,6 +38,6 @@
     "鞋靴": "200030000"
   },
   "headless": false,
-  "auto_publish": true,
+  "auto_publish": false,
   "upload_headless": false
 }

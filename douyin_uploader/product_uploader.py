@@ -6,7 +6,6 @@ from browser_client import DouyinBrowser
 from config_manager import config_manager
 from title_generator import DoubanTitleGenerator, get_ocr_texts_from_json, DoubanAPIError
 from logger import upload_logger
-
 class ProductUploader:
     def __init__(self, debug_mode=False, auto_publish=False):
         self.upload_url = "https://fxg.jinritemai.com/ffa/g/create"
@@ -17,7 +16,6 @@ class ProductUploader:
         self.title_generator = DoubanTitleGenerator()
         self.debug_mode = debug_mode
         self.auto_publish = auto_publish
-
     async def wait_for_user(self, step_name: str):
         upload_logger.log_operation(f"等待用户操作: {step_name}", level='info')
         if not self.debug_mode:
@@ -27,7 +25,6 @@ class ProductUploader:
         print("请手动完成操作，然后按回车继续...")
         print(f"{'='*50}\n")
         input()
-
     async def upload_single_product(self, json_path: str, browser: DouyinBrowser) -> Dict:
         product_name = Path(json_path).parent.name
         
@@ -94,8 +91,8 @@ class ProductUploader:
             return str(screenshot_path)
         except Exception as e:
             print(f"保存截图失败: {e}")
+            fabric_block = fabric_section
             return ""
-
     FABRIC_ALIASES = {
         '莱赛尔': '莱赛尔纤维',
         '莱赛尔纤维': '莱赛尔纤维',
@@ -114,7 +111,6 @@ class ProductUploader:
         '麻': '麻',
         '亚麻': '麻',
     }
-
     def _normalize_fabric_name(self, name: str) -> str:
         if not name:
             return ""
@@ -123,27 +119,34 @@ class ProductUploader:
             if alias in name:
                 return standard
         return name
-
     async def _fill_fabric_composition(self, browser, fabric_list: list):
         if not fabric_list or len(fabric_list) == 0:
             print("没有面料数据")
             return
-        
+
         await asyncio.sleep(0.5)
-        
+
         fabric_count = len(fabric_list)
-        
+
         try:
             fabric_section = browser.page.locator('[id="goodsEditScrollContainer-基础信息"]')
-            
+
             fabric_tab = fabric_section.get_by_text("面料材质", exact=True)
             if await fabric_tab.count() > 0:
                 await fabric_tab.click()
                 print("已点击面料材质标签")
                 await asyncio.sleep(1.5)
+
+            # 优先通过“面料材质”文本锁定区域，避免误选到其他下拉
+            fabric_block = fabric_section.locator(
+                "xpath=.//*[contains(text(),'面料材质')]/ancestor::*[contains(@class,'styles_item') or contains(@class,'categoryPropertiesItem') or contains(@class,'measureContainer') or contains(@class,'measureTemplate')][1]"
+            )
+            if await fabric_block.count() == 0:
+                fabric_block = fabric_section
         except Exception as e:
             print(f"点击面料材质标签失败: {e}")
-        
+            fabric_block = fabric_section
+
         for i, fabric_item in enumerate(fabric_list):
             if isinstance(fabric_item, dict):
                 fabric_name = fabric_item.get('name', '')
@@ -157,52 +160,51 @@ class ProductUploader:
                 continue
 
             normalized_name = self._normalize_fabric_name(fabric_name)
-            
             print(f"\n>>> 属性: 面料 -> {normalized_name} ({fabric_percent}%)")
 
             try:
-                fabric_section = browser.page.locator('[id="goodsEditScrollContainer-基础信息"]')
-                
-                fabric_area = fabric_section.locator('[class*="measureContainer"], [class*="measureTemplate"]').filter(has_text="添加材质")
-                
-                if await fabric_area.count() == 0:
-                    fabric_area = fabric_section.locator('[class*="measureContainer"], [class*="measureTemplate"]').filter(has_text="水洗标")
-                
-                if await fabric_area.count() == 0:
-                    fabric_area = fabric_section.locator('[class*="measureContainer"], [class*="measureTemplate"]').filter(has_text="%")
-                
+                # 仅在面料材质区域内查找“行容器”，避免误选到其他下拉
+                fabric_rows = fabric_block.locator(
+                    "xpath=.//div[(contains(@class,'measureContainer') or contains(@class,'measureTemplate') or contains(@class,'styles_item'))"
+                    " and .//input[@type='search' and starts-with(@id,'rc_select_')]]"
+                )
+                select_inputs = fabric_rows.locator("input[type=\"search\"][id^=\"rc_select_\"]")
+
                 expected_count = i + 1
-                for wait_attempt in range(10):
-                    area_count = await fabric_area.count()
+                max_add = 3
+                for attempt in range(max_add + 1):
+                    area_count = await select_inputs.count()
                     if area_count >= expected_count:
                         break
-                    print(f"  等待面料区域出现... ({area_count}/{expected_count})")
-                    await asyncio.sleep(0.5)
-                
-                area_count = await fabric_area.count()
-                print(f"  找到 {area_count} 个面料区域")
-                
-                if area_count == 0:
-                    print("  未找到面料区域")
+                    print(f"  当前面料选择框不足，尝试添加: ({area_count}/{expected_count})")
+                    try:
+                        add_btn = fabric_block.get_by_role("button", name="添加材质")
+                        if await add_btn.count() == 0:
+                            print("  未找到添加材质按钮，停止补齐")
+                            break
+                        await add_btn.click()
+                        print("  已点击添加材质按钮")
+                        await asyncio.sleep(1.5)
+                    except Exception as e:
+                        print(f"  点击添加材质失败: {e}")
+                        break
+
+                area_count = await select_inputs.count()
+                print(f"  找到 {area_count} 个面料选择框")
+                if area_count < expected_count:
+                    print(f"  面料选择框数量不足（需要{expected_count}，当前{area_count}），跳过该项")
                     continue
-                
-                current_area = fabric_area.nth(i) if i < area_count else fabric_area.last
-                
-                fabric_selector = current_area.locator('[id^="rc_select_"][type="search"]').first
-                
-                if await fabric_selector.count() == 0:
-                    print("  未找到面料选择框")
-                    continue
-                
+
+                fabric_selector = select_inputs.nth(i)
                 sel_id = await fabric_selector.get_attribute('id')
                 print(f"  使用选择框ID: {sel_id}")
-                
+
                 await fabric_selector.click()
                 await asyncio.sleep(0.5)
-                
+
                 await fabric_selector.fill(normalized_name)
                 await asyncio.sleep(1)
-                
+
                 dropdown = browser.page.locator('.ecom-g-select-dropdown')
                 dropdown_visible = False
                 for _ in range(5):
@@ -210,11 +212,11 @@ class ProductUploader:
                         dropdown_visible = True
                         break
                     await asyncio.sleep(0.3)
-                
+
                 if dropdown_visible:
                     options = await dropdown.locator('.ecom-g-select-item').all()
                     print(f"  找到 {len(options)} 个下拉选项")
-                    
+
                     selected = False
                     for option in options:
                         option_text = await option.text_content()
@@ -226,7 +228,7 @@ class ProductUploader:
                             await asyncio.sleep(0.3)
                             print(f"<<< 已选择: 面料 -> {normalized_name}")
                             break
-                    
+
                     if not selected:
                         for option in options:
                             option_text = await option.text_content()
@@ -240,11 +242,9 @@ class ProductUploader:
                                     break
                             if selected:
                                 break
-                    
-                    if not selected and options:
-                        print(f"  未找到精确匹配，选择第一个选项")
-                        await options[0].click()
-                        await asyncio.sleep(0.3)
+
+                    if not selected:
+                        print("  未找到匹配项，不自动选择")
                 else:
                     print("  下拉框未出现，按Enter确认")
                     await browser.page.keyboard.press("Enter")
@@ -252,10 +252,9 @@ class ProductUploader:
 
                 if fabric_percent is not None:
                     try:
-                        percent_input = current_area.locator('input[type="text"]').first
-                        if await percent_input.count() == 0:
-                            percent_input = current_area.locator('input:not([type="search"])').first
-                        
+                        # 优先在当前行内找百分比输入
+                        percent_input = fabric_rows.nth(i).locator("input[type=\"text\"]:not([type=\"search\"])"
+                        ).first
                         if await percent_input.count() > 0:
                             await percent_input.fill(str(fabric_percent))
                             print(f"<<< 已填写: 面料含量 -> {fabric_percent}%")
@@ -270,21 +269,8 @@ class ProductUploader:
 
                 await asyncio.sleep(0.5)
 
-                if i < fabric_count - 1:
-                    try:
-                        add_btn = browser.page.get_by_role("button", name="添加材质")
-                        if await add_btn.count() > 0:
-                            await add_btn.click()
-                            print("已点击添加材质按钮")
-                            await asyncio.sleep(2)
-                        else:
-                            print("未找到添加材质按钮")
-                    except Exception as e:
-                        print(f"添加材质失败: {e}")
-                        
             except Exception as e:
                 print(f"处理第{i+1}个面料失败: {e}")
-
     def _load_json(self, json_path: str) -> Optional[Dict]:
         try:
             with open(json_path, 'r', encoding='utf-8') as f:
@@ -292,7 +278,6 @@ class ProductUploader:
         except Exception as e:
             print(f"JSON读取错误: {e}")
             return None
-
     async def _upload_product(self, browser: DouyinBrowser, product: Dict):
         print(f"\n[1] 打开上传页面...")
         await browser.goto(self.upload_url)
@@ -329,7 +314,6 @@ class ProductUploader:
         
         print(f"\n[8] 发布商品...")
         await self._submit_product(browser)
-
     async def _upload_main_images(self, browser: DouyinBrowser, product: Dict):
         images_config = config_manager.get('images', {})
         max_main = images_config.get('max_main', 10)
@@ -369,7 +353,6 @@ class ProductUploader:
             print(f"主图上传错误: {e}")
         
         await self.wait_for_user("主图上传完成")
-
     async def _fill_title(self, browser: DouyinBrowser, product: Dict):
         ocr_texts = get_ocr_texts_from_json(product)
         print(f"从JSON中提取了 {len(ocr_texts)} 条OCR文本")
@@ -400,7 +383,6 @@ class ProductUploader:
             print(f"标题填写错误: {e}")
         
         await self.wait_for_user("标题填写完成")
-
     async def _select_category(self, browser: DouyinBrowser, product: Dict):
         try:
             print("点击下一步按钮...")
@@ -439,7 +421,6 @@ class ProductUploader:
         except Exception as e:
             print(f"类目选择错误: {e}")
             raise
-
     async def _fill_attributes(self, browser: DouyinBrowser, product: Dict):
         dom = product.get('dom', {})
         attributes = dom.get('attributes', [])
@@ -566,7 +547,6 @@ class ProductUploader:
             print(f"属性填写错误: {e}")
         
         await self.wait_for_user("属性填写完成")
-
     async def _upload_detail_images(self, browser: DouyinBrowser, product: Dict):
         images_config = config_manager.get('images', {})
         max_detail = images_config.get('max_detail', 20)
@@ -619,7 +599,6 @@ class ProductUploader:
             print(f"详情图上传错误: {e}")
         
         await self.wait_for_user("详情图上传完成")
-
     def _detect_size_type(self, sizes: List[str]) -> str:
         if not sizes:
             return "欧码"
@@ -647,7 +626,6 @@ class ProductUploader:
             return "日码"
         
         return "欧码"
-
     async def _fill_skus(self, browser: DouyinBrowser, product: Dict):
         dom = product.get('dom', {})
         attributes = dom.get('attributes', [])
@@ -758,7 +736,6 @@ class ProductUploader:
             print(f"SKU设置错误: {e}")
         
         await self.wait_for_user("SKU设置完成")
-
     async def _submit_product(self, browser: DouyinBrowser):
         try:
             submit_btn = browser.page.get_by_role("button", name="发布商品")
