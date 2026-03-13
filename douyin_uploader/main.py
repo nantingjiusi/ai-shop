@@ -175,7 +175,8 @@ async def run_upload_task(json_dir: str, start_index: int):
             print(f"[Upload] 浏览器已启动")
             await browser.set_cookies(cookie_str)
             
-            uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=config_manager.get('auto_publish', False))
+            auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+            uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
             json_files = sorted(Path(json_dir).glob('*/info.json'))
             
             print(f"[Upload] 找到 {len(json_files)} 个商品")
@@ -946,6 +947,8 @@ if __name__ == "__main__":
     print("SERVER STARTING - PLEASE MAKE SURE THIS IS THE ONLY PYTHON PROCESS")
     print("="*60)
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
 
 
 

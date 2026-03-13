@@ -326,6 +326,12 @@ class ProductUploader:
             print("\n手动发布模式：已完成所有填写步骤，等待手动发布...")
             return {"pending": True}
 
+        if self.auto_publish:
+            wait_ms = config_manager.get('upload.auto_publish_wait_ms', 10000)
+            if wait_ms and wait_ms > 0:
+                print(f"自动发布前等待: {wait_ms} ms")
+                await asyncio.sleep(wait_ms / 1000)
+
         print(f"\n[8] 发布商品...")
         await self._submit_product(browser)
         
@@ -728,15 +734,39 @@ class ProductUploader:
         print(f"原价: ¥{original_price}, 售价: ¥{final_price}")
         
         colors = []
+        color_items = []
         sizes = product.get('sizes', [])
-        
-        color_attr = next((c for c in attributes if '颜色' in c.get('key', '')), None)
-        if color_attr:
-            colors = color_attr.get('value', '').split()
-        
-        if not colors:
-            colors = ['默认']
-        
+
+        color_options = dom.get('color_options', []) or product.get('color_options', [])
+        if color_options and isinstance(color_options, list):
+            for item in color_options:
+                name = ""
+                image = ""
+                if isinstance(item, str):
+                    name = item.strip()
+                elif isinstance(item, dict):
+                    name = (item.get('name') or item.get('color') or item.get('value') or '').strip()
+                    image = item.get('path') or item.get('image_path') or item.get('image') or item.get('img') or item.get('url') or ''
+                if name:
+                    color_items.append({"name": name, "image": image})
+
+        if not color_items:
+            color_attr = next((c for c in attributes if '颜色' in c.get('key', '')), None)
+            if color_attr:
+                for v in color_attr.get('value', '').split():
+                    if v:
+                        color_items.append({"name": v.strip(), "image": ""})
+
+        if not color_items:
+            color_items = [{"name": "默认", "image": ""}]
+
+        seen_color = set()
+        for it in color_items:
+            name = it.get("name")
+            if name and name not in seen_color:
+                colors.append(name)
+                seen_color.add(name)
+
         print(f"颜色: {colors}")
         print(f"尺码: {sizes}")
         
@@ -744,19 +774,47 @@ class ProductUploader:
         print(f"检测到尺码类型: {size_type}")
         try:
             color_container = browser.page.locator('[id="skuValue-颜色分类"]')
+            create_picker = color_container.locator(".style_skuValueInput__fpVup.style_forCreate__c19CW .ecom-g-cascader-picker")
             picker = color_container.locator(".ecom-g-cascader-multiple-wrapper")
             dropdown = browser.page.locator(".ecom-g-cascader-dropdown")
             search_input = browser.page.locator(".ecom-g-input.ecom-g-cascader-input").first
             selected_count = 0
 
-            for color in colors:
-                color = color.strip()
+            async def _upload_color_image(color_name: str, image_path: str):
+                if not image_path:
+                    return
+                if str(image_path).startswith("http"):
+                    print(f"颜色图为URL，未下载: {color_name} -> {image_path}")
+                    return
+                if not Path(image_path).exists():
+                    print(f"颜色图文件不存在: {color_name} -> {image_path}")
+                    return
+                row = color_container.locator(".style_skuValueInput__fpVup:not(.style_forCreate__c19CW)").filter(has_text=color_name)
+                if await row.count() == 0:
+                    await asyncio.sleep(0.5)
+                    row = color_container.locator(".style_skuValueInput__fpVup:not(.style_forCreate__c19CW)").filter(has_text=color_name)
+                if await row.count() > 0:
+                    upload_input = row.first.locator(".material-upload-button input[type=\"file\"]").first
+                    if await upload_input.count() == 0:
+                        upload_input = row.first.locator(".style_imgUpload__XG5rw input[type=\"file\"]").first
+                    if await upload_input.count() > 0:
+                        await upload_input.set_input_files(str(image_path))
+                        print(f"<<< 宸蹭笂浼犻鑹插浘: {color_name}")
+                        return
+                    preview_img = row.first.locator(".material-preview-button img, .index-module_imgWrapper__xOFF7 img").first
+                    if await preview_img.count() > 0:
+                        print(f"棰滆壊鍥惧凡瀛樺湪锛岃烦杩? {color_name}")
+            for item in color_items:
+                color = item.get("name", "").strip()
+                image_path = item.get("path") or item.get("image", "")
                 if not color:
                     continue
                 print(f"填写颜色: {color}")
                 try:
                     # 每个颜色都重新打开选择器
-                    if await picker.count() > 0:
+                    if await create_picker.count() > 0:
+                        await create_picker.first.click()
+                    elif await picker.count() > 0:
                         await picker.click()
                     else:
                         trigger = browser.page.get_by_text("请选择/输入颜色分类")
@@ -800,6 +858,8 @@ class ProductUploader:
                     if await confirm_btn.count() > 0:
                         await confirm_btn.click()
                         await asyncio.sleep(0.5)
+
+                    await _upload_color_image(color, image_path)
                 except Exception as e:
                     print(f"选择颜色失败: {color} -> {e}")
 
@@ -914,6 +974,13 @@ if __name__ == '__main__':
     uploader = ProductUploader(debug_mode=debug)
     print(f"调试模式: {'开启' if debug else '关闭'}")
     print("请通过API调用上传功能")
+
+
+
+
+
+
+
 
 
 

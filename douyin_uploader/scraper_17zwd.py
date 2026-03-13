@@ -252,6 +252,61 @@ def _normalize_url(value: str, base_url: str) -> str:
     return v
 
 
+def _guess_image_ext(url: str) -> str:
+    if not url:
+        return ".jpg"
+    low = url.lower().split("?")[0]
+    for ext in [".jpg", ".jpeg", ".png", ".webp"]:
+        if ext in low:
+            return ext if ext != ".jpeg" else ".jpg"
+    return ".jpg"
+
+
+def _download_color_option_images(page, folder_path: str, color_options: list, base_url: str) -> list:
+    out = []
+    idx = 1
+    for item in color_options or []:
+        name = ""
+        img = ""
+        path = ""
+        if isinstance(item, str):
+            name = item.strip()
+        elif isinstance(item, dict):
+            name = (item.get("name") or item.get("color") or item.get("value") or "").strip()
+            img = item.get("image") or item.get("img") or item.get("url") or ""
+            path = item.get("path") or item.get("image_path") or ""
+        if not name:
+            continue
+        if img and not path:
+            norm = _normalize_image_url(img, base_url) or get_high_res_url(img)
+            if "_88-88" in norm:
+                norm = norm.replace("_88-88", "")
+            ext = _guess_image_ext(norm)
+            filename = f"color_{idx}{ext}"
+            save_path = os.path.join(folder_path, filename)
+            ok = False
+            try:
+                response = page.request.get(norm, timeout=20000, headers={"referer": base_url})
+                ct = (response.headers or {}).get("content-type", "")
+                body = response.body()
+                size = len(body) if body else 0
+                if (not response.ok) or ("text/html" in ct) or size == 0:
+                    print(f"颜色图下载失败: name={name}, url={norm}, status={response.status}, content_type={ct}, size={size}")
+                else:
+                    with open(save_path, "wb") as f:
+                        f.write(body)
+                    ok = True
+                    print(f"颜色图已下载: name={name}, path={save_path}, size={size}")
+            except Exception as e:
+                print(f"颜色图下载异常: name={name}, url={norm}, error={e}")
+                ok = False
+            if ok:
+                path = os.path.abspath(save_path)
+        out.append({"name": name, "image": img or "", "path": path})
+        idx += 1
+    return out
+
+
 def _is_bad_image_url(img_url: str) -> bool:
     if not img_url:
         return True
@@ -360,6 +415,69 @@ def _extract_product_info_via_api(page, url: str) -> dict:
         sizes = [s for i, s in enumerate(sizes) if s and s not in sizes[:i]]
         if sizes:
             info["sizes"] = sizes
+
+        def _add_color(out, name, img=""):
+            if not name:
+                return
+            name = str(name).strip()
+            if not name:
+                return
+            for it in out:
+                if it.get("name") == name:
+                    if img and not it.get("image"):
+                        it["image"] = img
+                    return
+            out.append({"name": name, "image": img or ""})
+
+        def _collect_colors(obj, out):
+            if isinstance(obj, list):
+                for it in obj:
+                    _collect_colors(it, out)
+                return
+            if not isinstance(obj, dict):
+                return
+            keys = list(obj.keys())
+            color_key = None
+            for k in keys:
+                lk = str(k).lower()
+                if "color" in lk or "colour" in lk or "颜色" in str(k):
+                    color_key = k
+                    break
+            img_key = None
+            for k in keys:
+                lk = str(k).lower()
+                if any(x in lk for x in ["img", "image", "pic", "photo", "thumb", "cover"]):
+                    img_key = k
+                    break
+            if color_key:
+                val = obj.get(color_key)
+                img_val = obj.get(img_key) if img_key else ""
+                if isinstance(val, str):
+                    _add_color(out, val, img_val)
+            for k in keys:
+                _collect_colors(obj.get(k), out)
+
+        color_options = []
+        for path in [
+            ["data", "colorList"],
+            ["data", "colors"],
+            ["data", "colourList"],
+            ["data", "skuList"],
+            ["data", "sku", "colorList"],
+            ["data", "sku", "colors"],
+        ]:
+            cur = data
+            ok = True
+            for k in path:
+                if isinstance(cur, dict) and k in cur:
+                    cur = cur[k]
+                else:
+                    ok = False
+                    break
+            if ok:
+                _collect_colors(cur, color_options)
+        if color_options:
+            info["color_options"] = color_options
         return info
     except Exception:
         return {}
@@ -516,12 +634,46 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                         else fabric_parts.push({ name: p0, percent: '' });
                     }
                 }
+                function split_colors(text) {
+                    if (!text) return [];
+                    return text.split(/[\\s/、,，;；|]+/).map(t => t.trim()).filter(Boolean);
+                }
+                function extract_color_options(attribute_map) {
+                    const out = [];
+                    const seen = new Set();
+                    function push(name, img) {
+                        if (!name) return;
+                        const key = name + '::' + (img || '');
+                        if (seen.has(key)) return;
+                        seen.add(key);
+                        out.push({ name, image: img || '' });
+                    }
+                    const attr_color = attribute_map['\u989c\u8272'] || attribute_map['\u989c\u8272\u5206\u7c7b'] || '';
+                    if (attr_color) {
+                        const parts = split_colors(attr_color);
+                        for (const p of parts) push(p, '');
+                    }
+                    const color_nodes = Array.from(document.querySelectorAll('[class*="color" i], [data-color], [data-colour]'));
+                    for (const node of color_nodes) {
+                        const text = clean(node.getAttribute('title') || node.textContent || '');
+                        if (text && text.length <= 12 && /[\u4e00-\u9fa5A-Za-z]/.test(text)) {
+                            let img = '';
+                            const imgEl = node.querySelector('img');
+                            if (imgEl) {
+                                img = imgEl.getAttribute('data-src') || imgEl.getAttribute('src') || '';
+                            }
+                            push(text, img);
+                        }
+                    }
+                    return out;
+                }
+                const color_options = extract_color_options(attribute_map);
                 return {
                     title: clean(document.title || ''),
                     url: location.href,
                     attributes,
                     size_options: extract_size_price(),
-                    color_options: [],
+                    color_options: color_options,
                     fabric: fabric_parts,
                     wholesale_price: extract_wholesale_price(),
                     sku,
@@ -562,6 +714,74 @@ def extract_name_from_url(url: str) -> str:
     except Exception:
         return "item"
 
+
+
+def _extract_color_options_from_panel(page, folder_path: str, base_url: str, logger=None) -> list:
+    try:
+        log = logger or print
+        panel = page.locator(".index-itemColorsPanel-3YF2r2mPFNpNH7F-DzqOtV")
+        if panel.count() == 0:
+            return []
+        covers = panel.locator(".index-itemSkuCover-3_dtZQeb8_TY8EJ9g3CVWv")
+        count = covers.count()
+        if count == 0:
+            return []
+        out = []
+        for i in range(count):
+            cover = covers.nth(i)
+            img = cover.locator("img").first
+            src = img.get_attribute("data-src") or img.get_attribute("src") or ""
+            try:
+                cover.hover()
+                time.sleep(0.2)
+            except Exception:
+                pass
+            name = ""
+            try:
+                tips = page.locator(".ant-tooltip-inner")
+                texts = tips.all_text_contents()
+                for t in [x for x in texts][::-1]:
+                    t = (t or "").strip()
+                    if t:
+                        name = t
+                        break
+            except Exception:
+                pass
+            if not name:
+                name = (img.get_attribute("alt") or img.get_attribute("title") or "").strip()
+            if name:
+                img_url = src
+                img_path = ""
+                if img_url:
+                    norm = _normalize_url(img_url, base_url)
+                    ext = _guess_image_ext(norm)
+                    filename = f"color_{len(out) + 1}{ext}"
+                    save_path = os.path.join(folder_path, filename)
+                    try:
+                        response = page.request.get(norm, timeout=20000, headers={"referer": base_url})
+                        ct = (response.headers or {}).get("content-type", "")
+                        body = response.body()
+                        size = len(body) if body else 0
+                        if response.ok and ("text/html" not in ct) and size > 0:
+                            with open(save_path, "wb") as f:
+                                f.write(body)
+                            img_path = os.path.abspath(save_path)
+                            log(f"颜色图已下载: name={name}, url={norm}, path={img_path}, size={size}")
+                        else:
+                            log(f"颜色图下载失败: name={name}, url={norm}, status={response.status}, content_type={ct}, size={size}")
+                    except Exception as e:
+                        log(f"颜色图下载异常: name={name}, url={norm}, error={e}")
+                out.append({"name": name, "image": src, "path": img_path})
+        seen = set()
+        uniq = []
+        for it in out:
+            n = it.get("name")
+            if n and n not in seen:
+                seen.add(n)
+                uniq.append(it)
+        return uniq
+    except Exception:
+        return []
 
 class Scraper17zwd:
     def __init__(self, output_folder: str = DEFAULT_OUTPUT_FOLDER, headless: bool = DEFAULT_HEADLESS,
@@ -606,6 +826,7 @@ class Scraper17zwd:
             raw_html_path = _save_raw_html(page, folder_path)
             dom_dump_path = _save_dom_snapshot(page, folder_path)
             dom_data = {}
+
             if dom_dump_path and os.path.exists(dom_dump_path):
                 try:
                     with open(dom_dump_path, "r", encoding="utf-8") as f:
@@ -613,6 +834,13 @@ class Scraper17zwd:
                     os.remove(dom_dump_path)
                 except Exception:
                     dom_data = {}
+
+            try:
+                panel_colors = _extract_color_options_from_panel(page, folder_path, page.url, self.logger)
+                if panel_colors:
+                    dom_data["color_options"] = panel_colors
+            except Exception:
+                pass
 
             main_container = ".index-introSwiper-3pFXE3pVo_UWpFFsRVFhjm"
             main_imgs = page.query_selector_all(f"{main_container} img")
@@ -849,7 +1077,7 @@ class Scraper17zwd:
                     continue
                 video_count += 1
                 save_path = os.path.join(folder_path, f"video_{video_count}.mp4")
-                if download_file(page, norm, save_path):
+                if download_file(page, norm, save_path, min_size=1024):
                     video_files.append({"file": os.path.basename(save_path), "url": norm})
                     self.logger(f"⬇ {os.path.basename(save_path)}")
 
@@ -861,6 +1089,10 @@ class Scraper17zwd:
                         sizes_from_dom.append(str(opt.get("size")))
             except Exception:
                 sizes_from_dom = []
+
+            color_options = dom_data.get("color_options", []) or product_info.get("color_options", [])
+            if color_options:
+                color_options = _download_color_option_images(page, folder_path, color_options, page.url)
 
             self.logger("开始 OCR 文字识别...")
             ocr_text_map = {}
@@ -913,7 +1145,7 @@ class Scraper17zwd:
                 "dom": {
                     "attributes": dom_data.get("attributes", []),
                     "size_options": dom_data.get("size_options", []),
-                    "color_options": dom_data.get("color_options", []),
+                    "color_options": color_options,
                     "fabric": dom_data.get("fabric", []),
                     "wholesale_price": dom_data.get("wholesale_price", ""),
                     "sku": dom_data.get("sku", ""),
@@ -1003,5 +1235,31 @@ async def run_scraper_async(links: List[str], cookie: str = "", output_folder: s
         await browser.close()
 
     return results
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

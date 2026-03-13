@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 #!/usr/bin/env python3
 """
 17zwd 商品图片爬取工具 (带Windows友好UI界面)
@@ -238,6 +238,46 @@ def _normalize_url(value: str, base_url: str) -> str:
     elif not v.startswith("http"):
         v = urljoin(base_url, v)
     return v
+
+
+def _guess_image_ext(url: str) -> str:
+    if not url:
+        return ".jpg"
+    low = url.lower().split("?")[0]
+    for ext in [".jpg", ".jpeg", ".png", ".webp"]:
+        if ext in low:
+            return ext if ext != ".jpeg" else ".jpg"
+    return ".jpg"
+
+
+def _download_color_option_images(page, folder_path: str, color_options: list, base_url: str) -> list:
+    out = []
+    idx = 1
+    for item in color_options or []:
+        name = ""
+        img = ""
+        path = ""
+        if isinstance(item, str):
+            name = item.strip()
+        elif isinstance(item, dict):
+            name = (item.get("name") or item.get("color") or item.get("value") or "").strip()
+            img = item.get("image") or item.get("img") or item.get("url") or ""
+            path = item.get("path") or item.get("image_path") or ""
+        if not name:
+            continue
+        if img and not path:
+            norm = _normalize_image_url(img, base_url) or get_high_res_url(img)
+            if "_88-88" in norm:
+                norm = norm.replace("_88-88", "")
+            ext = _guess_image_ext(norm)
+            filename = f"color_{idx}{ext}"
+            save_path = os.path.join(folder_path, filename)
+            ok = download_file(page, norm, save_path, min_size=1024)
+            if ok:
+                path = os.path.abspath(save_path)
+        out.append({"name": name, "image": img or "", "path": path})
+        idx += 1
+    return out
 
 
 def _ocr_extract_text(image_path: str) -> str:
@@ -569,6 +609,69 @@ def _extract_product_info_via_api(page, url: str) -> dict:
         sizes = [s for i, s in enumerate(sizes) if s and s not in sizes[:i]]
         if sizes:
             info["sizes"] = sizes
+
+        def _add_color(out, name, img=""):
+            if not name:
+                return
+            name = str(name).strip()
+            if not name:
+                return
+            for it in out:
+                if it.get("name") == name:
+                    if img and not it.get("image"):
+                        it["image"] = img
+                    return
+            out.append({"name": name, "image": img or ""})
+
+        def _collect_colors(obj, out):
+            if isinstance(obj, list):
+                for it in obj:
+                    _collect_colors(it, out)
+                return
+            if not isinstance(obj, dict):
+                return
+            keys = list(obj.keys())
+            color_key = None
+            for k in keys:
+                lk = str(k).lower()
+                if "color" in lk or "colour" in lk or "颜色" in str(k):
+                    color_key = k
+                    break
+            img_key = None
+            for k in keys:
+                lk = str(k).lower()
+                if any(x in lk for x in ["img", "image", "pic", "photo", "thumb", "cover"]):
+                    img_key = k
+                    break
+            if color_key:
+                val = obj.get(color_key)
+                img_val = obj.get(img_key) if img_key else ""
+                if isinstance(val, str):
+                    _add_color(out, val, img_val)
+            for k in keys:
+                _collect_colors(obj.get(k), out)
+
+        color_options = []
+        for path in [
+            ["data", "colorList"],
+            ["data", "colors"],
+            ["data", "colourList"],
+            ["data", "skuList"],
+            ["data", "sku", "colorList"],
+            ["data", "sku", "colors"],
+        ]:
+            cur = data
+            ok = True
+            for k in path:
+                if isinstance(cur, dict) and k in cur:
+                    cur = cur[k]
+                else:
+                    ok = False
+                    break
+            if ok:
+                _collect_colors(cur, color_options)
+        if color_options:
+            info["color_options"] = color_options
         return info
     except Exception:
         return {}
@@ -729,12 +832,46 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                         else fabric_parts.push({ name: p0, percent: '' });
                     }
                 }
+                function split_colors(text) {
+                    if (!text) return [];
+                    return text.split(/[\s/、,，;；|]+/).map(t => t.trim()).filter(Boolean);
+                }
+                function extract_color_options(attribute_map) {
+                    const out = [];
+                    const seen = new Set();
+                    function push(name, img) {
+                        if (!name) return;
+                        const key = name + '::' + (img || '');
+                        if (seen.has(key)) return;
+                        seen.add(key);
+                        out.push({ name, image: img || '' });
+                    }
+                    const attr_color = attribute_map['\u989c\u8272'] || attribute_map['\u989c\u8272\u5206\u7c7b'] || '';
+                    if (attr_color) {
+                        const parts = split_colors(attr_color);
+                        for (const p of parts) push(p, '');
+                    }
+                    const color_nodes = Array.from(document.querySelectorAll('[class*="color" i], [data-color], [data-colour]'));
+                    for (const node of color_nodes) {
+                        const text = clean(node.getAttribute('title') || node.textContent || '');
+                        if (text && text.length <= 12 && /[\u4e00-\u9fa5A-Za-z]/.test(text)) {
+                            let img = '';
+                            const imgEl = node.querySelector('img');
+                            if (imgEl) {
+                                img = imgEl.getAttribute('data-src') || imgEl.getAttribute('src') || '';
+                            }
+                            push(text, img);
+                        }
+                    }
+                    return out;
+                }
+                const color_options = extract_color_options(attribute_map);
                 return {
                     title: clean(document.title || ''),
                     url: location.href,
                     attributes,
                     size_options: extract_size_price(),
-                    color_options: [],
+                    color_options: color_options,
                     fabric: fabric_parts,
                     wholesale_price: extract_wholesale_price(),
                     sku,
@@ -748,6 +885,52 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
         return dump_path
     except Exception:
         return ""
+
+
+def _extract_color_options_from_panel(page) -> list:
+    try:
+        panel = page.locator(".index-itemColorsPanel-3YF2r2mPFNpNH7F-DzqOtV")
+        if panel.count() == 0:
+            return []
+        covers = panel.locator(".index-itemSkuCover-3_dtZQeb8_TY8EJ9g3CVWv")
+        count = covers.count()
+        if count == 0:
+            return []
+        out = []
+        for i in range(count):
+            cover = covers.nth(i)
+            img = cover.locator("img").first
+            src = img.get_attribute("data-src") or img.get_attribute("src") or ""
+            try:
+                cover.hover()
+                time.sleep(0.2)
+            except Exception:
+                pass
+            name = ""
+            try:
+                tips = page.locator(".ant-tooltip-inner")
+                texts = tips.all_text_contents()
+                for t in [x for x in texts][::-1]:
+                    t = (t or "").strip()
+                    if t:
+                        name = t
+                        break
+            except Exception:
+                pass
+            if not name:
+                name = (img.get_attribute("alt") or img.get_attribute("title") or "").strip()
+            if name:
+                out.append({"name": name, "image": src})
+        seen = set()
+        uniq = []
+        for it in out:
+            n = it.get("name")
+            if n and n not in seen:
+                seen.add(n)
+                uniq.append(it)
+        return uniq
+    except Exception:
+        return []
 
 def scrape_product(page, url: str, index: int, output_folder: str, ocr_size_chart: bool = False) -> bool:
     LOG("\n" + "=" * 60)
@@ -769,6 +952,7 @@ def scrape_product(page, url: str, index: int, output_folder: str, ocr_size_char
         raw_html_path = _save_raw_html(page, folder_path)
         dom_dump_path = _save_dom_snapshot(page, folder_path)
         dom_data = {}
+
         if dom_dump_path and os.path.exists(dom_dump_path):
             try:
                 with open(dom_dump_path, "r", encoding="utf-8") as f:
@@ -776,6 +960,13 @@ def scrape_product(page, url: str, index: int, output_folder: str, ocr_size_char
                 os.remove(dom_dump_path)
             except Exception:
                 dom_data = {}
+
+        try:
+            panel_colors = _extract_color_options_from_panel(page)
+            if panel_colors:
+                dom_data["color_options"] = panel_colors
+        except Exception:
+            pass
 
         # ?img +  hover 
         main_container = ".index-introSwiper-3pFXE3pVo_UWpFFsRVFhjm"
@@ -1052,6 +1243,10 @@ def scrape_product(page, url: str, index: int, output_folder: str, ocr_size_char
         except Exception:
             sizes_from_dom = []
 
+        color_options = dom_data.get("color_options", []) or product_info.get("color_options", [])
+        if color_options:
+            color_options = _download_color_option_images(page, folder_path, color_options, page.url)
+
         info = {
             "title": product_info.get("title", "") or dom_data.get("title", ""),
             "shop_name": product_info.get("shop_name", "") or dom_data.get("shop_name", ""),
@@ -1090,7 +1285,7 @@ def scrape_product(page, url: str, index: int, output_folder: str, ocr_size_char
             "dom": {
                 "attributes": dom_data.get("attributes", []),
                 "size_options": dom_data.get("size_options", []),
-                "color_options": dom_data.get("color_options", []),
+                "color_options": color_options,
                 "fabric": dom_data.get("fabric", []),
                 "wholesale_price": dom_data.get("wholesale_price", ""),
                 "sku": dom_data.get("sku", ""),
@@ -1375,6 +1570,18 @@ if __name__ == "__main__":
     root = tk.Tk()
     app = App(root)
     root.mainloop()
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
