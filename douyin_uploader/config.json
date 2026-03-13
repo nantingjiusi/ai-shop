@@ -1,0 +1,43 @@
+{
+  "douyin": {
+    "shop_url": "https://fxg.jinritemai.com/",
+    "product_url": "https://fxg.jinritemai.com/ffa/g/create",
+    "login_url": "https://fxg.jinritemai.com/login/common"
+  },
+  "douban": {
+    "api_key": "9446083e-5263-4630-9571-01035eed34a9",
+    "model": "ep-20260312161454-vzs4x"
+  },
+  "price_strategy": {
+    "percentage": 300.0,
+    "fixed": 10.0,
+    "min_profit": 50.0
+  },
+  "browser": {
+    "headless": false,
+    "timeout": 30000,
+    "screenshot_on_error": true
+  },
+  "upload": {
+    "retry_times": 3,
+    "retry_delay": 2000,
+    "delay_between_items": 3000,
+    "default_stock": 200,
+    "auto_publish": true
+  },
+  "cookies": "x-web-secsdk-uid=8bf498b4-d6fc-486f-83bd-0b0d89082973; Hm_lvt_b6520b076191ab4b36812da4c90f7a5e=1773308698; Hm_lpvt_b6520b076191ab4b36812da4c90f7a5e=1773308698; HMACCOUNT=42EDB67DD2E8EBE1; passport_csrf_token=a8c658a9c21b52ea4b0e471b6e9e0d0a; passport_csrf_token_default=a8c658a9c21b52ea4b0e471b6e9e0d0a; ttcid=f901fe2ed6fe4b1494f91275267c66a539; ttwid=1%7CQaja8hgThzEVEwIXiSMEU7jcQRy2aLidNg8WV8Mvlgo%7C1773308709%7Cce187b4c7cf727739e129297116f742daf5bf975756bfd73f5715e7a31992fc2; tt_scid=Vz71pL7yNGZcSK.lZqG1Yo2-Gbk5UJPoMmmM59ab65SOtgf2zXMn82vHAcLOmIId80f2; n_mh_doudian=DjvKl0-M79vnAiDtbnPQ-L0ov0JTEn4sL3IKvDsnW0U; sso_uid_tt_doudian=8fd14a2f7bece85bb29b15df1d4c4e28; sso_uid_tt_ss_doudian=8fd14a2f7bece85bb29b15df1d4c4e28; toutiao_sso_user_doudian=13fd97a1284db6058b88cc1f6e807e56; toutiao_sso_user_ss_doudian=13fd97a1284db6058b88cc1f6e807e56; sid_ucp_sso_v1_doudian=1.0.0-KGUxODkzNjg2Njk3ZjQxY2EyNWZiZTI2MDZhMGQ0YjQ0NjZhOWE5NGMKHwjjp5Dpr63yBRColsrNBhiwISAMMNmkv80GOAZA9AcaAmhsIiAxM2ZkOTdhMTI4NGRiNjA1OGI4OGNjMWY2ZTgwN2U1Ng; ssid_ucp_sso_v1_doudian=1.0.0-KGUxODkzNjg2Njk3ZjQxY2EyNWZiZTI2MDZhMGQ0YjQ0NjZhOWE5NGMKHwjjp5Dpr63yBRColsrNBhiwISAMMNmkv80GOAZA9AcaAmhsIiAxM2ZkOTdhMTI4NGRiNjA1OGI4OGNjMWY2ZTgwN2U1Ng; odin_tt=15aa31152118011c49c45479cce257a7345f3c1defa9674d60f5b859364a156999814928a6a6e00ee6603c033df295a2ceea6a3071fdde77656140c81f7fc3a0; passport_auth_status=1af112fd7c32555ea6a039e4d4ef737a%2C; passport_auth_status_ss=1af112fd7c32555ea6a039e4d4ef737a%2C; uid_tt=f47cfb9d3cda9de14ab70bf880523ddc; uid_tt_ss=f47cfb9d3cda9de14ab70bf880523ddc; sid_tt=6cd8ff3db03da066df3d3acf5dd415dc; sessionid=6cd8ff3db03da066df3d3acf5dd415dc; sessionid_ss=6cd8ff3db03da066df3d3acf5dd415dc; is_staff_user=false; ucas_sso_c0_doudian=CkEKBTEuMC4wEIaIhOLX5KLZaRjmJiDD4aDpr63yByiwITDjp5Dpr63yBUCqlsrNBkiqyobQBlCTvMvq3ofy12lYbhIURCAckb8TVsDBK5y6c9la8TSNy3E; ucas_sso_c0_ss_doudian=CkEKBTEuMC4wEIaIhOLX5KLZaRjmJiDD4aDpr63yByiwITDjp5Dpr63yBUCqlsrNBkiqyobQBlCTvMvq3ofy12lYbhIURCAckb8TVsDBK5y6c9la8TSNy3E; PHPSESSID=7f99cba934ebcffc985d74ff5a5d325b; PHPSESSID_SS=7f99cba934ebcffc985d74ff5a5d325b; ucas_c0=CkEKBTEuMC4wEJOIk6jR5KLZaRjmJiDD4aDpr63yByiwITDjp5Dpr63yBUCqlsrNBkiqyobQBlCTvMvq3ofy12lYbhIUcqgIG4FNaeDgsG2bH5y_dAc15kE; ucas_c0_ss=CkEKBTEuMC4wEJOIk6jR5KLZaRjmJiDD4aDpr63yByiwITDjp5Dpr63yBUCqlsrNBkiqyobQBlCTvMvq3ofy12lYbhIUcqgIG4FNaeDgsG2bH5y_dAc15kE; sid_guard=6cd8ff3db03da066df3d3acf5dd415dc%7C1773308714%7C5184000%7CMon%2C+11-May-2026+09%3A45%3A14+GMT; session_tlb_tag=sttt%7C6%7CbNj_PbA9oGbfPTrPXdQV3P________-y15PruBORxuSoxKqP9Kb4QXWNpm29OyDMboTn6Et8jJI%3D; sid_ucp_v1=1.0.0-KGRiMzRiOGZlMDY4MWJlYTUzMzM2Y2JmNDlmYTAzMzNkNmNkYjJhOWYKGQjjp5Dpr63yBRCqlsrNBhiwISAMOAZA9AcaAmhsIiA2Y2Q4ZmYzZGIwM2RhMDY2ZGYzZDNhY2Y1ZGQ0MTVkYw; ssid_ucp_v1=1.0.0-KGRiMzRiOGZlMDY4MWJlYTUzMzM2Y2JmNDlmYTAzMzNkNmNkYjJhOWYKGQjjp5Dpr63yBRCqlsrNBhiwISAMOAZA9AcaAmhsIiA2Y2Q4ZmYzZGIwM2RhMDY2ZGYzZDNhY2Y1ZGQ0MTVkYw; zsgw_business_data=%7B%22uuid%22%3A%2204a22519-2d71-45fd-94b9-9cf8301299a3%22%2C%22platform%22%3A%22pc%22%2C%22source%22%3A%22seo.fxg.jinritemai.com%22%7D; source=seo.fxg.jinritemai.com; source=seo.fxg.jinritemai.com; HMACCOUNT_BFESS=E359054C8274C58A; Hm_lvt_b6520b076191ab4b36812da4c90f7a5e=1773308698; Hm_lpvt_b6520b076191ab4b36812da4c90f7a5e=1773309047; ecom_gray_shop_id=270166258; fg_uid=RID202603121750503FF0D0F514D5763E18EE",
+  "images": {
+    "max_main": 10,
+    "max_detail": 50,
+    "max_video": 1
+  },
+  "category_mapping": {
+    "男装": "200000000",
+    "女装": "200010000",
+    "裤装": "200020000",
+    "鞋靴": "200030000"
+  },
+  "headless": false,
+  "auto_publish": true,
+  "upload_headless": false
+}

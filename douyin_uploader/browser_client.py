@@ -1,0 +1,155 @@
+import asyncio
+import json
+from pathlib import Path
+from playwright.async_api import async_playwright, Browser, Page, BrowserContext
+from config_manager import config_manager
+import os
+
+class DouyinBrowser:
+    def __init__(self, headless: bool = None):
+        self.headless = headless if headless is not None else config_manager.get('browser.headless', False)
+        self.playwright = None
+        self.browser: Browser = None
+        self.context: BrowserContext = None
+        self.page: Page = None
+    
+    async def __aenter__(self):
+        try:
+            self.playwright = await async_playwright().start()
+        except Exception as e:
+            print(f"启动Playwright失败: {e}")
+            raise
+        
+        try:
+            self.browser = await self.playwright.chromium.launch(
+                headless=self.headless,
+                args=[
+                    '--disable-blink-features=AutomationControlled',
+                    '--no-sandbox',
+                    '--disable-setuid-sandbox',
+                    '--disable-dev-shm-usage'
+                ]
+            )
+        except Exception as e:
+            print(f"启动Chromium失败: {e}")
+            raise
+        
+        try:
+            self.context = await self.browser.new_context(
+                viewport={'width': 1280, 'height': 800},
+                user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            )
+            self.page = await self.context.new_page()
+            self.page.set_default_timeout(config_manager.get('browser.timeout', 60000))
+        except Exception as e:
+            print(f"创建浏览器上下文失败: {e}")
+            raise
+        
+        return self
+    
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if self.page:
+                await self.page.close()
+        except:
+            pass
+        try:
+            if self.context:
+                await self.context.close()
+        except:
+            pass
+        try:
+            if self.browser:
+                await self.browser.close()
+        except:
+            pass
+        try:
+            if self.playwright:
+                await self.playwright.stop()
+        except:
+            pass
+    
+    async def set_cookies(self, cookie_str: str):
+        cookies = self._parse_cookies(cookie_str)
+        if cookies:
+            await self.context.add_cookies(cookies)
+    
+    def _parse_cookies(self, cookie_str: str):
+        cookies = []
+        if not cookie_str:
+            return cookies
+        
+        try:
+            if '=' in cookie_str and ';' in cookie_str:
+                for part in cookie_str.split(';'):
+                    part = part.strip()
+                    if '=' in part:
+                        key, value = part.split('=', 1)
+                        cookies.append({
+                            'name': key.strip(),
+                            'value': value.strip(),
+                            'domain': '.jinritemai.com',
+                            'path': '/'
+                        })
+            else:
+                cookie_data = json.loads(cookie_str)
+                if isinstance(cookie_data, list):
+                    for c in cookie_data:
+                        cookies.append({
+                            'name': c.get('name'),
+                            'value': c.get('value'),
+                            'domain': c.get('domain', '.jinritemai.com'),
+                            'path': c.get('path', '/')
+                        })
+        except Exception as e:
+            print(f"Cookie解析错误: {e}")
+        
+        return cookies
+    
+    async def goto(self, url: str, wait_until: str = 'domcontentloaded', timeout: int = 60000):
+        try:
+            await self.page.goto(url, wait_until=wait_until, timeout=timeout)
+        except Exception as e:
+            print(f"导航到 {url} 失败: {e}")
+            raise
+    
+    async def wait_for_selector(self, selector: str, timeout: int = None):
+        await self.page.wait_for_selector(selector, timeout=timeout or config_manager.get('browser.timeout', 60000))
+    
+    async def click(self, selector: str):
+        await self.page.click(selector)
+    
+    async def fill(self, selector: str, value: str):
+        await self.page.fill(selector, value)
+    
+    async def upload_file(self, selector: str, file_path: str):
+        await self.page.set_input_files(selector, file_path)
+    
+    async def get_text(self, selector: str):
+        return await self.page.text_content(selector)
+    
+    async def screenshot(self, path: str):
+        await self.page.screenshot(path=path)
+    
+    async def is_visible(self, selector: str):
+        return await self.page.is_visible(selector)
+    
+    async def wait_for_load_state(self, state: str = 'domcontentloaded'):
+        await self.page.wait_for_load_state(state)
+    
+    async def evaluate(self, script: str):
+        return await self.page.evaluate(script)
+    
+    async def get_cookies(self):
+        return await self.context.cookies()
+    
+    def export_cookies(self) -> str:
+        if not self.context:
+            return ""
+        
+        async def _get():
+            cookies = await self.context.cookies()
+            cookie_parts = [f"{c['name']}={c['value']}" for c in cookies]
+            return '; '.join(cookie_parts)
+        
+        return asyncio.run(_get())

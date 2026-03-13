@@ -1,0 +1,358 @@
+﻿import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: '/api'
+})
+
+export const useAppStore = defineStore('app', () => {
+  const config = ref({})
+  const priceStrategy = ref({ percentage: 30, fixed: 0, min_profit: 5 })
+  const products = ref([])
+  const jsonDirs = ref([])
+  const uploadStatus = ref({
+    running: false,
+    paused: false,
+    current: 0,
+    total: 0,
+    results: []
+  })
+  const scraperStatus = ref({
+    running: false,
+    current: 0,
+    total: 0,
+    logs: []
+  })
+  const taskQueueStatus = ref({
+    pending: 0,
+    processing: 0,
+    failed: 0,
+    total: 0,
+    auto_upload_enabled: false
+  })
+  const taskQueueTasks = ref([])
+  const ws = ref(null)
+  const scraperWs = ref(null)
+
+  const progress = computed(() => {
+    if (uploadStatus.value.total === 0) return 0
+    return Math.round((uploadStatus.value.current / uploadStatus.value.total) * 100)
+  })
+
+  const scraperProgress = computed(() => {
+    if (scraperStatus.value.total === 0) return 0
+    return Math.round((scraperStatus.value.current / scraperStatus.value.total) * 100)
+  })
+
+  async function fetchConfig() {
+    const res = await api.get('/config')
+    config.value = res.data
+    return res.data
+  }
+
+  async function updateConfig(key, value) {
+    await api.post('/config', { key, value })
+    await fetchConfig()
+  }
+
+  async function fetchPriceStrategy() {
+    const res = await api.get('/config/price-strategy')
+    priceStrategy.value = res.data
+    return res.data
+  }
+
+  async function updatePriceStrategy(strategy) {
+    await api.post('/config/price-strategy', strategy)
+    priceStrategy.value = strategy
+  }
+
+  async function fetchDoubanConfig() {
+    const res = await api.get('/config/douban')
+    return res.data
+  }
+
+  async function updateDoubanConfig(apiKey, model) {
+    await api.post('/config/douban', { api_key: apiKey, model })
+  }
+
+  async function login(cookie, interactive = false) {
+    const res = await api.post('/login', { cookie, interactive })
+    return res.data
+  }
+
+  async function refreshCookie() {
+    const res = await api.post('/login/refresh')
+    return res.data
+  }
+
+  async function fetchProducts(dir) {
+    const res = await api.get('/products', { params: { json_dir: dir } })
+    products.value = res.data
+    return res.data
+  }
+
+  async function fetchJsonDirs() {
+    const res = await api.get('/files/json-dirs')
+    jsonDirs.value = res.data
+    return res.data
+  }
+
+  async function startUpload(jsonDir, startIndex = 0) {
+    const res = await api.post('/upload', { json_dir: jsonDir, start_index: startIndex })
+    return res.data
+  }
+
+  async function stopUpload() {
+    const res = await api.post('/upload/stop')
+    return res.data
+  }
+
+  async function resumeUpload() {
+    const res = await api.post('/upload/resume')
+    return res.data
+  }
+
+  async function fetchUploadStatus() {
+    const res = await api.get('/upload/status')
+    uploadStatus.value = res.data
+    return res.data
+  }
+
+  function connectWs() {
+    if (ws.value) return
+    
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${window.location.host}/ws/status`
+    
+    ws.value = new WebSocket(wsUrl)
+    
+    ws.value.onmessage = (event) => {
+      const data = JSON.parse(event.data)
+      uploadStatus.value = data
+    }
+    
+    ws.value.onclose = () => {
+      ws.value = null
+      setTimeout(connectWs, 3000)
+    }
+  }
+
+  function disconnectWs() {
+    if (ws.value) {
+      ws.value.close()
+      ws.value = null
+    }
+  }
+
+  async function startScrape(links, cookie = '', outputFolder = '17zwd_output', headless = true) {
+    const res = await api.post('/scrape', {
+      links,
+      input_file: '',
+      cookie,
+      output_folder: outputFolder,
+      headless
+    })
+    return res.data
+  }
+
+  async function startScrapeFromFile(inputFile, cookie = '', outputFolder = '17zwd_output', headless = true) {
+    const res = await api.post('/scrape', {
+      links: [],
+      input_file: inputFile,
+      cookie,
+      output_folder: outputFolder,
+      headless
+    })
+    return res.data
+  }
+
+  async function stopScrape() {
+    console.log('[DEBUG] store.stopScrape called')
+    console.log('[DEBUG] Calling API: /api/scrape/stop')
+    const res = await api.post('/scrape/stop')
+    console.log('[DEBUG] API response:', res)
+    return res.data
+  }
+
+  async function fetchScraperStatus() {
+    const res = await api.get('/scrape/status')
+    scraperStatus.value = res.data
+    return res.data
+  }
+
+  async function fetchFileState() {
+    const res = await api.get('/scrape/file-state')
+    return res.data
+  }
+
+  async function fetchScraperConfig() {
+    const res = await api.get('/scrape/config')
+    return res.data
+  }
+
+  async function saveScraperConfig(cookie, outputFolder, headless) {
+    const params = {}
+    if (cookie !== undefined) params.cookie = cookie
+    if (outputFolder !== undefined) params.output_folder = outputFolder
+    if (headless !== undefined) params.headless = headless
+    const res = await api.post('/scrape/config', null, { params })
+    return res.data
+  }
+
+  async function updateScraperConfig(cookie, outputFolder, inputFile, headless) {
+    const params = {}
+    if (cookie !== undefined) params.cookie = cookie
+    if (outputFolder !== undefined) params.output_folder = outputFolder
+    if (inputFile !== undefined) params.input_file = inputFile
+    if (headless !== undefined) params.headless = headless
+    const res = await api.post('/scrape/update-config', null, { params })
+    return res.data
+  }
+
+  async function selectFolder() {
+    const res = await api.get('/scrape/select-folder')
+    return res.data.folder || ''
+  }
+
+  async function selectFile() {
+    const res = await api.get('/scrape/select-file')
+    return res.data.file_path || ''
+  }
+
+  async function selectFolder() {
+    const res = await api.get('/scrape/select-folder')
+    return res.data.folder || ''
+  }
+
+  async function resetScraper() {
+    const res = await api.post('/scrape/reset')
+    scraperStatus.value = {
+      running: false,
+      current: 0,
+      total: 0,
+      logs: []
+    }
+    return res.data
+  }
+
+  async function resetFileOffset(filePath) {
+    const res = await api.post('/scrape/file-state/reset', null, { params: { file_path: filePath } })
+    return res.data
+  }
+
+  function connectScraperWs() {
+    if (scraperWs.value) return
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${window.location.host}/ws/scraper`
+
+    scraperWs.value = new WebSocket(wsUrl)
+
+    scraperWs.value.onmessage = (event) => {
+      const data = JSON.parse(event.data)
+      scraperStatus.value = data
+    }
+
+    scraperWs.value.onclose = () => {
+      scraperWs.value = null
+      setTimeout(connectScraperWs, 3000)
+    }
+  }
+
+  function disconnectScraperWs() {
+    if (scraperWs.value) {
+      scraperWs.value.close()
+      scraperWs.value = null
+    }
+  }
+
+  async function fetchTaskQueueStatus() {
+    const res = await api.get('/task-queue/status')
+    taskQueueStatus.value = res.data.status
+    taskQueueTasks.value = res.data.tasks || []
+    return res.data
+  }
+
+  async function setAutoUpload(enabled) {
+    const res = await api.post('/task-queue/auto-upload', null, { params: { enabled } })
+    taskQueueStatus.value.auto_upload_enabled = enabled
+    return res.data
+  }
+
+  async function clearTaskQueue() {
+    const res = await api.post('/task-queue/clear')
+    await fetchTaskQueueStatus()
+    return res.data
+  }
+
+  async function resetProcessedRecord(folderName = null) {
+    const res = await api.post('/task-queue/reset-processed', null, { params: { folder_name: folderName } })
+    return res.data
+  }
+
+  async function getProcessedCount() {
+    const res = await api.get('/task-queue/processed-count')
+    return res.data.count
+  }
+
+  async function startUploadWorker() {
+    const res = await api.post('/task-queue/start-worker')
+    return res.data
+  }
+
+  async function stopUploadWorker() {
+    const res = await api.post('/task-queue/stop-worker')
+    return res.data
+  }
+
+  return {
+    config,
+    priceStrategy,
+    products,
+    jsonDirs,
+    uploadStatus,
+    scraperStatus,
+    taskQueueStatus,
+    taskQueueTasks,
+    scraperProgress,
+    progress,
+    fetchConfig,
+    updateConfig,
+    fetchPriceStrategy,
+    updatePriceStrategy,
+    fetchDoubanConfig,
+    updateDoubanConfig,
+    login,
+    refreshCookie,
+    fetchProducts,
+    fetchJsonDirs,
+    startUpload,
+    stopUpload,
+    resumeUpload,
+    fetchUploadStatus,
+    connectWs,
+    disconnectWs,
+    startScrape,
+    startScrapeFromFile,
+    stopScrape,
+    fetchScraperStatus,
+    fetchFileState,
+    fetchScraperConfig,
+    saveScraperConfig,
+    updateScraperConfig,
+    selectFile,
+    selectFolder,
+    resetScraper,
+    resetFileOffset,
+    connectScraperWs,
+    disconnectScraperWs,
+    fetchTaskQueueStatus,
+    setAutoUpload,
+    clearTaskQueue,
+    resetProcessedRecord,
+    getProcessedCount,
+    startUploadWorker,
+    stopUploadWorker
+  }
+})

@@ -1,0 +1,408 @@
+﻿﻿<script setup>
+import { ref, onMounted } from 'vue'
+import { useAppStore } from '../stores/app'
+
+const store = useAppStore()
+
+const percentage = ref(30)
+const fixed = ref(0)
+const minProfit = ref(5)
+const cookieInput = ref('')
+const saving = ref(false)
+const doubanApiKey = ref('')
+const doubanModel = ref('')
+const doubanHasKey = ref(false)
+const headless = ref(true)
+const autoPublish = ref(false)
+const uploadHeadless = ref(true)
+
+onMounted(async () => {
+  if (store.priceStrategy) {
+    percentage.value = store.priceStrategy.percentage || 0
+    fixed.value = store.priceStrategy.fixed || 0
+    minProfit.value = store.priceStrategy.min_profit || 0
+  }
+  if (store.config.cookies) {
+    cookieInput.value = store.config.cookies.substring(0, 50) + '...'
+  }
+  headless.value = store.config.headless !== undefined ? store.config.headless : true
+  autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
+  uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
+
+  try {
+    const doubanConfig = await store.fetchDoubanConfig()
+    doubanApiKey.value = doubanConfig.api_key || ''
+    doubanModel.value = doubanConfig.model || ''
+    doubanHasKey.value = doubanConfig.has_key || false
+  } catch (e) {
+    console.error('获取豆包配置失败:', e)
+  }
+})
+
+async function savePriceStrategy() {
+  saving.value = true
+  try {
+    await store.updatePriceStrategy({
+      percentage: parseFloat(percentage.value),
+      fixed: parseFloat(fixed.value),
+      min_profit: parseFloat(minProfit.value)
+    })
+    alert('价格策略保存成功')
+  } catch (e) {
+    alert('保存失败: ' + e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveCookie() {
+  const cookie = prompt('请输入抖音cookie字符串')
+  if (cookie) {
+    saving.value = true
+    try {
+      await store.updateConfig('cookies', cookie)
+      cookieInput.value = cookie.substring(0, 50) + '...'
+      alert('Cookie保存成功')
+    } catch (e) {
+      alert('保存失败: ' + e.message)
+    } finally {
+      saving.value = false
+    }
+  }
+}
+
+async function interactiveLogin() {
+  if (confirm('将打开浏览器窗口，请扫码登录抖音商家后台，登录完成后程序会自动保存Cookie。是否继续？')) {
+    saving.value = true
+    try {
+      const success = await store.login('', true)
+      if (success) {
+        await store.fetchConfig()
+        cookieInput.value = (store.config.cookies || '').substring(0, 50) + '...'
+        alert('登录成功')
+      } else {
+        alert('登录失败或超时')
+      }
+    } catch (e) {
+      alert('登录错误: ' + e.message)
+    } finally {
+      saving.value = false
+    }
+  }
+}
+
+async function refreshCookie() {
+  saving.value = true
+  try {
+    const result = await store.refreshCookie()
+    if (result.success) {
+      await store.fetchConfig()
+      cookieInput.value = (store.config.cookies || '').substring(0, 50) + '...'
+      alert('Cookie刷新成功')
+    }
+  } catch (e) {
+    alert('刷新失败: ' + e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+function testPrice() {
+  const originalPrice = 46
+  const pct = parseFloat(percentage.value) || 0
+  const fix = parseFloat(fixed.value) || 0
+  const minP = parseFloat(minProfit.value) || 0
+
+  let newPrice = originalPrice * (1 + pct / 100) + fix
+
+  if (minP > 0 && newPrice - originalPrice < minP) {
+    newPrice = originalPrice + minP
+  }
+
+  alert(`原价: ${originalPrice}元\n百分比: +${pct}%\n固定: +${fix}元\n最低利润: ${minP}元\n计算后: ${newPrice.toFixed(2)}元\n实际利润: ${(newPrice - originalPrice).toFixed(2)}元`)
+}
+
+async function saveDoubanConfig() {
+  if (!doubanApiKey.value) {
+    alert('请输入豆包API Key')
+    return
+  }
+  if (!doubanModel.value) {
+    alert('请输入模型ID')
+    return
+  }
+  saving.value = true
+  try {
+    await store.updateDoubanConfig(doubanApiKey.value, doubanModel.value)
+    doubanHasKey.value = true
+    alert('豆包配置保存成功')
+  } catch (e) {
+    alert('保存失败: ' + e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function testDoubanAPI() {
+  alert('测试功能将在上传时自动验证 API 是否可用')
+}
+
+async function saveUploadConfig() {
+  saving.value = true
+  try {
+    await store.updateConfig('upload_headless', uploadHeadless.value)
+    await store.updateConfig('auto_publish', autoPublish.value)
+    alert('上传配置保存成功')
+  } catch (e) {
+    alert('保存失败：' + e.message)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">豆包AI标题生成</h2>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">API Key</label>
+          <input
+            v-model="doubanApiKey"
+            type="password"
+            placeholder="请输入豆包API Key"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">模型</label>
+          <input
+            v-model="doubanModel"
+            type="text"
+            placeholder="例如：ep-20260312161454-vzs4x"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+          <p class="text-xs text-gray-500 mt-1">在火山引擎控制台 -> 模型推理 -> 创建推理接入点获取</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-sm" :class="doubanHasKey ? 'text-green-600' : 'text-gray-500'">
+            {{ doubanHasKey ? '已配置' : '未配置' }}
+          </span>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            @click="saveDoubanConfig"
+            :disabled="saving"
+            class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+          >
+            {{ saving ? '保存中...' : '保存配置' }}
+          </button>
+          <button
+            @click="testDoubanAPI"
+            class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
+            测试API
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">价格策略配置</h2>
+
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">加价百分比(%)</label>
+            <input
+              v-model="percentage"
+              type="number"
+              step="0.1"
+              min="0"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+            <p class="text-xs text-gray-500 mt-1">如 30 表示加价30%</p>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">固定金额(元)</label>
+            <input
+              v-model="fixed"
+              type="number"
+              step="0.1"
+              min="0"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+            <p class="text-xs text-gray-500 mt-1">如 10 表示固定加10元</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">最低利润(元)</label>
+          <input
+            v-model="minProfit"
+            type="number"
+            step="0.1"
+            min="0"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+          <p class="text-xs text-gray-500 mt-1">确保每单至少有此利润</p>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            @click="savePriceStrategy"
+            :disabled="saving"
+            class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+          >
+            {{ saving ? '保存中...' : '保存策略' }}
+          </button>
+          <button
+            @click="testPrice"
+            class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
+            测试价格
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">登录凭证</h2>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Cookie 状态</label>
+          <div class="flex items-center gap-2">
+            <div class="flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-600 text-sm truncate">
+              {{ cookieInput || '未设置Cookie' }}
+            </div>
+            <button
+              @click="refreshCookie"
+              :disabled="saving"
+              class="px-4 py-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 disabled:opacity-50"
+            >
+              刷新
+            </button>
+          </div>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            @click="saveCookie"
+            class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
+            手动输入Cookie
+          </button>
+          <button
+            @click="interactiveLogin"
+            :disabled="saving"
+            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+          >
+            {{ saving ? '登录中...' : '扫码登录' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">上传配置</h2>
+
+      <div class="space-y-4">
+        <div>
+          <label class="flex items-center space-x-3">
+            <input
+              v-model="uploadHeadless"
+              type="checkbox"
+              class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
+            />
+            <span class="text-sm font-medium text-gray-700">无头模式（不显示浏览器窗口）</span>
+          </label>
+          <p class="text-xs text-gray-500 mt-1 ml-8">勾选后后台运行，不显示浏览器界面</p>
+        </div>
+
+        <div>
+          <label class="flex items-center space-x-3">
+            <input
+              v-model="autoPublish"
+              type="checkbox"
+              class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
+            />
+            <span class="text-sm font-medium text-gray-700">自动发布（上传后自动点击发布）</span>
+          </label>
+          <p class="text-xs text-gray-500 mt-1 ml-8">勾选后自动提交发布，否则需要手动点击发布按钮</p>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            @click="saveUploadConfig"
+            :disabled="saving"
+            class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+          >
+            {{ saving ? '保存中...' : '保存上传配置' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm p-6">
+
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">主图数量限制</label>
+            <input
+              :value="store.config.images?.max_main || 10"
+              @change="store.updateConfig('images.max_main', parseInt($event.target.value))"
+              type="number"
+              min="1"
+              max="10"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">详情图数量限制</label>
+            <input
+              :value="store.config.images?.max_detail || 20"
+              @change="store.updateConfig('images.max_detail', parseInt($event.target.value))"
+              type="number"
+              min="1"
+              max="20"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">上传重试次数</label>
+            <input
+              :value="store.config.upload?.retry_times || 3"
+              @change="store.updateConfig('upload.retry_times', parseInt($event.target.value))"
+              type="number"
+              min="1"
+              max="10"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">商品间隔时间 (ms)</label>
+            <input
+              :value="store.config.upload?.delay_between_items || 3000"
+              @change="store.updateConfig('upload.delay_between_items', parseInt($event.target.value))"
+              type="number"
+              min="1000"
+              step="500"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
