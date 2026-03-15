@@ -1,9 +1,10 @@
-﻿﻿import os
+import os
 import sys
 import json
 import asyncio
 import threading
 import time
+import logging
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 from fastapi import FastAPI, HTTPException, WebSocket
@@ -11,6 +12,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+
+# 配置日志 - 降低访问日志的打印频率
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+
+# 获取 uvicorn 访问日志记录器并设置级别
+uvicorn_access_logger = logging.getLogger("uvicorn.access")
+uvicorn_access_logger.setLevel(logging.WARNING)  # 只打印 WARNING 及以上级别的日志
 
 BASE_DIR = Path(__file__).parent.resolve()
 FRONTEND_DIR = BASE_DIR / "frontend" / "dist"
@@ -80,11 +91,18 @@ async def get_config():
         from config_manager import config_manager
         cfg = config_manager.config or {}
         upload = cfg.get("upload") or {}
+        
+        # 确保 upload 对象有默认值
         if upload.get("auto_publish") is None:
             upload["auto_publish"] = cfg.get("auto_publish", False)
         if upload.get("headless") is None:
             upload["headless"] = cfg.get("upload_headless", False)
         cfg["upload"] = upload
+        
+        # 同时返回顶层键名以便前端兼容
+        cfg["auto_publish"] = upload.get("auto_publish", False)
+        cfg["upload_headless"] = upload.get("headless", False)
+        
         return JSONResponse(content=cfg)
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
@@ -787,6 +805,15 @@ def select_folder_gui():
     root.destroy()
     return folder
 
+def select_folders_gui():
+    """选择包含多个商品文件夹的父目录"""
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes('-topmost', True)
+    folder = filedialog.askdirectory(title='选择包含商品文件夹的父目录')
+    root.destroy()
+    return folder
+
 def select_file_gui():
     root = tk.Tk()
     root.withdraw()
@@ -805,6 +832,36 @@ async def select_folder():
     t.start()
     t.join()
     return {"folder": result.get('folder', '')}
+
+@app.get("/api/scrape/select-folders-batch")
+async def select_folders_batch():
+    """选择父目录并返回其中的所有商品文件夹"""
+    import threading
+    result = {}
+    def run():
+        result['parent_folder'] = select_folders_gui()
+    t = threading.Thread(target=run)
+    t.start()
+    t.join()
+    
+    parent_folder = result.get('parent_folder', '')
+    if not parent_folder:
+        return {"folders": []}
+    
+    # 识别其中的商品文件夹（包含 info.json 的文件夹）
+    folders = []
+    try:
+        for item in os.listdir(parent_folder):
+            item_path = os.path.join(parent_folder, item)
+            if os.path.isdir(item_path):
+                # 检查是否包含 info.json
+                info_json_path = os.path.join(item_path, "info.json")
+                if os.path.exists(info_json_path):
+                    folders.append(item_path)
+    except Exception as e:
+        print(f"扫描文件夹失败: {e}")
+    
+    return {"folders": folders, "parent_folder": parent_folder}
 
 @app.get("/api/scrape/select-file")
 async def select_file():
@@ -864,6 +921,129 @@ async def get_processed_count():
     manager = get_task_queue()
     return {"count": manager.get_processed_count()}
 
+@app.get("/api/task-queue/processed-tasks")
+async def get_processed_tasks():
+    """获取已处理任务列表"""
+    manager = get_task_queue()
+    processed = manager.get_processed_tasks()
+    return {"tasks": processed}
+
+@app.post("/api/task-queue/remove-task")
+async def remove_task(task_id: str):
+    """从队列中移除指定任务"""
+    manager = get_task_queue()
+    success = manager.remove_task(task_id)
+    return {"success": success, "task_id": task_id}
+
+@app.post("/api/task-queue/reset-processed-by-id")
+async def reset_processed_by_id(task_id: str):
+    """根据 task_id 重置已处理记录"""
+    manager = get_task_queue()
+    manager.reset_processed_record(task_id)
+    return {"success": True, "task_id": task_id}
+
+@app.post("/api/task-queue/add-to-queue")
+async def add_to_queue(folder_path: str):
+    """将指定文件夹添加到任务队列"""
+    print(f"[API] 收到添加队列请求: {folder_path}")
+    manager = get_task_queue()
+    task_id = manager.add_task(folder_path)
+    print(f"[API] 添加队列结果: task_id={task_id}, success={task_id is not None}")
+    return {"success": task_id is not None, "task_id": task_id}
+
+@app.get("/api/task-queue/failed-tasks")
+async def get_failed_tasks():
+    """获取所有失败的任务"""
+    manager = get_task_queue()
+    failed_tasks = manager.get_failed_tasks()
+    return {"success": True, "tasks": failed_tasks}
+
+@app.post("/api/task-queue/retry-failed")
+async def retry_failed_task(task_id: str):
+    """将失败任务重新投递到队列"""
+    manager = get_task_queue()
+    success = manager.retry_failed_task(task_id)
+    return {"success": success, "task_id": task_id}
+
+# ============================================================================
+# 数据库管理 API
+# ============================================================================
+
+@app.get("/api/database/stats")
+async def get_database_stats():
+    """获取数据库统计信息"""
+    from database import db, TaskDAO, ProcessedTaskDAO, ConfigDAO, UploadLogDAO, ScrapeLogDAO
+    
+    try:
+        # 获取各表统计
+        tasks_count = db.fetchone("SELECT COUNT(*) as count FROM tasks")
+        processed_count = db.fetchone("SELECT COUNT(*) as count FROM processed_tasks")
+        config_count = db.fetchone("SELECT COUNT(*) as count FROM config")
+        upload_logs_count = db.fetchone("SELECT COUNT(*) as count FROM upload_logs")
+        scrape_logs_count = db.fetchone("SELECT COUNT(*) as count FROM scrape_logs")
+        
+        # 获取任务状态分布
+        status_dist = db.fetchall("SELECT status, COUNT(*) as count FROM tasks GROUP BY status")
+        
+        return {
+            "success": True,
+            "stats": {
+                "tasks": tasks_count['count'] if tasks_count else 0,
+                "processed": processed_count['count'] if processed_count else 0,
+                "config": config_count['count'] if config_count else 0,
+                "upload_logs": upload_logs_count['count'] if upload_logs_count else 0,
+                "scrape_logs": scrape_logs_count['count'] if scrape_logs_count else 0,
+                "status_distribution": {s['status']: s['count'] for s in status_dist}
+            }
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.get("/api/database/upload-logs")
+async def get_upload_logs(limit: int = 100):
+    """获取上传日志"""
+    from database import UploadLogDAO
+    logs = UploadLogDAO.get_recent(limit)
+    return {"success": True, "logs": logs}
+
+@app.get("/api/database/scrape-logs")
+async def get_scrape_logs(limit: int = 100):
+    """获取爬取日志"""
+    from database import ScrapeLogDAO
+    logs = ScrapeLogDAO.get_recent(limit)
+    return {"success": True, "logs": logs}
+
+@app.post("/api/database/export")
+async def export_database():
+    """导出数据库为 JSON 备份"""
+    from database import db, TaskDAO, ProcessedTaskDAO, ConfigDAO
+    import json
+    from datetime import datetime
+    
+    try:
+        backup = {
+            "export_time": datetime.now().isoformat(),
+            "config": ConfigDAO.get_all(),
+            "tasks": TaskDAO.get_all_tasks(),
+            "processed_tasks": ProcessedTaskDAO.get_all()
+        }
+        
+        backup_file = Path(__file__).parent / f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        with open(backup_file, 'w', encoding='utf-8') as f:
+            json.dump(backup, f, ensure_ascii=False, indent=2)
+        
+        return {
+            "success": True,
+            "backup_file": str(backup_file),
+            "stats": {
+                "tasks": len(backup["tasks"]),
+                "processed": len(backup["processed_tasks"]),
+                "config": len(backup["config"])
+            }
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
 def run_upload_worker():
     global upload_worker_stop_event
     try:
@@ -875,6 +1055,12 @@ def run_upload_worker():
         cookie_str = config_manager.get('cookies', '')
         headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
         auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+        
+        # 创建上传器实例（复用）
+        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
+        
+        # 浏览器实例（在循环外创建，复用）
+        browser = None
 
         while upload_worker_stop_event is None or not upload_worker_stop_event.is_set():
             if not manager.is_auto_upload_enabled():
@@ -893,12 +1079,72 @@ def run_upload_worker():
 
             try:
                 async def do_upload():
-                    async with DouyinBrowser(headless=headless) as browser:
+                    nonlocal browser
+                    
+                    # 检查浏览器是否健康（事件循环是否仍然有效）
+                    if browser is not None:
+                        try:
+                            # 尝试执行一个简单的 JS 表达式检查浏览器是否响应
+                            await browser.page.evaluate('1')
+                        except Exception as health_err:
+                            print(f"[Upload Worker] 浏览器健康检查失败: {health_err}")
+                            # 浏览器不健康，先尝试关闭旧浏览器（不等待）
+                            old_browser = browser
+                            browser = None  # 立即标记为 None，防止其他代码使用
+                            try:
+                                # 在新的事件循环中尝试关闭旧浏览器
+                                await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
+                                print("[Upload Worker] 旧浏览器已关闭")
+                            except Exception as close_err:
+                                print(f"[Upload Worker] 关闭旧浏览器时出错（可忽略）: {close_err}")
+                    
+                    # 如果浏览器未创建或已关闭，创建新实例
+                    if browser is None:
+                        print("[Upload Worker] 创建新的浏览器实例")
+                        browser = DouyinBrowser(headless=headless)
+                        await browser.__aenter__()
+                        
+                        # 等待浏览器完全初始化
+                        print("[Upload Worker] 等待浏览器初始化...")
+                        await asyncio.sleep(3)
+                        
+                        # 设置 Cookie
                         await browser.set_cookies(cookie_str)
-                        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
-                        json_path = os.path.join(folder_path, "info.json")
-                        result = await uploader.upload_single_product(json_path, browser)
-                        return result
+                        
+                        # 等待 Cookie 生效
+                        print("[Upload Worker] 等待 Cookie 生效...")
+                        await asyncio.sleep(2)
+                        
+                        # 访问上传页面并等待完全加载
+                        print("[Upload Worker] 访问上传页面...")
+                        await browser.goto(uploader.upload_url)
+                        await browser.wait_for_load_state()
+                        
+                        # 额外等待网络稳定（可配置）
+                        page_wait_ms = config_manager.get('upload.page_load_wait_ms', 5000)
+                        print(f"[Upload Worker] 等待网络稳定 ({page_wait_ms}ms)...")
+                        await asyncio.sleep(page_wait_ms / 1000)
+                    
+                    json_path = os.path.join(folder_path, "info.json")
+                    result = await uploader.upload_single_product(json_path, browser)
+                    
+                    # 如果上传成功且是自动发布模式，导航回创建商品页面准备下一个任务
+                    if result.get('success') and auto_publish and not result.get('pending'):
+                        try:
+                            print("[Upload Worker] 导航回创建商品页面，准备下一个任务...")
+                            await browser.goto(uploader.upload_url)
+                            await browser.wait_for_load_state()
+                            await asyncio.sleep(2)
+                        except Exception as nav_err:
+                            print(f"[Upload Worker] 导航回创建页面失败: {nav_err}")
+                            # 导航失败，关闭浏览器下次重新创建
+                            try:
+                                await browser.__aexit__(None, None, None)
+                            except:
+                                pass
+                            browser = None
+                    
+                    return result
 
                 result = asyncio.run(do_upload())
 
@@ -913,12 +1159,33 @@ def run_upload_worker():
                     else:
                         manager.mark_failed(task_id, error_msg)
                         print(f"[Upload Worker] 上传失败: {folder_path}, error: {error_msg}")
+                        # 上传失败，关闭浏览器下次重新创建
+                        if browser is not None:
+                            try:
+                                asyncio.run(browser.__aexit__(None, None, None))
+                            except:
+                                pass
+                            browser = None
 
             except Exception as e:
                 manager.mark_failed(task_id, str(e))
                 print(f"[Upload Worker] 上传异常: {folder_path}, error: {e}")
+                # 异常时关闭浏览器
+                if browser is not None:
+                    try:
+                        asyncio.run(browser.__aexit__(None, None, None))
+                    except:
+                        pass
+                    browser = None
 
             time.sleep(2)
+        
+        # Worker 停止时关闭浏览器
+        if browser is not None:
+            try:
+                asyncio.run(browser.__aexit__(None, None, None))
+            except:
+                pass
 
     except Exception as e:
         print(f"[Upload Worker] Worker异常: {e}")

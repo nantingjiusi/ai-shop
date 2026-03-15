@@ -1,4 +1,4 @@
-﻿﻿import json
+import json
 import os
 import re
 import time
@@ -16,6 +16,8 @@ try:
 except Exception:
     pytesseract = None
     Image = None
+
+from database import ScrapeLogDAO
 
 DEFAULT_OUTPUT_FOLDER = "17zwd_output"
 DEFAULT_HEADLESS = True
@@ -1161,10 +1163,35 @@ class Scraper17zwd:
 
             result["success"] = True
             result["info"] = info
+            
+            # 记录到数据库
+            try:
+                item_id = extract_name_from_url(url)
+                ScrapeLogDAO.log(
+                    item_id=item_id,
+                    url=url,
+                    status='success',
+                    folder_path=folder_path
+                )
+            except Exception as e:
+                self.logger(f"记录到数据库失败: {e}")
 
         except Exception as e:
             self.logger(f"爬取失败: {str(e)}")
             result["error"] = str(e)
+            
+            # 记录到数据库
+            try:
+                item_id = extract_name_from_url(url) if 'url' in dir() else 'unknown'
+                ScrapeLogDAO.log(
+                    item_id=item_id,
+                    url=url if 'url' in dir() else '',
+                    status='failed',
+                    folder_path=folder_path if 'folder_path' in dir() else '',
+                    error=str(e)
+                )
+            except Exception as log_err:
+                self.logger(f"记录到数据库失败: {log_err}")
 
         return result
 

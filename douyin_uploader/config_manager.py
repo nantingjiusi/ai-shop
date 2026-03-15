@@ -1,36 +1,37 @@
-﻿import json
+import json
 import os
 from pathlib import Path
+from database import ConfigDAO
 
 CONFIG_FILE = Path(__file__).parent / "config.json"
 
 class ConfigManager:
     def __init__(self):
-        self.config = self._load_config()
+        self.config = {}
+        self._load_config()
     
     def _load_config(self):
-        if not CONFIG_FILE.exists():
-            return {}
-        try:
-            with open(CONFIG_FILE, 'rb') as f:
-                raw = f.read()
-            if raw.startswith(b"\xef\xbb\xbf"):
-                raw = raw[3:]
-                with open(CONFIG_FILE, 'wb') as f:
-                    f.write(raw)
-            text = raw.decode('utf-8')
-            return json.loads(text)
-        except Exception:
-            return {}
+        """从数据库加载配置"""
+        self.config = ConfigDAO.get_all()
     
     def save_config(self, config=None):
+        """保存配置到数据库"""
         if config:
+            for key, value in config.items():
+                ConfigDAO.set(key, value)
             self.config = config
-        with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-            json.dump(self.config, f, ensure_ascii=False, indent=2)
     
     def get(self, key, default=None):
+        """获取配置值（支持点号分隔的嵌套键）"""
+        # 首先尝试从数据库获取
         keys = key.split('.')
+        
+        # 尝试直接获取完整键名
+        value = ConfigDAO.get(key)
+        if value is not None:
+            return value
+        
+        # 尝试获取嵌套值
         value = self.config
         for k in keys:
             if isinstance(value, dict):
@@ -42,16 +43,22 @@ class ConfigManager:
         return value
     
     def set(self, key, value):
+        """设置配置值（支持点号分隔的嵌套键）"""
         keys = key.split('.')
+        
+        # 更新内存中的配置
         config = self.config
         for k in keys[:-1]:
             if k not in config:
                 config[k] = {}
             config = config[k]
         config[keys[-1]] = value
-        self.save_config()
+        
+        # 保存到数据库
+        ConfigDAO.set(key, value)
     
     def get_price_strategy(self):
+        """获取价格策略"""
         strategy = self.get('price_strategy', {})
         return {
             'percentage': strategy.get('percentage', 0),
@@ -60,6 +67,7 @@ class ConfigManager:
         }
     
     def calculate_price(self, original_price):
+        """根据策略计算价格"""
         strategy = self.get_price_strategy()
         percentage = strategy['percentage']
         fixed = strategy['fixed']
@@ -74,6 +82,3 @@ class ConfigManager:
         return round(new_price, 2)
 
 config_manager = ConfigManager()
-
-
-

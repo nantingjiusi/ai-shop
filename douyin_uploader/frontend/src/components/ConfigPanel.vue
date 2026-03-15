@@ -17,8 +17,11 @@ const autoPublish = ref(false)
 const uploadHeadless = ref(true)
 const detailUploadWaitMs = ref(10000)
 const autoPublishWaitMs = ref(10000)
+const attributeDelayMs = ref(1000)
+const pageLoadWaitMs = ref(5000)
 
 onMounted(async () => {
+  await store.fetchConfig()
   if (store.priceStrategy) {
     percentage.value = store.priceStrategy.percentage || 0
     fixed.value = store.priceStrategy.fixed || 0
@@ -32,6 +35,8 @@ onMounted(async () => {
   uploadHeadless.value = store.config.upload?.headless !== undefined ? store.config.upload.headless : (store.config.upload_headless ?? true)
   detailUploadWaitMs.value = store.config.upload?.detail_upload_wait_ms ?? 10000
   autoPublishWaitMs.value = store.config.upload?.auto_publish_wait_ms ?? 10000
+  attributeDelayMs.value = store.config.upload?.attribute_delay_ms ?? 1000
+  pageLoadWaitMs.value = store.config.upload?.page_load_wait_ms ?? 5000
 
   try {
     const doubanConfig = await store.fetchDoubanConfig()
@@ -158,6 +163,8 @@ async function saveUploadConfig() {
     await store.updateConfig('upload.auto_publish', autoPublish.value)
     await store.updateConfig('upload.detail_upload_wait_ms', parseInt(detailUploadWaitMs.value))
     await store.updateConfig('upload.auto_publish_wait_ms', parseInt(autoPublishWaitMs.value))
+    await store.updateConfig('upload.attribute_delay_ms', parseInt(attributeDelayMs.value))
+    await store.updateConfig('upload.page_load_wait_ms', parseInt(pageLoadWaitMs.value))
     alert('上传配置保存成功')
   } catch (e) {
     alert('保存失败：' + e.message)
@@ -366,6 +373,33 @@ async function saveUploadConfig() {
               class="w-full px-4 py-2 border border-gray-300 rounded-lg"
             />
             <p class="text-xs text-gray-500 mt-1">自动发布模式下，提交发布前等待时间</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">属性选择延迟 (ms)</label>
+            <input
+              v-model="attributeDelayMs"
+              type="number"
+              min="100"
+              max="5000"
+              step="100"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+            <p class="text-xs text-gray-500 mt-1">选择商品属性之间的等待时间，默认 1000ms</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">页面加载等待 (ms)</label>
+            <input
+              v-model="pageLoadWaitMs"
+              type="number"
+              min="1000"
+              max="30000"
+              step="500"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+            <p class="text-xs text-gray-500 mt-1">页面加载后等待网络稳定的时间，默认 5000ms</p>
           </div>
         </div>
 

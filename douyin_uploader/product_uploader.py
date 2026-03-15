@@ -287,17 +287,72 @@ class ProductUploader:
             return None
 
     async def _upload_product(self, browser: DouyinBrowser, product: Dict):
-        print(f"\n[1] 打开上传页面...")
-        await browser.goto(self.upload_url)
-        await browser.wait_for_load_state()
-        await asyncio.sleep(3)
+        # 用于缓存生成的标题，避免重复生成
+        cached_title = None
+        
+        print(f"\n[1] 检查页面状态...")
+        
+        # 首先检查浏览器页面是否仍然有效
+        try:
+            current_url = browser.page.url
+        except Exception as e:
+            print(f"[1] 页面已失效，需要重新导航: {e}")
+            current_url = None
+        
+        # 如果当前不在上传页面，或者页面已关闭/崩溃，才重新导航
+        if not current_url or 'fxg.jinritemai.com' not in current_url or 'create' not in current_url:
+            print(f"[1] 当前页面: {current_url}")
+            print(f"[1] 导航到上传页面...")
+            try:
+                await browser.goto(self.upload_url)
+                await browser.wait_for_load_state()
+                await asyncio.sleep(5)  # 等待页面完全加载
+            except Exception as nav_err:
+                print(f"[1] 导航失败，页面可能已关闭: {nav_err}")
+                raise  # 重新抛出异常，让上层处理
+        else:
+            print(f"[1] 已在创建商品页面，无需重新导航")
+            # 确保页面已完全加载
+            try:
+                await browser.wait_for_load_state()
+                await asyncio.sleep(2)
+            except Exception as wait_err:
+                print(f"[1] 等待页面加载失败: {wait_err}")
+                raise  # 重新抛出异常
+        
         await self.wait_for_user("页面加载完成")
         
-        print(f"\n[2] 上传主图...")
-        await self._upload_main_images(browser, product)
-        
-        print(f"\n[3] 填写标题...")
-        await self._fill_title(browser, product)
+        # 第一个页面步骤：上传主图和填写标题，支持重试
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                print(f"\n[2] 上传主图... (尝试 {attempt + 1}/{max_retries})")
+                await self._upload_main_images(browser, product)
+                
+                print(f"\n[3] 填写标题... (尝试 {attempt + 1}/{max_retries})")
+                # 如果已经有缓存的标题，直接填写，不再重新生成
+                cached_title = await self._fill_title_with_cache(browser, product, cached_title)
+                
+                # 如果成功，跳出重试循环
+                break
+                
+            except Exception as e:
+                print(f"第一个页面步骤失败 (尝试 {attempt + 1}/{max_retries}): {e}")
+                if attempt < max_retries - 1:
+                    print(f"等待 2 秒后重试...")
+                    await asyncio.sleep(2)
+                    # 刷新页面重新开始
+                    try:
+                        await browser.goto(self.upload_url)
+                        await browser.wait_for_load_state()
+                        await asyncio.sleep(3)
+                        print("页面已刷新，重新尝试...")
+                    except Exception as refresh_err:
+                        print(f"刷新页面失败: {refresh_err}")
+                        raise
+                else:
+                    print(f"第一个页面步骤在 {max_retries} 次尝试后仍然失败")
+                    raise
         
         print(f"\n[4] 点击下一步（系统自动选择分类）...")
         await self._select_category(browser, product)
@@ -369,19 +424,27 @@ class ProductUploader:
                 print("主图已添加到上传队列，等待上传完成...")
                 await asyncio.sleep(5)
             else:
-                print("未找到文件上传输入框")
+                raise Exception("未找到文件上传输入框")
         except Exception as e:
             print(f"主图上传错误: {e}")
+            raise  # 重新抛出异常，让上层重试
         
         await self.wait_for_user("主图上传完成")
-    async def _fill_title(self, browser: DouyinBrowser, product: Dict):
+    async def _fill_title_with_cache(self, browser: DouyinBrowser, product: Dict, cached_title: str = None) -> str:
+        """填写标题，支持缓存，返回实际使用的标题"""
         ocr_texts = get_ocr_texts_from_json(product)
         print(f"从JSON中提取了 {len(ocr_texts)} 条OCR文本")
         
-        try:
-            title = self.title_generator.generate_title(ocr_texts, product)
-        except DoubanAPIError as e:
-            raise Exception(f"标题生成失败: {e}")
+        # 如果有缓存的标题，直接使用
+        if cached_title:
+            print(f"使用缓存的标题: {cached_title}")
+            title = cached_title
+        else:
+            # 否则生成新标题
+            try:
+                title = self.title_generator.generate_title(ocr_texts, product)
+            except DoubanAPIError as e:
+                raise Exception(f"标题生成失败: {e}")
         
         title = title[:60]
         
@@ -419,8 +482,10 @@ class ProductUploader:
             print("标题处理完成，准备点击下一步")
         except Exception as e:
             print(f"标题填写错误: {e}")
+            raise  # 重新抛出异常，让上层重试
         
         await self.wait_for_user("标题填写完成")
+        return title  # 返回使用的标题，用于缓存
     async def _select_category(self, browser: DouyinBrowser, product: Dict):
         try:
             print("点击下一步按钮...")
@@ -435,14 +500,47 @@ class ProductUploader:
                 print("\n<<< 步骤: 已跳转到分类选择页面")
                 
                 try:
-                    print("查找并点击无品牌选项...")
-                    no_brand = browser.page.get_by_text("无品牌")
-                    if await no_brand.count() > 0:
-                        await no_brand.first.click()
-                        print("<<< 已选择: 品牌 -> 无品牌")
-                        await asyncio.sleep(1)
+                    # 从 JSON 数据中读取品牌属性
+                    dom = product.get('dom', {})
+                    attributes = dom.get('attributes', [])
+                    brand_attr = next((attr for attr in attributes if attr.get('key') == '品牌'), None)
+                    
+                    if brand_attr and brand_attr.get('value'):
+                        brand_value = brand_attr.get('value', '').strip()
+                        print(f"从 JSON 中读取到品牌：{brand_value}")
+                        
+                        # 尝试点击品牌选项
+                        brand_option = browser.page.get_by_text(brand_value)
+                        if await brand_option.count() > 0:
+                            await brand_option.first.click()
+                            print(f"<<< 已选择：品牌 -> {brand_value}")
+                            await asyncio.sleep(1)
+                        else:
+                            print(f"未找到品牌选项：{brand_value}，使用无品牌")
+                            no_brand = browser.page.get_by_text("无品牌")
+                            if await no_brand.count() > 0:
+                                await no_brand.first.click()
+                                print("<<< 已选择：品牌 -> 无品牌")
+                                await asyncio.sleep(1)
+                    else:
+                        # JSON 中没有品牌属性，选择无品牌
+                        print("JSON 中未找到品牌属性，选择无品牌")
+                        no_brand = browser.page.get_by_text("无品牌")
+                        if await no_brand.count() > 0:
+                            await no_brand.first.click()
+                            print("<<< 已选择：品牌 -> 无品牌")
+                            await asyncio.sleep(1)
                 except Exception as e:
-                    print(f"选择无品牌失败: {e}")
+                    print(f"选择品牌失败：{e}")
+                    # 兜底：选择无品牌
+                    try:
+                        no_brand = browser.page.get_by_text("无品牌")
+                        if await no_brand.count() > 0:
+                            await no_brand.first.click()
+                            print("<<< 已选择：品牌 -> 无品牌（兜底）")
+                            await asyncio.sleep(1)
+                    except:
+                        pass
                 
                 try:
                     print("再次点击下一步...")
@@ -464,7 +562,12 @@ class ProductUploader:
         dom = product.get('dom', {})
         attributes = dom.get('attributes', [])
         
+        # 获取属性选择延迟配置（毫秒转秒）
+        attr_delay_ms = config_manager.get('upload.attribute_delay_ms', 1000)
+        attr_delay = attr_delay_ms / 1000
+        
         print(f"商品属性: {attributes}")
+        print(f"属性选择延迟: {attr_delay_ms}ms")
 
         async def _select_attr_value(label: str, value: str):
             last_err = None
@@ -482,11 +585,11 @@ class ProductUploader:
                     for loc in locators:
                         if await loc.count() > 0:
                             await loc.first.click()
-                            await asyncio.sleep(1.0)
+                            await asyncio.sleep(attr_delay)
                             return True
                 except Exception as e:
                     last_err = e
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(attr_delay)
             raise Exception(f"选择{label}失败: {value}, error={last_err}")
         
         try:
@@ -499,7 +602,7 @@ class ProductUploader:
 
                         if '厚度' in key and value:
                             try:
-                                await asyncio.sleep(1.0)
+                                await asyncio.sleep(attr_delay)
                                 await asyncio.wait_for(_select_attr_value('厚度', value), timeout=10)
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
@@ -509,25 +612,32 @@ class ProductUploader:
                                     input()
                                 else:
                                     raise
-                            await asyncio.sleep(1.0)
+                            await asyncio.sleep(attr_delay)
 
                         if '裤型' in key and value:
                             try:
-                                await asyncio.sleep(1.0)
+                                await asyncio.sleep(attr_delay)
                                 await asyncio.wait_for(_select_attr_value('裤型', value), timeout=10)
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
                                 print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
-                                if self.debug_mode:
-                                    print("请手动选择后按回车继续...")
-                                    input()
-                                else:
-                                    raise
-                            await asyncio.sleep(1.0)
+                                # 兜底选择休闲裤
+                                try:
+                                    print("尝试兜底选择: 休闲裤")
+                                    await asyncio.wait_for(_select_attr_value('裤型', '休闲裤'), timeout=10)
+                                    print("<<< 已兜底选择: 休闲裤")
+                                except Exception as fallback_e:
+                                    print(f"⚠️ 兜底选择休闲裤也失败: {fallback_e}")
+                                    if self.debug_mode:
+                                        print("请手动选择后按回车继续...")
+                                        input()
+                                    else:
+                                        raise
+                            await asyncio.sleep(attr_delay)
 
                         if '裤长' in key and value:
                             try:
-                                await asyncio.sleep(1.0)
+                                await asyncio.sleep(attr_delay)
                                 await asyncio.wait_for(_select_attr_value('裤长', value), timeout=10)
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
@@ -537,11 +647,11 @@ class ProductUploader:
                                     input()
                                 else:
                                     raise
-                            await asyncio.sleep(1.0)
+                            await asyncio.sleep(attr_delay)
 
                         if '腰型' in key and value:
                             try:
-                                await asyncio.sleep(1.0)
+                                await asyncio.sleep(attr_delay)
                                 await asyncio.wait_for(_select_attr_value('腰型', value), timeout=10)
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
@@ -551,14 +661,31 @@ class ProductUploader:
                                     input()
                                 else:
                                     raise
-                            await asyncio.sleep(1.0)
+                            await asyncio.sleep(attr_delay)
                         if value:
-                            await asyncio.sleep(1.0)
+                            await asyncio.sleep(attr_delay)
                     break
                 except Exception as e:
                     if attempt == 0:
-                        print("属性填写失败，尝试重填一次...")
-                        await asyncio.sleep(1.0)
+                        print(f"属性填写失败: {e}")
+                        print("重新打开属性选择器，从头开始填写...")
+                        try:
+                            # 点击"无品牌"重新打开属性选择器
+                            no_brand_locator = browser.page.get_by_text("无品牌").first
+                            if await no_brand_locator.count() > 0:
+                                await no_brand_locator.click()
+                                print("已点击'无品牌'重新打开属性选择器")
+                                await asyncio.sleep(1.5)  # 等待选择器打开
+                            else:
+                                # 尝试点击其他可能打开选择器的元素
+                                brand_section = browser.page.locator("text=品牌").first
+                                if await brand_section.count() > 0:
+                                    await brand_section.click()
+                                    print("已点击'品牌'区域重新打开属性选择器")
+                                    await asyncio.sleep(1.5)
+                        except Exception as click_err:
+                            print(f"重新打开选择器失败: {click_err}")
+                        await asyncio.sleep(attr_delay)
                         continue
                     raise
 
@@ -737,8 +864,9 @@ class ProductUploader:
         
         size_lower = first_size.lower()
         
+        # 通用尺码（中国/国际通用）
         if size_lower in ['xs', 's', 'm', 'l', 'xl', 'xxl', 'xxxl', 'xxxxl', '5xs', '4xs', '3xs', '2xs']:
-            return "英码"
+            return "中国码"
         elif size_lower in ['均码', 'f', 'free']:
             return "均码"
         elif 'a' in size_lower or 'b' in size_lower:
@@ -1026,12 +1154,73 @@ class ProductUploader:
             if await submit_btn.count() > 0:
                 await submit_btn.click()
                 print("已点击发布商品按钮")
-                await asyncio.sleep(5)
-                print("商品发布请求已提交")
+                
+                # 等待并检查发布结果
+                await asyncio.sleep(3)
+                
+                # 检查是否有成功提示
+                success_indicators = [
+                    "发布成功",
+                    "商品已发布",
+                    "提交成功",
+                    "审核中"
+                ]
+                
+                page_content = await browser.page.content()
+                page_title = await browser.page.title()
+                current_url = browser.page.url
+                
+                # 检查URL是否跳转到商品列表或成功页面
+                url_indicates_success = 'list' in current_url or 'success' in current_url or 'product' in current_url
+                
+                # 检查页面内容是否包含成功提示
+                content_indicates_success = any(indicator in page_content for indicator in success_indicators)
+                
+                if url_indicates_success or content_indicates_success:
+                    print("<<< 商品发布成功")
+                    return True
+                else:
+                    # 检查是否有错误提示
+                    error_indicators = [
+                        "发布失败",
+                        "提交失败",
+                        "请完善商品信息",
+                        "必填项",
+                        "错误",
+                        "异常"
+                    ]
+                    
+                    if any(indicator in page_content for indicator in error_indicators):
+                        # 尝试获取具体的错误信息
+                        error_msg = "发布失败"
+                        for indicator in error_indicators:
+                            if indicator in page_content:
+                                error_msg = f"发布失败: {indicator}"
+                                break
+                        raise Exception(error_msg)
+                    
+                    # 如果没有明确的错误，再等待一会检查
+                    print("等待发布结果...")
+                    await asyncio.sleep(5)
+                    
+                    page_content = await browser.page.content()
+                    current_url = browser.page.url
+                    
+                    url_indicates_success = 'list' in current_url or 'success' in current_url or 'product' in current_url
+                    content_indicates_success = any(indicator in page_content for indicator in success_indicators)
+                    
+                    if url_indicates_success or content_indicates_success:
+                        print("<<< 商品发布成功")
+                        return True
+                    else:
+                        # 保存截图以便排查问题
+                        screenshot_path = self._save_screenshot(browser, "submit_check", "发布结果验证")
+                        raise Exception(f"无法确认发布是否成功，请检查截图: {screenshot_path}")
             else:
-                print("未找到发布按钮，可能需要先保存草稿")
+                raise Exception("未找到发布按钮")
         except Exception as e:
             print(f"发布错误: {e}")
+            raise  # 重新抛出异常，让上层知道发布失败
 
 
 if __name__ == '__main__':

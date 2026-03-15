@@ -36,8 +36,6 @@ onMounted(async () => {
   await loadQueueStatus()
   startQueueStatusPolling()
   scraperHeadless.value = store.config.scraper_headless !== undefined ? store.config.scraper_headless : true
-  uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
-  autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
 })
 
 onUnmounted(() => {
@@ -107,6 +105,7 @@ async function saveUploadConfig() {
 
 async function loadConfig() {
   try {
+    // 加载爬取器配置
     const config = await store.fetchScraperConfig()
     cookieInput.value = config.cookie || ''
     outputFolder.value = config.output_folder || '17zwd_output'
@@ -115,6 +114,11 @@ async function loadConfig() {
     if (inputFile.value && fileState.value[inputFile.value] !== undefined) {
       fileOffset.value = fileState.value[inputFile.value]
     }
+    
+    // 加载上传配置
+    await store.fetchConfig()
+    uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
+    autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
   } catch (e) {
     console.error('加载配置失败:', e)
   }

@@ -5,15 +5,17 @@ import ConfigPanel from './components/ConfigPanel.vue'
 import ProductList from './components/ProductList.vue'
 import UploadPanel from './components/UploadPanel.vue'
 import ScrapePanel from './components/ScrapePanel.vue'
+import TaskManager from './components/TaskManager.vue'
 
 const store = useAppStore()
 const activeTab = ref('scrape')
 
 const tabs = [
-  { id: 'scrape', name: '商品爬取', icon: '' },
-  { id: 'config', name: '配置管理', icon: '' },
-  { id: 'products', name: '商品列表', icon: '' },
-  { id: 'upload', name: '上传任务', icon: '' }
+  { id: 'scrape', name: '商品爬取', icon: '🕷️' },
+  { id: 'config', name: '配置管理', icon: '⚙️' },
+  { id: 'products', name: '商品列表', icon: '📦' },
+  { id: 'upload', name: '上传任务', icon: '⬆️' },
+  { id: 'tasks', name: '任务队列', icon: '📋' }
 ]
 
 onMounted(async () => {
@@ -78,6 +80,7 @@ onUnmounted(() => {
             <ConfigPanel v-else-if="activeTab === 'config'" />
             <ProductList v-else-if="activeTab === 'products'" />
             <UploadPanel v-else-if="activeTab === 'upload'" />
+            <TaskManager v-else-if="activeTab === 'tasks'" />
           </main>
         </div>
       </div>

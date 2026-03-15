@@ -1,4 +1,4 @@
-﻿﻿import { defineStore } from 'pinia'
+﻿import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
 
@@ -306,6 +306,45 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  // 任务队列管理功能
+  async function fetchProcessedTasks() {
+    const res = await api.get('/task-queue/processed-tasks')
+    return res.data.tasks || {}
+  }
+
+  async function removeTask(taskId) {
+    const res = await api.post('/task-queue/remove-task', null, { params: { task_id: taskId } })
+    await fetchTaskQueueStatus()
+    return res.data
+  }
+
+  async function resetProcessedById(taskId) {
+    const res = await api.post('/task-queue/reset-processed-by-id', null, { params: { task_id: taskId } })
+    return res.data
+  }
+
+  async function addToQueue(folderPath) {
+    const res = await api.post('/task-queue/add-to-queue', null, { params: { folder_path: folderPath } })
+    await fetchTaskQueueStatus()
+    return res.data
+  }
+
+  async function selectFoldersBatch() {
+    const res = await api.get('/scrape/select-folders-batch')
+    return res.data
+  }
+
+  async function fetchFailedTasks() {
+    const res = await api.get('/task-queue/failed-tasks')
+    return res.data.tasks || []
+  }
+
+  async function retryFailedTask(taskId) {
+    const res = await api.post('/task-queue/retry-failed', null, { params: { task_id: taskId } })
+    await fetchTaskQueueStatus()
+    return res.data
+  }
+
   return {
     config,
     priceStrategy,
@@ -353,6 +392,13 @@ export const useAppStore = defineStore('app', () => {
     resetProcessedRecord,
     getProcessedCount,
     startUploadWorker,
-    stopUploadWorker
+    stopUploadWorker,
+    fetchProcessedTasks,
+    removeTask,
+    resetProcessedById,
+    addToQueue,
+    fetchFailedTasks,
+    retryFailedTask,
+    selectFoldersBatch
   }
 })

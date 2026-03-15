@@ -16,5 +16,86 @@
     "title": "2611批39元 直筒休闲裤 码数28-38 三色 - 17网",
     "price": 127.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 20:59:05",
+    "product_name": "1_item_161516236",
+    "json_path": "F:\\Uku\\goods\\1_item_161516236\\info.json",
+    "success": true,
+    "title": "2609批46元 莱赛尔天丝牛仔 码数28-38 两色 - 17网",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 21:03:25",
+    "product_name": "102_item_161516322",
+    "json_path": "F:\\Uku\\goods\\102_item_161516322\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.wait_for_load_state: Event loop is closed"
+  },
+  {
+    "timestamp": "2026-03-15 21:22:13",
+    "product_name": "205_item_161516377",
+    "json_path": "F:\\Uku\\goods\\205_item_161516377\\info.json",
+    "success": true,
+    "title": "2611批39元 直筒休闲裤 码数28-38 三色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 21:57:03",
+    "product_name": "308_item_161543878",
+    "json_path": "F:\\Uku\\goods\\308_item_161543878\\info.json",
+    "success": true,
+    "title": "2612批43元 阔腿休闲裤 码数M-4XL 三色 - 17网",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 22:09:37",
+    "product_name": "102_item_161516322",
+    "json_path": "F:\\Uku\\goods\\102_item_161516322\\info.json",
+    "success": true,
+    "title": "2610批39元 直筒休闲裤 码数28-38 三色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 22:11:20",
+    "product_name": "411_item_161543955",
+    "json_path": "F:\\Uku\\goods\\411_item_161543955\\info.json",
+    "success": true,
+    "title": "2613批42元 弯刀阔腿裤 码数S-3XL - 17网",
+    "price": 136.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 23:34:55",
+    "product_name": "102_item_161516322",
+    "json_path": "F:/Uku/goods\\102_item_161516322\\info.json",
+    "success": true,
+    "title": "2610批39元 直筒休闲裤 码数28-38 三色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 23:36:59",
+    "product_name": "205_item_161516377",
+    "json_path": "F:/Uku/goods\\205_item_161516377\\info.json",
+    "success": true,
+    "title": "2611批39元 直筒休闲裤 码数28-38 三色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-15 23:39:06",
+    "product_name": "308_item_161543878",
+    "json_path": "F:/Uku/goods\\308_item_161543878\\info.json",
+    "success": true,
+    "title": "2612批43元 阔腿休闲裤 码数M-4XL 三色 - 17网",
+    "price": 139.0,
+    "error": ""
   }
 ]
