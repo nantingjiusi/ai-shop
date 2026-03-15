@@ -282,7 +282,7 @@ class ProductUploader:
                                 print("  已点击'添加材质'按钮")
                                 await asyncio.sleep(0.5)
                             
-                            # 重新获取选择框并点击
+                            # 重新获取选择框并点击，打开下拉框
                             select_inputs = fabric_rows.locator("input[type=\"search\"][id^=\"rc_select_\"]")
                             area_count = await select_inputs.count()
                             if area_count > i:
@@ -291,34 +291,51 @@ class ProductUploader:
                                 print(f"  已点击选择框 {i+1}")
                                 await asyncio.sleep(0.5)
                             
-                            # 点击"新建属性值"
-                            new_value_btn = browser.page.get_by_text("新建属性值", exact=True).first
-                            if await new_value_btn.count() > 0:
-                                await new_value_btn.click()
-                                print("  已点击'新建属性值'")
-                                await asyncio.sleep(1.0)
-                                
-                                # 输入属性值
-                                new_value_input = browser.page.get_by_role("textbox", name="请输入属性值").first
-                                if await new_value_input.count() > 0:
-                                    await new_value_input.fill(normalized_name)
-                                    print(f"  已输入新材质: {normalized_name}")
+                            # 等待下拉框出现
+                            dropdown = browser.page.locator('.ecom-g-select-dropdown')
+                            for _ in range(5):
+                                if await dropdown.count() > 0:
+                                    break
+                                await asyncio.sleep(0.3)
+                            
+                            # 在下拉框中点击"新建属性值"（两次）
+                            if await dropdown.count() > 0:
+                                new_value_btn = dropdown.get_by_text("新建属性值", exact=True).first
+                                if await new_value_btn.count() > 0:
+                                    await new_value_btn.click()
+                                    print("  已点击'新建属性值'（第一次）")
                                     await asyncio.sleep(0.3)
+                                    await new_value_btn.click()
+                                    print("  已点击'新建属性值'（第二次）")
+                                    await asyncio.sleep(0.5)
                                     
-                                    # 点击确认按钮（使用 name="." 匹配）
-                                    confirm_btn = browser.page.get_by_role("button", name=".").first
-                                    if await confirm_btn.count() > 0:
-                                        await confirm_btn.click()
-                                        print("  已确认添加新材质")
-                                        await asyncio.sleep(0.5)
-                                        selected = True
-                                    else:
-                                        # 备用：尝试按 Enter 确认
-                                        await browser.page.keyboard.press("Enter")
+                                    # 点击输入框并输入属性值
+                                    new_value_input = browser.page.get_by_role("textbox", name="请输入属性值").first
+                                    if await new_value_input.count() > 0:
+                                        await new_value_input.click()
                                         await asyncio.sleep(0.3)
-                                        selected = True
+                                        await new_value_input.fill(normalized_name)
+                                        print(f"  已输入新材质: {normalized_name}")
+                                        await asyncio.sleep(0.3)
+                                        
+                                        # 点击小勾确认按钮
+                                        confirm_btn = browser.page.locator(".styles_addSKUNameEdit__Tt6Q6 > span > .icon").first
+                                        if await confirm_btn.count() > 0:
+                                            await confirm_btn.click()
+                                            print("  已点击确认按钮（小勾）")
+                                            await asyncio.sleep(0.5)
+                                            selected = True
+                                        else:
+                                            # 备用：尝试按 Enter 确认
+                                            await browser.page.keyboard.press("Enter")
+                                            await asyncio.sleep(0.3)
+                                            selected = True
+                                    else:
+                                        print("  未找到属性值输入框")
+                                else:
+                                    print("  在下拉框中未找到'新建属性值'按钮")
                             else:
-                                print("  未找到'新建属性值'按钮")
+                                print("  下拉框未出现")
                         except Exception as add_err:
                             print(f"  添加新材质失败: {add_err}")
                 else:
@@ -569,48 +586,8 @@ class ProductUploader:
             if 'step' in current_url or 'category' in current_url or '/g/' in current_url:
                 print("\n<<< 步骤: 已跳转到分类选择页面")
                 
-                try:
-                    # 从 JSON 数据中读取品牌属性
-                    dom = product.get('dom', {})
-                    attributes = dom.get('attributes', [])
-                    brand_attr = next((attr for attr in attributes if attr.get('key') == '品牌'), None)
-                    
-                    if brand_attr and brand_attr.get('value'):
-                        brand_value = brand_attr.get('value', '').strip()
-                        print(f"从 JSON 中读取到品牌：{brand_value}")
-                        
-                        # 尝试点击品牌选项
-                        brand_option = browser.page.get_by_text(brand_value)
-                        if await brand_option.count() > 0:
-                            await brand_option.first.click()
-                            print(f"<<< 已选择：品牌 -> {brand_value}")
-                            await asyncio.sleep(1)
-                        else:
-                            print(f"未找到品牌选项：{brand_value}，使用无品牌")
-                            no_brand = browser.page.get_by_text("无品牌")
-                            if await no_brand.count() > 0:
-                                await no_brand.first.click()
-                                print("<<< 已选择：品牌 -> 无品牌")
-                                await asyncio.sleep(1)
-                    else:
-                        # JSON 中没有品牌属性，选择无品牌
-                        print("JSON 中未找到品牌属性，选择无品牌")
-                        no_brand = browser.page.get_by_text("无品牌")
-                        if await no_brand.count() > 0:
-                            await no_brand.first.click()
-                            print("<<< 已选择：品牌 -> 无品牌")
-                            await asyncio.sleep(1)
-                except Exception as e:
-                    print(f"选择品牌失败：{e}")
-                    # 兜底：选择无品牌
-                    try:
-                        no_brand = browser.page.get_by_text("无品牌")
-                        if await no_brand.count() > 0:
-                            await no_brand.first.click()
-                            print("<<< 已选择：品牌 -> 无品牌（兜底）")
-                            await asyncio.sleep(1)
-                    except:
-                        pass
+                # 品牌属性将在第五步统一处理，这里不再单独选择
+                print("品牌属性将在第五步统一处理")
                 
                 try:
                     print("再次点击下一步...")
@@ -662,6 +639,19 @@ class ProductUploader:
                 await asyncio.sleep(attr_delay)
             raise Exception(f"选择{label}失败: {value}, error={last_err}")
         
+        # 确保品牌属性存在，默认使用"无品牌"，并排在第一位
+        has_brand = any(attr.get('key') == '品牌' for attr in attributes)
+        if not has_brand:
+            attributes.insert(0, {'key': '品牌', 'value': '无品牌'})
+            print("添加默认品牌属性到第一位: 无品牌")
+        else:
+            # 将品牌属性移到第一位
+            brand_attr = next((attr for attr in attributes if attr.get('key') == '品牌'), None)
+            if brand_attr:
+                attributes.remove(brand_attr)
+                attributes.insert(0, brand_attr)
+                print("将品牌属性移到第一位")
+        
         try:
             for attempt in range(2):
                 try:
@@ -669,6 +659,27 @@ class ProductUploader:
                         key = attr.get('key', '')
                         value = attr.get('value', '')
                         print(f"\n>>> 属性: {key} -> {value}")
+                        
+                        if '品牌' in key and value:
+                            try:
+                                await asyncio.sleep(attr_delay)
+                                await asyncio.wait_for(_select_attr_value('品牌', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择品牌 '{value}' 失败: {e}")
+                                # 品牌选择失败时，尝试选择无品牌
+                                try:
+                                    print("尝试选择无品牌...")
+                                    await asyncio.wait_for(_select_attr_value('品牌', '无品牌'), timeout=10)
+                                    print("<<< 已选择: 无品牌")
+                                except Exception as fallback_e:
+                                    print(f"⚠️ 选择无品牌也失败: {fallback_e}")
+                                    if self.debug_mode:
+                                        print("请手动选择后按回车继续...")
+                                        input()
+                                    else:
+                                        raise
+                            await asyncio.sleep(attr_delay)
 
                         if '厚度' in key and value:
                             try:

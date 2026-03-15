@@ -101,6 +101,13 @@ async def get_config():
             upload["auto_publish"] = cfg.get("auto_publish", False)
         if upload.get("headless") is None:
             upload["headless"] = cfg.get("upload_headless", False)
+        
+        # 确保裤型兜底配置存在
+        if "pants_type_fallback" not in upload:
+            upload["pants_type_fallback"] = {"弯刀裤": "阔腿裤"}
+        if "default_pants_type_fallback" not in upload:
+            upload["default_pants_type_fallback"] = "直筒裤"
+            
         cfg["upload"] = upload
         
         # 同时返回顶层键名以便前端兼容
