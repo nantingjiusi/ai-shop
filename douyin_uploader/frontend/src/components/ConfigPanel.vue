@@ -1,4 +1,4 @@
-﻿<script setup>
+﻿﻿<script setup>
 import { ref, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 
@@ -27,9 +27,9 @@ onMounted(async () => {
   if (store.config.cookies) {
     cookieInput.value = store.config.cookies.substring(0, 50) + '...'
   }
-  headless.value = store.config.headless !== undefined ? store.config.headless : true
-  autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
-  uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
+  headless.value = store.config.upload?.headless !== undefined ? store.config.upload.headless : (store.config.headless ?? true)
+  autoPublish.value = store.config.upload?.auto_publish !== undefined ? store.config.upload.auto_publish : (store.config.auto_publish ?? false)
+  uploadHeadless.value = store.config.upload?.headless !== undefined ? store.config.upload.headless : (store.config.upload_headless ?? true)
   detailUploadWaitMs.value = store.config.upload?.detail_upload_wait_ms ?? 10000
   autoPublishWaitMs.value = store.config.upload?.auto_publish_wait_ms ?? 10000
 
@@ -154,8 +154,7 @@ async function testDoubanAPI() {
 async function saveUploadConfig() {
   saving.value = true
   try {
-    await store.updateConfig('upload_headless', uploadHeadless.value)
-    await store.updateConfig('auto_publish', autoPublish.value)
+    await store.updateConfig('upload.headless', uploadHeadless.value)
     await store.updateConfig('upload.auto_publish', autoPublish.value)
     await store.updateConfig('upload.detail_upload_wait_ms', parseInt(detailUploadWaitMs.value))
     await store.updateConfig('upload.auto_publish_wait_ms', parseInt(autoPublishWaitMs.value))
@@ -438,6 +437,10 @@ async function saveUploadConfig() {
     </div>
   </div>
 </template>
+
+
+
+
 
 
 

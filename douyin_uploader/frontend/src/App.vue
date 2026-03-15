@@ -1,4 +1,4 @@
-﻿﻿<script setup>
+﻿﻿﻿﻿<script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppStore } from './stores/app'
 import ConfigPanel from './components/ConfigPanel.vue'

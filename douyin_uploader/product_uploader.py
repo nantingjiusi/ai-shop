@@ -1,4 +1,4 @@
-﻿import json
+import json
 import asyncio
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -99,22 +99,22 @@ class ProductUploader:
             print(f"保存截图失败: {e}")
             return ""
     FABRIC_ALIASES = {
-        '莱赛尔': '莱赛尔纤维',
-        '莱赛尔纤维': '莱赛尔纤维',
-        '粘胶纤维': '粘胶纤维',
-        '粘纤': '粘胶纤维',
-        '聚酯纤维': '聚酯纤维',
-        '聚酯': '聚酯纤维',
-        '氨纶': '氨纶',
-        '聚氨酯弹性纤维': '氨纶',
-        '棉': '棉',
-        '纯棉': '棉',
-        '涤纶': '聚酯纤维',
-        '莫代尔': '莫代尔',
-        'Modal': '莫代尔',
-        '竹纤维': '竹纤维',
-        '麻': '麻',
-        '亚麻': '麻',
+        "莱赛尔": "莱赛尔纤维",
+        "莱赛尔纤维": "莱赛尔纤维",
+        "莱赛尔纤维(莱赛尔)": "莱赛尔纤维",
+        "粘胶纤维": "粘胶纤维",
+        "粘纤": "粘胶纤维",
+        "聚酯纤维": "聚酯纤维",
+        "聚酯": "聚酯纤维",
+        "氨纶": "氨纶",
+        "聚氨酯弹性纤维": "氨纶",
+        "棉": "棉",
+        "纯棉": "棉",
+        "莫代尔": "莫代尔",
+        "Modal": "莫代尔",
+        "竹纤维": "竹纤维",
+        "麻": "麻",
+        "亚麻": "麻",
     }
     def _normalize_fabric_name(self, name: str) -> str:
         if not name:
@@ -161,14 +161,14 @@ class ProductUploader:
                 fabric_percent = None
 
             if not fabric_name:
-                print(f"⚠️ 第{i+1}个面料名称为空")
+                print(f"警告: 第{i+1}个面料名称为空")
                 continue
 
             normalized_name = self._normalize_fabric_name(fabric_name)
             print(f"\n>>> 属性: 面料 -> {normalized_name} ({fabric_percent}%)")
 
             try:
-                # 行容器：每行包含一个 rc_select_ 和 一个百分比输入
+                # 行容器：每行包含一个 rc_select_ 和一个百分比输入
                 fabric_rows = fabric_block.locator(
                     "xpath=.//div[contains(@class,'styles_itemWrapper') and .//input[@type='search' and starts-with(@id,'rc_select_')]]"
                 )
@@ -329,7 +329,7 @@ class ProductUploader:
         if self.auto_publish:
             wait_ms = config_manager.get('upload.auto_publish_wait_ms', 10000)
             if wait_ms and wait_ms > 0:
-                print(f"自动发布前等待: {wait_ms} ms")
+                print(f"自动发布前等待 {wait_ms} ms")
                 await asyncio.sleep(wait_ms / 1000)
 
         print(f"\n[8] 发布商品...")
@@ -354,7 +354,7 @@ class ProductUploader:
             print("警告: 主图文件不存在")
             return
         
-        print(f"将上传 {len(image_paths)} 张主图:")
+        print(f"将上传 {len(image_paths)} 张主图")
         for i, p in enumerate(image_paths, 1):
             print(f"  {i}. {Path(p).name}")
         
@@ -366,7 +366,7 @@ class ProductUploader:
             
             if file_inputs:
                 await file_inputs[0].set_input_files(image_paths)
-                print(f"主图已添加到上传队列，等待上传完成...")
+                print("主图已添加到上传队列，等待上传完成...")
                 await asyncio.sleep(5)
             else:
                 print("未找到文件上传输入框")
@@ -389,9 +389,9 @@ class ProductUploader:
         try:
             candidates = [
                 browser.page.get_by_role("textbox", name="请输入1-60个字符（1-30个汉字）").first,
-                browser.page.get_by_role("textbox", name="请输入2-60个字符（1-30个汉字）").first,
+                browser.page.get_by_role("textbox", name="请输入1-60个字符（1-30个汉字）").first,
                 browser.page.get_by_placeholder("请输入1-60个字符（1-30个汉字）").first,
-                browser.page.get_by_placeholder("请输入2-60个字符（1-30个汉字）").first,
+                browser.page.get_by_placeholder("请输入1-60个字符（1-30个汉字）").first,
                 browser.page.locator('textarea[placeholder*="请输入"]').first,
                 browser.page.locator('input[placeholder*="请输入"]').first,
                 browser.page.locator('textarea[maxlength="60"]').first,
@@ -465,65 +465,103 @@ class ProductUploader:
         attributes = dom.get('attributes', [])
         
         print(f"商品属性: {attributes}")
+
+        async def _select_attr_value(label: str, value: str):
+            last_err = None
+            for attempt in range(3):
+                try:
+                    label_loc = browser.page.get_by_text(label)
+                    if await label_loc.count() > 0:
+                        await label_loc.first.click()
+                        await asyncio.sleep(0.3)
+                    locators = [
+                        browser.page.get_by_text(value, exact=True),
+                        browser.page.get_by_title(value),
+                        browser.page.get_by_text(value)
+                    ]
+                    for loc in locators:
+                        if await loc.count() > 0:
+                            await loc.first.click()
+                            await asyncio.sleep(1.0)
+                            return True
+                except Exception as e:
+                    last_err = e
+                await asyncio.sleep(1.0)
+            raise Exception(f"选择{label}失败: {value}, error={last_err}")
         
         try:
-            for attr in attributes:
-                key = attr.get('key', '')
-                value = attr.get('value', '')
-                print(f"\n>>> 属性: {key} -> {value}")
-                
-                if '厚度' in key and value:
-                    try:
-                        await browser.page.get_by_title(value).click()
-                        print(f"<<< 已选择: {value}")
-                        await asyncio.sleep(0.3)
-                    except Exception as e:
-                        print(f"⚠️ 选择厚度 '{value}' 失败: {e}")
-                        if self.debug_mode:
-                            print("请手动选择厚度后按回车继续...")
-                            input()
-                        else:
-                            raise
-                
-                if '裤型' in key and value:
-                    try:
-                        await browser.page.get_by_text(value).click()
-                        print(f"<<< 已选择: {value}")
-                        await asyncio.sleep(0.3)
-                    except Exception as e:
-                        print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
-                        if self.debug_mode:
-                            print("请手动选择裤型后按回车继续...")
-                            input()
-                        else:
-                            raise
-                
-                if '裤长' in key and value:
-                    try:
-                        await browser.page.get_by_text(value).click()
-                        print(f"<<< 已选择: {value}")
-                        await asyncio.sleep(0.3)
-                    except Exception as e:
-                        print(f"⚠️ 选择裤长 '{value}' 失败: {e}")
-                        if self.debug_mode:
-                            print("请手动选择裤长后按回车继续...")
-                            input()
-                        else:
-                            raise
-                
-                if '腰型' in key and value:
-                    try:
-                        await browser.page.get_by_text(value).click()
-                        print(f"<<< 已选择: {value}")
-                        await asyncio.sleep(0.3)
-                    except Exception as e:
-                        print(f"⚠️ 选择腰型 '{value}' 失败: {e}")
-                        if self.debug_mode:
-                            print("请手动选择腰型后按回车继续...")
-                            input()
-                        else:
-                            raise
-            
+            for attempt in range(2):
+                try:
+                    for attr in attributes:
+                        key = attr.get('key', '')
+                        value = attr.get('value', '')
+                        print(f"\n>>> 属性: {key} -> {value}")
+
+                        if '厚度' in key and value:
+                            try:
+                                await asyncio.sleep(1.0)
+                                await asyncio.wait_for(_select_attr_value('厚度', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择厚度 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    raise
+                            await asyncio.sleep(1.0)
+
+                        if '裤型' in key and value:
+                            try:
+                                await asyncio.sleep(1.0)
+                                await asyncio.wait_for(_select_attr_value('裤型', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    raise
+                            await asyncio.sleep(1.0)
+
+                        if '裤长' in key and value:
+                            try:
+                                await asyncio.sleep(1.0)
+                                await asyncio.wait_for(_select_attr_value('裤长', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择裤长 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    raise
+                            await asyncio.sleep(1.0)
+
+                        if '腰型' in key and value:
+                            try:
+                                await asyncio.sleep(1.0)
+                                await asyncio.wait_for(_select_attr_value('腰型', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择腰型 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    raise
+                            await asyncio.sleep(1.0)
+                        if value:
+                            await asyncio.sleep(1.0)
+                    break
+                except Exception as e:
+                    if attempt == 0:
+                        print("属性填写失败，尝试重填一次...")
+                        await asyncio.sleep(1.0)
+                        continue
+                    raise
+
             sku = dom.get('sku', '')
             if sku:
                 try:
@@ -555,9 +593,11 @@ class ProductUploader:
             
             # 智能裁剪
             try:
-                crop_btn = browser.page.get_by_text("从1:1主图智能裁剪")
+                crop_btn = browser.page.get_by_text("1:1主图智能裁剪")
+                if await crop_btn.count() == 0:
+                    crop_btn = browser.page.get_by_text("智能裁剪")
                 if await crop_btn.count() > 0:
-                    await crop_btn.click()
+                    await crop_btn.first.click()
                     print("已点击智能裁剪按钮")
                     await asyncio.sleep(2)
             except Exception as e:
@@ -661,7 +701,7 @@ class ProductUploader:
                 print(f"已上传 {len(image_paths)} 张详情图")
                 await asyncio.sleep(3)
             else:
-                # 兜底：如果 input 不支持 multiple，则逐个上传
+                # 兜底：如 input 不支持 multiple，则逐个上传
                 file_input = detail_container.locator("input[type=\"file\"]").first
                 if await file_input.count() == 0:
                     file_input = browser.page.locator("input[type=\"file\"]").first
@@ -780,7 +820,7 @@ class ProductUploader:
             search_input = browser.page.locator(".ecom-g-input.ecom-g-cascader-input").first
             selected_count = 0
 
-            async def _upload_color_image(color_name: str, image_path: str):
+            async def _upload_color_image(row, color_name: str, image_path: str):
                 if not image_path:
                     return
                 if str(image_path).startswith("http"):
@@ -789,44 +829,60 @@ class ProductUploader:
                 if not Path(image_path).exists():
                     print(f"颜色图文件不存在: {color_name} -> {image_path}")
                     return
-                row = color_container.locator(".style_skuValueInput__fpVup:not(.style_forCreate__c19CW)").filter(has_text=color_name)
-                if await row.count() == 0:
-                    await asyncio.sleep(0.5)
-                    row = color_container.locator(".style_skuValueInput__fpVup:not(.style_forCreate__c19CW)").filter(has_text=color_name)
-                if await row.count() > 0:
-                    upload_input = row.first.locator(".material-upload-button input[type=\"file\"]").first
-                    if await upload_input.count() == 0:
-                        upload_input = row.first.locator(".style_imgUpload__XG5rw input[type=\"file\"]").first
-                    if await upload_input.count() > 0:
-                        await upload_input.set_input_files(str(image_path))
-                        print(f"<<< 宸蹭笂浼犻鑹插浘: {color_name}")
-                        return
-                    preview_img = row.first.locator(".material-preview-button img, .index-module_imgWrapper__xOFF7 img").first
-                    if await preview_img.count() > 0:
-                        print(f"棰滆壊鍥惧凡瀛樺湪锛岃烦杩? {color_name}")
-            for item in color_items:
+                upload_input = row.locator(".material-upload-button input[type=\"file\"]").first
+                if await upload_input.count() == 0:
+                    upload_input = row.locator(".style_imgUpload__XG5rw input[type=\"file\"]").first
+                if await upload_input.count() > 0:
+                    await upload_input.set_input_files(str(image_path))
+                    print(f"<<< 已上传颜色图: {color_name}")
+                    return
+                preview_img = row.locator(".material-preview-button img, .index-module_imgWrapper__xOFF7 img").first
+                if await preview_img.count() > 0:
+                    print(f"颜色图已存在，跳过 {color_name}")
+
+            rows = color_container.locator(".style_skuValueInput__fpVup:not(.style_forCreate__c19CW)")
+            for i, item in enumerate(color_items):
                 color = item.get("name", "").strip()
                 image_path = item.get("path") or item.get("image", "")
                 if not color:
                     continue
                 print(f"填写颜色: {color}")
                 try:
-                    # 每个颜色都重新打开选择器
+                    opened = False
                     if await create_picker.count() > 0:
-                        await create_picker.first.click()
+                        try:
+                            await create_picker.first.click(timeout=2000)
+                        except Exception:
+                            await create_picker.first.click(force=True)
+                        opened = True
                     elif await picker.count() > 0:
-                        await picker.click()
+                        try:
+                            await picker.click(timeout=2000)
+                        except Exception:
+                            await picker.click(force=True)
+                        opened = True
                     else:
                         trigger = browser.page.get_by_text("请选择/输入颜色分类")
                         if await trigger.count() > 0:
-                            await trigger.first.click()
+                            try:
+                                await trigger.first.click(timeout=2000)
+                            except Exception:
+                                await trigger.first.click(force=True)
+                            opened = True
+                    if not opened:
+                        input_click = color_container.locator(".style_forCreate__c19CW input")
+                        if await input_click.count() > 0:
+                            await input_click.first.click(force=True)
+
                     await asyncio.sleep(0.5)
 
-                    if await search_input.count() > 0:
-                        await search_input.fill("")
-                        await search_input.fill(color)
+                    input_loc = dropdown.locator("input.ecom-g-cascader-input").first
+                    if await input_loc.count() == 0:
+                        input_loc = color_container.locator(".style_forCreate__c19CW input.ecom-g-cascader-input").first
+                    if await input_loc.count() > 0:
+                        await input_loc.fill("")
+                        await input_loc.fill(color)
                         await asyncio.sleep(0.3)
-
                     menuitem = dropdown.get_by_role("menuitem", name=color, exact=True)
                     if await menuitem.count() == 0:
                         menuitem = dropdown.get_by_text(color, exact=True)
@@ -853,13 +909,23 @@ class ProductUploader:
                                 selected_count += 1
                         else:
                             print(f"未找到创建类型入口: {color}")
-
                     confirm_btn = browser.page.locator("button:has-text('确定')").first
                     if await confirm_btn.count() > 0:
                         await confirm_btn.click()
                         await asyncio.sleep(0.5)
-
-                    await _upload_color_image(color, image_path)
+                    # wait for row count to reach expected index
+                    try:
+                        await rows.nth(i).wait_for(timeout=3000)
+                    except Exception:
+                        pass
+                    if await rows.count() > i:
+                        row = rows.nth(i)
+                    elif await rows.count() > 0:
+                        row = rows.nth((await rows.count()) - 1)
+                    else:
+                        row = None
+                    if row is not None:
+                        await _upload_color_image(row, color, image_path)
                 except Exception as e:
                     print(f"选择颜色失败: {color} -> {e}")
 
@@ -961,7 +1027,7 @@ class ProductUploader:
                 await submit_btn.click()
                 print("已点击发布商品按钮")
                 await asyncio.sleep(5)
-                print("商品发布请求已提交!")
+                print("商品发布请求已提交")
             else:
                 print("未找到发布按钮，可能需要先保存草稿")
         except Exception as e:
@@ -974,6 +1040,8 @@ if __name__ == '__main__':
     uploader = ProductUploader(debug_mode=debug)
     print(f"调试模式: {'开启' if debug else '关闭'}")
     print("请通过API调用上传功能")
+
+
 
 
 

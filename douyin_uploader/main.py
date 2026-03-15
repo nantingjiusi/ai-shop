@@ -1,4 +1,4 @@
-﻿import os
+﻿﻿import os
 import sys
 import json
 import asyncio
@@ -76,14 +76,29 @@ async def root():
 
 @app.get("/api/config")
 async def get_config():
-    from config_manager import config_manager
-    return JSONResponse(content=config_manager.config)
+    try:
+        from config_manager import config_manager
+        cfg = config_manager.config or {}
+        upload = cfg.get("upload") or {}
+        if upload.get("auto_publish") is None:
+            upload["auto_publish"] = cfg.get("auto_publish", False)
+        if upload.get("headless") is None:
+            upload["headless"] = cfg.get("upload_headless", False)
+        cfg["upload"] = upload
+        return JSONResponse(content=cfg)
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
 
 @app.post("/api/config")
 async def update_config(update: ConfigUpdate):
     from config_manager import config_manager
-    config_manager.set(update.key, update.value)
-    return {"success": True, "key": update.key, "value": update.value}
+    key = update.key
+    if key == "auto_publish":
+        key = "upload.auto_publish"
+    elif key == "upload_headless":
+        key = "upload.headless"
+    config_manager.set(key, update.value)
+    return {"success": True, "key": key, "value": update.value}
 
 @app.get("/api/config/price-strategy")
 async def get_price_strategy():
@@ -164,7 +179,7 @@ async def run_upload_task(json_dir: str, start_index: int):
         from browser_client import DouyinBrowser
         
         cookie_str = config_manager.get('cookies', '')
-        headless = config_manager.get('upload_headless', False)
+        headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
         
         print(f"[Upload] 开始上传任务")
         print(f"[Upload] 目录：{json_dir}")
@@ -858,8 +873,8 @@ def run_upload_worker():
 
         manager = get_task_queue()
         cookie_str = config_manager.get('cookies', '')
-        headless = config_manager.get('upload_headless', False)
-        auto_publish = config_manager.get('auto_publish', False)
+        headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
+        auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
 
         while upload_worker_stop_event is None or not upload_worker_stop_event.is_set():
             if not manager.is_auto_upload_enabled():
@@ -947,6 +962,11 @@ if __name__ == "__main__":
     print("SERVER STARTING - PLEASE MAKE SURE THIS IS THE ONLY PYTHON PROCESS")
     print("="*60)
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
+
+
+
 
 
 

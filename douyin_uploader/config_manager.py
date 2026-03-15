@@ -9,10 +9,19 @@ class ConfigManager:
         self.config = self._load_config()
     
     def _load_config(self):
-        if CONFIG_FILE.exists():
-            with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        return {}
+        if not CONFIG_FILE.exists():
+            return {}
+        try:
+            with open(CONFIG_FILE, 'rb') as f:
+                raw = f.read()
+            if raw.startswith(b"\xef\xbb\xbf"):
+                raw = raw[3:]
+                with open(CONFIG_FILE, 'wb') as f:
+                    f.write(raw)
+            text = raw.decode('utf-8')
+            return json.loads(text)
+        except Exception:
+            return {}
     
     def save_config(self, config=None):
         if config:
@@ -65,5 +74,6 @@ class ConfigManager:
         return round(new_price, 2)
 
 config_manager = ConfigManager()
+
 
 
