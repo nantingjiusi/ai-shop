@@ -116,6 +116,25 @@ class ProductUploader:
         "麻": "麻",
         "亚麻": "麻",
     }
+
+    # 默认裤型兜底映射
+    DEFAULT_PANTS_TYPE_FALLBACK = {
+        "弯刀裤": "阔腿裤",
+    }
+
+    def _get_fallback_pants_type(self, original_type: str) -> str:
+        """获取裤型兜底选项，支持配置覆盖"""
+        # 从配置读取兜底映射
+        fallback_map = config_manager.get('upload.pants_type_fallback', self.DEFAULT_PANTS_TYPE_FALLBACK)
+        
+        # 如果原类型在映射中，返回映射值
+        if original_type in fallback_map:
+            return fallback_map[original_type]
+        
+        # 从配置读取默认兜底裤型
+        default_fallback = config_manager.get('upload.default_pants_type_fallback', '直筒裤')
+        return default_fallback
+
     def _normalize_fabric_name(self, name: str) -> str:
         if not name:
             return ""
@@ -250,7 +269,58 @@ class ProductUploader:
                                 break
 
                     if not selected:
-                        print("  未找到匹配项，不自动选择")
+                        print("  未找到匹配项，尝试添加新材质...")
+                        try:
+                            # 先关闭当前下拉框
+                            await browser.page.keyboard.press("Escape")
+                            await asyncio.sleep(0.3)
+                            
+                            # 点击"添加材质"按钮
+                            add_btn = fabric_block.locator("button:has-text('添加材质')").first
+                            if await add_btn.count() > 0:
+                                await add_btn.click()
+                                print("  已点击'添加材质'按钮")
+                                await asyncio.sleep(0.5)
+                            
+                            # 重新获取选择框并点击
+                            select_inputs = fabric_rows.locator("input[type=\"search\"][id^=\"rc_select_\"]")
+                            area_count = await select_inputs.count()
+                            if area_count > i:
+                                fabric_selector = select_inputs.nth(i)
+                                await fabric_selector.click()
+                                print(f"  已点击选择框 {i+1}")
+                                await asyncio.sleep(0.5)
+                            
+                            # 点击"新建属性值"
+                            new_value_btn = browser.page.get_by_text("新建属性值", exact=True).first
+                            if await new_value_btn.count() > 0:
+                                await new_value_btn.click()
+                                print("  已点击'新建属性值'")
+                                await asyncio.sleep(1.0)
+                                
+                                # 输入属性值
+                                new_value_input = browser.page.get_by_role("textbox", name="请输入属性值").first
+                                if await new_value_input.count() > 0:
+                                    await new_value_input.fill(normalized_name)
+                                    print(f"  已输入新材质: {normalized_name}")
+                                    await asyncio.sleep(0.3)
+                                    
+                                    # 点击确认按钮（使用 name="." 匹配）
+                                    confirm_btn = browser.page.get_by_role("button", name=".").first
+                                    if await confirm_btn.count() > 0:
+                                        await confirm_btn.click()
+                                        print("  已确认添加新材质")
+                                        await asyncio.sleep(0.5)
+                                        selected = True
+                                    else:
+                                        # 备用：尝试按 Enter 确认
+                                        await browser.page.keyboard.press("Enter")
+                                        await asyncio.sleep(0.3)
+                                        selected = True
+                            else:
+                                print("  未找到'新建属性值'按钮")
+                        except Exception as add_err:
+                            print(f"  添加新材质失败: {add_err}")
                 else:
                     print("  下拉框未出现，按Enter确认")
                     await browser.page.keyboard.press("Enter")
@@ -621,13 +691,14 @@ class ProductUploader:
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
                                 print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
-                                # 兜底选择休闲裤
+                                # 兜底选择：使用可配置映射
+                                fallback_value = self._get_fallback_pants_type(value)
                                 try:
-                                    print("尝试兜底选择: 休闲裤")
-                                    await asyncio.wait_for(_select_attr_value('裤型', '休闲裤'), timeout=10)
-                                    print("<<< 已兜底选择: 休闲裤")
+                                    print(f"尝试兜底选择: {fallback_value}")
+                                    await asyncio.wait_for(_select_attr_value('裤型', fallback_value), timeout=10)
+                                    print(f"<<< 已兜底选择: {fallback_value}")
                                 except Exception as fallback_e:
-                                    print(f"⚠️ 兜底选择休闲裤也失败: {fallback_e}")
+                                    print(f"⚠️ 兜底选择 {fallback_value} 也失败: {fallback_e}")
                                     if self.debug_mode:
                                         print("请手动选择后按回车继续...")
                                         input()
@@ -666,27 +737,7 @@ class ProductUploader:
                             await asyncio.sleep(attr_delay)
                     break
                 except Exception as e:
-                    if attempt == 0:
-                        print(f"属性填写失败: {e}")
-                        print("重新打开属性选择器，从头开始填写...")
-                        try:
-                            # 点击"无品牌"重新打开属性选择器
-                            no_brand_locator = browser.page.get_by_text("无品牌").first
-                            if await no_brand_locator.count() > 0:
-                                await no_brand_locator.click()
-                                print("已点击'无品牌'重新打开属性选择器")
-                                await asyncio.sleep(1.5)  # 等待选择器打开
-                            else:
-                                # 尝试点击其他可能打开选择器的元素
-                                brand_section = browser.page.locator("text=品牌").first
-                                if await brand_section.count() > 0:
-                                    await brand_section.click()
-                                    print("已点击'品牌'区域重新打开属性选择器")
-                                    await asyncio.sleep(1.5)
-                        except Exception as click_err:
-                            print(f"重新打开选择器失败: {click_err}")
-                        await asyncio.sleep(attr_delay)
-                        continue
+                    print(f"属性填写失败: {e}")
                     raise
 
             sku = dom.get('sku', '')

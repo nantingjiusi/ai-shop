@@ -19,6 +19,8 @@ const detailUploadWaitMs = ref(10000)
 const autoPublishWaitMs = ref(10000)
 const attributeDelayMs = ref(1000)
 const pageLoadWaitMs = ref(5000)
+const defaultPantsTypeFallback = ref('直筒裤')
+const pantsTypeMappings = ref([{ key: '', value: '' }])
 
 onMounted(async () => {
   await store.fetchConfig()
@@ -37,6 +39,17 @@ onMounted(async () => {
   autoPublishWaitMs.value = store.config.upload?.auto_publish_wait_ms ?? 10000
   attributeDelayMs.value = store.config.upload?.attribute_delay_ms ?? 1000
   pageLoadWaitMs.value = store.config.upload?.page_load_wait_ms ?? 5000
+  
+  // 加载默认兜底裤型
+  defaultPantsTypeFallback.value = store.config.upload?.default_pants_type_fallback ?? '直筒裤'
+  
+  // 加载裤型兜底映射配置（对象转数组）
+  const fallbackConfig = store.config.upload?.pants_type_fallback
+  if (fallbackConfig && typeof fallbackConfig === 'object' && Object.keys(fallbackConfig).length > 0) {
+    pantsTypeMappings.value = Object.entries(fallbackConfig).map(([key, value]) => ({ key, value }))
+  } else {
+    pantsTypeMappings.value = [{ key: '', value: '' }]
+  }
 
   try {
     const doubanConfig = await store.fetchDoubanConfig()
@@ -156,6 +169,17 @@ async function testDoubanAPI() {
   alert('测试功能将在上传时自动验证 API 是否可用')
 }
 
+function addPantsTypeMapping() {
+  pantsTypeMappings.value.push({ key: '', value: '' })
+}
+
+function removePantsTypeMapping(index) {
+  pantsTypeMappings.value.splice(index, 1)
+  if (pantsTypeMappings.value.length === 0) {
+    pantsTypeMappings.value.push({ key: '', value: '' })
+  }
+}
+
 async function saveUploadConfig() {
   saving.value = true
   try {
@@ -165,6 +189,19 @@ async function saveUploadConfig() {
     await store.updateConfig('upload.auto_publish_wait_ms', parseInt(autoPublishWaitMs.value))
     await store.updateConfig('upload.attribute_delay_ms', parseInt(attributeDelayMs.value))
     await store.updateConfig('upload.page_load_wait_ms', parseInt(pageLoadWaitMs.value))
+    
+    // 保存裤型兜底映射配置（数组转对象）
+    const fallbackObj = {}
+    for (const item of pantsTypeMappings.value) {
+      if (item.key.trim() && item.value.trim()) {
+        fallbackObj[item.key.trim()] = item.value.trim()
+      }
+    }
+    await store.updateConfig('upload.pants_type_fallback', fallbackObj)
+    
+    // 保存默认兜底裤型
+    await store.updateConfig('upload.default_pants_type_fallback', defaultPantsTypeFallback.value)
+    
     alert('上传配置保存成功')
   } catch (e) {
     alert('保存失败：' + e.message)
@@ -401,6 +438,45 @@ async function saveUploadConfig() {
             />
             <p class="text-xs text-gray-500 mt-1">页面加载后等待网络稳定的时间，默认 5000ms</p>
           </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">默认兜底裤型</label>
+            <input
+              v-model="defaultPantsTypeFallback"
+              type="text"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+              placeholder="直筒裤"
+            />
+            <p class="text-xs text-gray-500 mt-1">未在映射中配置的裤型默认使用此值</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-sm font-medium text-gray-700">裤型兜底映射</label>
+            <button @click="addPantsTypeMapping" class="text-sm text-blue-600 hover:text-blue-800">+ 添加映射</button>
+          </div>
+          <div class="space-y-2">
+            <div v-for="(item, index) in pantsTypeMappings" :key="index" class="flex gap-2 items-center">
+              <input
+                v-model="item.key"
+                type="text"
+                placeholder="原裤型（如：弯刀裤）"
+                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+              />
+              <span class="text-gray-500">→</span>
+              <input
+                v-model="item.value"
+                type="text"
+                placeholder="兜底裤型（如：阔腿裤）"
+                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+              />
+              <button @click="removePantsTypeMapping(index)" class="text-red-500 hover:text-red-700 px-2">×</button>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 mt-1">填写原裤型和对应的兜底裤型，未配置的裤型将使用默认值</p>
         </div>
 
         <div class="flex gap-3">

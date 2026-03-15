@@ -23,6 +23,10 @@ logging.basicConfig(
 uvicorn_access_logger = logging.getLogger("uvicorn.access")
 uvicorn_access_logger.setLevel(logging.WARNING)  # 只打印 WARNING 及以上级别的日志
 
+# 禁用 FastAPI 的访问日志
+logging.getLogger("uvicorn").setLevel(logging.WARNING)
+logging.getLogger("fastapi").setLevel(logging.WARNING)
+
 BASE_DIR = Path(__file__).parent.resolve()
 FRONTEND_DIR = BASE_DIR / "frontend" / "dist"
 
