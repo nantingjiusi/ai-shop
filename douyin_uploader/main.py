@@ -249,6 +249,23 @@ async def run_upload_task(json_dir: str, start_index: int):
                     # 如果已停止则退出任务
                     if not upload_status["running"]:
                         return
+                elif result.get('success') and auto_publish:
+                    # 如果上传成功且是自动发布模式，等待一段时间后关闭浏览器
+                    try:
+                        # 获取配置的等待时间（默认10秒）
+                        post_publish_wait_ms = config_manager.get('upload.post_publish_wait_ms', 10000)
+                        print(f"[Upload] 发布成功，等待 {post_publish_wait_ms}ms 后关闭浏览器...")
+                        await asyncio.sleep(post_publish_wait_ms / 1000)
+                        # 关闭浏览器
+                        await browser.__aexit__(None, None, None)
+                        print("[Upload] 浏览器已关闭")
+                        # 重新创建浏览器实例
+                        browser = DouyinBrowser(headless=headless)
+                        await browser.__aenter__()
+                        await browser.set_cookies(cookie_str)
+                        print("[Upload] 新浏览器实例已创建")
+                    except Exception as e:
+                        print(f"[Upload] 关闭浏览器失败: {e}")
                 if i < len(json_files) - 1:
                     await asyncio.sleep(uploader.delay_between / 1000)
     except Exception as e:
@@ -1139,20 +1156,19 @@ def run_upload_worker():
                     json_path = os.path.join(folder_path, "info.json")
                     result = await uploader.upload_single_product(json_path, browser)
                     
-                    # 如果上传成功且是自动发布模式，导航回创建商品页面准备下一个任务
+                    # 如果上传成功且是自动发布模式，等待一段时间后关闭浏览器
                     if result.get('success') and auto_publish and not result.get('pending'):
                         try:
-                            print("[Upload Worker] 导航回创建商品页面，准备下一个任务...")
-                            await browser.goto(uploader.upload_url)
-                            await browser.wait_for_load_state()
-                            await asyncio.sleep(2)
-                        except Exception as nav_err:
-                            print(f"[Upload Worker] 导航回创建页面失败: {nav_err}")
-                            # 导航失败，关闭浏览器下次重新创建
-                            try:
-                                await browser.__aexit__(None, None, None)
-                            except:
-                                pass
+                            # 获取配置的等待时间（默认10秒）
+                            post_publish_wait_ms = config_manager.get('upload.post_publish_wait_ms', 10000)
+                            print(f"[Upload Worker] 发布成功，等待 {post_publish_wait_ms}ms 后关闭浏览器...")
+                            await asyncio.sleep(post_publish_wait_ms / 1000)
+                            # 关闭浏览器
+                            await browser.__aexit__(None, None, None)
+                            print("[Upload Worker] 浏览器已关闭")
+                            browser = None
+                        except Exception as e:
+                            print(f"[Upload Worker] 关闭浏览器失败: {e}")
                             browser = None
                     
                     return result

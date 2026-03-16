@@ -187,5 +187,32 @@
     "title": "2616批39元 弯刀休闲裤 码数S-3XL 两色 - 17网",
     "price": 127.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 16:42:36",
+    "product_name": "619_item_161513458",
+    "json_path": "F:\\Uku\\goods\\619_item_161513458\\info.json",
+    "success": true,
+    "title": "2617批39元 弯刀休闲裤 码数S-3XL 两色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 16:46:50",
+    "product_name": "722_item_161573039",
+    "json_path": "F:\\Uku\\goods\\722_item_161573039\\info.json",
+    "success": true,
+    "title": "2618批39元 休闲工装裤 码数S-3XL 两色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 16:48:56",
+    "product_name": "825_item_161516479",
+    "json_path": "F:\\Uku\\goods\\825_item_161516479\\info.json",
+    "success": true,
+    "title": "2619批43元 直筒天丝休闲裤 码数28-38 三色 - 17网",
+    "price": 139.0,
+    "error": ""
   }
 ]

@@ -17,6 +17,7 @@ const autoPublish = ref(false)
 const uploadHeadless = ref(true)
 const detailUploadWaitMs = ref(10000)
 const autoPublishWaitMs = ref(10000)
+const postPublishWaitMs = ref(10000)
 const attributeDelayMs = ref(1000)
 const pageLoadWaitMs = ref(5000)
 const defaultPantsTypeFallback = ref('直筒裤')
@@ -37,6 +38,7 @@ onMounted(async () => {
   uploadHeadless.value = store.config.upload?.headless !== undefined ? store.config.upload.headless : (store.config.upload_headless ?? true)
   detailUploadWaitMs.value = store.config.upload?.detail_upload_wait_ms ?? 10000
   autoPublishWaitMs.value = store.config.upload?.auto_publish_wait_ms ?? 10000
+  postPublishWaitMs.value = store.config.upload?.post_publish_wait_ms ?? 10000
   attributeDelayMs.value = store.config.upload?.attribute_delay_ms ?? 1000
   pageLoadWaitMs.value = store.config.upload?.page_load_wait_ms ?? 5000
   
@@ -187,6 +189,7 @@ async function saveUploadConfig() {
     await store.updateConfig('upload.auto_publish', autoPublish.value)
     await store.updateConfig('upload.detail_upload_wait_ms', parseInt(detailUploadWaitMs.value))
     await store.updateConfig('upload.auto_publish_wait_ms', parseInt(autoPublishWaitMs.value))
+    await store.updateConfig('upload.post_publish_wait_ms', parseInt(postPublishWaitMs.value))
     await store.updateConfig('upload.attribute_delay_ms', parseInt(attributeDelayMs.value))
     await store.updateConfig('upload.page_load_wait_ms', parseInt(pageLoadWaitMs.value))
     
@@ -410,6 +413,20 @@ async function saveUploadConfig() {
               class="w-full px-4 py-2 border border-gray-300 rounded-lg"
             />
             <p class="text-xs text-gray-500 mt-1">自动发布模式下，提交发布前等待时间</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">发布成功后等待 (ms)</label>
+            <input
+              v-model="postPublishWaitMs"
+              type="number"
+              min="0"
+              step="500"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            />
+            <p class="text-xs text-gray-500 mt-1">发布成功后等待时间，默认 10000ms</p>
           </div>
         </div>
 

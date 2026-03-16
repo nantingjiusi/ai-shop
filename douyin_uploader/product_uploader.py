@@ -709,24 +709,16 @@ class ProductUploader:
 
                         if '裤型' in key and value:
                             try:
+                                # 尝试打开裤型选择框并选择直筒裤
+                                print("尝试打开裤型选择框...")
                                 await asyncio.sleep(attr_delay)
-                                await asyncio.wait_for(_select_attr_value('裤型', value), timeout=10)
-                                print(f"<<< 已选择: {value}")
+                                # 直接选择直筒裤
+                                await asyncio.wait_for(_select_attr_value('裤型', '直筒裤'), timeout=10)
+                                print("<<< 已选择: 裤型 -> 直筒裤")
                             except Exception as e:
-                                print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
-                                # 兜底选择：使用可配置映射
-                                fallback_value = self._get_fallback_pants_type(value)
-                                try:
-                                    print(f"尝试兜底选择: {fallback_value}")
-                                    await asyncio.wait_for(_select_attr_value('裤型', fallback_value), timeout=10)
-                                    print(f"<<< 已兜底选择: {fallback_value}")
-                                except Exception as fallback_e:
-                                    print(f"⚠️ 兜底选择 {fallback_value} 也失败: {fallback_e}")
-                                    if self.debug_mode:
-                                        print("请手动选择后按回车继续...")
-                                        input()
-                                    else:
-                                        raise
+                                print(f"⚠️ 选择裤型失败: {e}")
+                                print("⚠️ 裤型选择失败，跳过此属性")
+                                # 不再抛出异常，允许流程继续
                             await asyncio.sleep(attr_delay)
 
                         if '裤长' in key and value:
