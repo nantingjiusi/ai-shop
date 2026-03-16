@@ -97,5 +97,86 @@
     "title": "2612批43元 阔腿休闲裤 码数M-4XL 三色 - 17网",
     "price": 139.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 01:20:26",
+    "product_name": "411_item_161543955",
+    "json_path": "F:/Uku/goods\\411_item_161543955\\info.json",
+    "success": true,
+    "title": "2613批42元 弯刀阔腿裤 码数S-3XL - 17网",
+    "price": 136.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 16:10:57",
+    "product_name": "413_item_161572846",
+    "json_path": "F:\\Uku\\goods\\413_item_161572846\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 16:12:39",
+    "product_name": "413_item_161572846",
+    "json_path": "F:\\Uku\\goods\\413_item_161572846\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 16:14:03",
+    "product_name": "413_item_161572846",
+    "json_path": "F:\\Uku\\goods\\413_item_161572846\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 16:14:32",
+    "product_name": "516_item_161542779",
+    "json_path": "F:\\Uku\\goods\\516_item_161542779\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 16:15:07",
+    "product_name": "619_item_161513458",
+    "json_path": "F:\\Uku\\goods\\619_item_161513458\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 16:17:29",
+    "product_name": "413_item_161572846",
+    "json_path": "F:\\Uku\\goods\\413_item_161572846\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Timeout 30000ms exceeded."
+  },
+  {
+    "timestamp": "2026-03-16 16:18:14",
+    "product_name": "413_item_161572846",
+    "json_path": "F:\\Uku\\goods\\413_item_161572846\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 16:19:14",
+    "product_name": "516_item_161542779",
+    "json_path": "F:\\Uku\\goods\\516_item_161542779\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "未找到文件上传输入框"
   }
 ]

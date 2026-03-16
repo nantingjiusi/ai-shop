@@ -298,15 +298,27 @@ class ProductUploader:
                                     break
                                 await asyncio.sleep(0.3)
                             
-                            # 在下拉框中点击"新建属性值"（两次）
+                            # 在下拉框中点击"新建属性值"（优先第3个）
                             if await dropdown.count() > 0:
-                                new_value_btn = dropdown.get_by_text("新建属性值", exact=True).first
-                                if await new_value_btn.count() > 0:
-                                    await new_value_btn.click()
+                                new_value_btns = dropdown.get_by_text("新建属性值")
+                                if await new_value_btns.count() > 0:
+                                    if await new_value_btns.count() > 2:
+                                        await new_value_btns.nth(2).click(force=True, timeout=2000)
+                                    else:
+                                        await new_value_btns.first.click(force=True, timeout=2000)
                                     print("  已点击'新建属性值'（第一次）")
                                     await asyncio.sleep(0.3)
-                                    await new_value_btn.click()
-                                    print("  已点击'新建属性值'（第二次）")
+                                    # 再点一次（有些弹窗需要二次进入输入状态）
+                                    try:
+                                        new_value_btns = dropdown.get_by_text("新建属性值")
+                                        if await new_value_btns.count() > 2:
+                                            await new_value_btns.nth(2).click(force=True, timeout=2000)
+                                        else:
+                                            await new_value_btns.first.click(force=True, timeout=2000)
+                                        print("  已点击'新建属性值'（第二次）")
+                                        await asyncio.sleep(0.5)
+                                    except Exception as click_err:
+                                        print(f"  第二次点击新建属性值失败，继续输入: {click_err}")
                                     await asyncio.sleep(0.5)
                                     
                                     # 点击输入框并输入属性值
@@ -319,7 +331,7 @@ class ProductUploader:
                                         await asyncio.sleep(0.3)
                                         
                                         # 点击小勾确认按钮
-                                        confirm_btn = browser.page.locator(".styles_addSKUNameEdit__Tt6Q6 > span > .icon").first
+                                        confirm_btn = dropdown.locator(".styles_popupFooter___YHY9 .styles_addSKUNameEdit__Tt6Q6 > span > .icon").first
                                         if await confirm_btn.count() > 0:
                                             await confirm_btn.click()
                                             print("  已点击确认按钮（小勾）")
@@ -1291,15 +1303,6 @@ if __name__ == '__main__':
     uploader = ProductUploader(debug_mode=debug)
     print(f"调试模式: {'开启' if debug else '关闭'}")
     print("请通过API调用上传功能")
-
-
-
-
-
-
-
-
-
 
 
 
