@@ -624,6 +624,7 @@ class ProductUploader:
         attr_delay_ms = config_manager.get('upload.attribute_delay_ms', 1000)
         attr_delay = attr_delay_ms / 1000
 
+        failed_attrs = []
         print(f"商品属性: {attributes}")
         print(f"属性选择延迟: {attr_delay_ms}ms")
 
@@ -631,10 +632,35 @@ class ProductUploader:
             last_err = None
             for attempt in range(3):
                 try:
+                    print(f"[DEBUG] 选择属性: {label} -> {value}")
                     label_loc = browser.page.get_by_text(label)
                     if await label_loc.count() > 0:
                         await label_loc.first.click()
                         await asyncio.sleep(0.3)
+                    # 优先按 attr-field-id 的选择框填写（更稳定）
+                    try:
+                        attr_block = browser.page.locator(f'[attr-field-id="{label}"]')
+                        if await attr_block.count() > 0:
+                            selector = attr_block.locator(".ecom-g-select-selector").first
+                            if await selector.count() > 0:
+                                await selector.click(force=True)
+                                await asyncio.sleep(0.2)
+                            select_input = attr_block.locator('input[role="combobox"]').first
+                            if await select_input.count() > 0:
+                                await select_input.fill(value)
+                                await asyncio.sleep(0.2)
+                            dropdown = browser.page.locator(".ecom-g-select-dropdown")
+                            option = dropdown.get_by_text(value, exact=True)
+                            if await option.count() == 0:
+                                option = dropdown.get_by_text(value)
+                            if await option.count() > 0:
+                                await option.first.click()
+                                await asyncio.sleep(attr_delay)
+                                return True
+                    except Exception:
+                        pass
+                    if await label_loc.count() == 0:
+                        print(f"[DEBUG] 未找到属性标签: {label}")
                     locators = [
                         browser.page.get_by_text(value, exact=True),
                         browser.page.get_by_title(value),
@@ -642,6 +668,7 @@ class ProductUploader:
                     ]
                     for loc in locators:
                         if await loc.count() > 0:
+                            print(f"[DEBUG] 命中选项: {label} -> {value}")
                             await loc.first.click()
                             await asyncio.sleep(attr_delay)
                             return True
@@ -687,7 +714,8 @@ class ProductUploader:
                                         print("请手动选择后按回车继续...")
                                         input()
                                     else:
-                                        raise
+                                        failed_attrs.append({"key": key, "value": value, "error": str(e)})
+                                        continue
                             await asyncio.sleep(attr_delay)
 
                         if '厚度' in key and value:
@@ -701,14 +729,65 @@ class ProductUploader:
                                     print("请手动选择后按回车继续...")
                                     input()
                                 else:
-                                    raise
+                                    failed_attrs.append({"key": key, "value": value, "error": str(e)})
+                                    continue
                             await asyncio.sleep(attr_delay)
 
                         if '裤型' in key and value:
                             try:
                                 await asyncio.sleep(attr_delay)
                                 label = browser.page.get_by_text("裤型", exact=True).first
-                                # 只取裤型标签所在行的下一个 combobox
+                                select_input = label.locator("xpath=following::input[@role=\"combobox\"][1]")
+                                candidates = []
+                                mapped = self.DEFAULT_PANTS_TYPE_FALLBACK.get(value, value)
+                                candidates += [mapped, value, self._get_fallback_pants_type(value)]
+                                seen = set()
+                                candidates = [c for c in candidates if c and not (c in seen or seen.add(c))]
+                                selected = False
+                                for cand in candidates:
+                                    if await select_input.count() > 0:
+                                        await select_input.fill(cand)
+                                        await asyncio.sleep(0.3)
+                                    dropdown = browser.page.locator(".ecom-g-select-dropdown")
+                                    option = dropdown.get_by_text(cand, exact=True)
+                                    if await option.count() == 0:
+                                        option = dropdown.get_by_text(cand)
+                                    if await option.count() > 0:
+                                        await option.first.click()
+                                        selected = True
+                                        value = cand
+                                        break
+                                if not selected:
+                                    raise Exception("未找到裤型选项")
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    failed_attrs.append({"key": key, "value": value, "error": str(e)})
+                                    continue
+                            await asyncio.sleep(attr_delay)
+                        if '裤长' in key and value:
+                            try:
+                                await asyncio.sleep(attr_delay)
+                                await asyncio.wait_for(_select_attr_value('裤长', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择裤长 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    failed_attrs.append({"key": key, "value": value, "error": str(e)})
+                                    continue
+                            await asyncio.sleep(attr_delay)
+
+                        if '腰型' in key and value:
+                            try:
+                                await asyncio.sleep(attr_delay)
+                                label = browser.page.get_by_text("腰型", exact=True).first
                                 select_input = label.locator("xpath=following::input[@role=\"combobox\"][1]")
                                 selector = select_input.locator("xpath=ancestor::*[contains(@class,\"ecom-g-select-selector\")][1]")
                                 if await selector.count() > 0:
@@ -724,34 +803,7 @@ class ProductUploader:
                                 if await option.count() > 0:
                                     await option.first.click()
                                 else:
-                                    raise Exception("未找到裤型选项")
-                                print(f"<<< 已选择: {value}")
-                            except Exception as e:
-                                print(f"⚠️ 选择裤型 '{value}' 失败: {e}")
-                                if self.debug_mode:
-                                    print("请手动选择后按回车继续...")
-                                    input()
-                                else:
-                                    raise
-                            await asyncio.sleep(attr_delay)
-                        if '裤长' in key and value:
-                            try:
-                                await asyncio.sleep(attr_delay)
-                                await asyncio.wait_for(_select_attr_value('裤长', value), timeout=10)
-                                print(f"<<< 已选择: {value}")
-                            except Exception as e:
-                                print(f"⚠️ 选择裤长 '{value}' 失败: {e}")
-                                if self.debug_mode:
-                                    print("请手动选择后按回车继续...")
-                                    input()
-                                else:
-                                    raise
-                            await asyncio.sleep(attr_delay)
-
-                        if '腰型' in key and value:
-                            try:
-                                await asyncio.sleep(attr_delay)
-                                await asyncio.wait_for(_select_attr_value('腰型', value), timeout=10)
+                                    raise Exception("未找到腰型选项")
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
                                 print(f"⚠️ 选择腰型 '{value}' 失败: {e}")
@@ -759,9 +811,9 @@ class ProductUploader:
                                     print("请手动选择后按回车继续...")
                                     input()
                                 else:
-                                    raise
+                                    failed_attrs.append({"key": key, "value": value, "error": str(e)})
+                                    continue
                             await asyncio.sleep(attr_delay)
-
                         if value:
                             await asyncio.sleep(attr_delay)
                     break
@@ -772,6 +824,8 @@ class ProductUploader:
                         continue
                     raise
 
+            if failed_attrs:
+                print(f"⚠️ 属性选择失败列表: {failed_attrs}")
             sku = dom.get('sku', '')
             if sku:
                 try:

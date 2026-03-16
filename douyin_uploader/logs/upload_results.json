@@ -250,5 +250,68 @@
     "title": "2625批45元 天丝亚麻休闲裤 码数M-4XL 三色 - 17网",
     "price": 145.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 18:14:22",
+    "product_name": "1135_item_161514097",
+    "json_path": "F:\\Uku\\goods\\1135_item_161514097\\info.json",
+    "success": true,
+    "title": "2626批43元 棉布直筒休闲裤 码数28-38 四色 - 17网",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 18:21:21",
+    "product_name": "1239_item_161515856",
+    "json_path": "F:\\Uku\\goods\\1239_item_161515856\\info.json",
+    "success": true,
+    "title": "2627批45元 棉布直筒休闲裤 码数28-38 三色 - 17网",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 18:23:22",
+    "product_name": "1343_item_161573567",
+    "json_path": "F:\\Uku\\goods\\1343_item_161573567\\info.json",
+    "success": true,
+    "title": "2628批39元 直筒工装休闲裤 码数S-3XL 两色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 18:25:36",
+    "product_name": "1447_item_161518350",
+    "json_path": "F:\\Uku\\goods\\1447_item_161518350\\info.json",
+    "success": true,
+    "title": "2615批39元 弯刀冰丝休闲裤 码数S-3XL 两色 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 20:40:46",
+    "product_name": "1551_item_161573589",
+    "json_path": "F:\\Uku\\goods\\1551_item_161573589\\info.json",
+    "success": true,
+    "title": "2629批45元 亚麻弯刀裤 码数S-3XL 三色 - 17网",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 21:00:13",
+    "product_name": "1551_item_161573589",
+    "json_path": "F:\\Uku\\goods\\1551_item_161573589\\info.json",
+    "success": true,
+    "title": "2629批45元 亚麻弯刀裤 码数S-3XL 三色 - 17网",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 21:01:39",
+    "product_name": "1551_item_161573589",
+    "json_path": "F:\\Uku\\goods\\1551_item_161573589\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
   }
 ]

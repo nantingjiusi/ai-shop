@@ -54,10 +54,8 @@ def save_scraper_config(config: dict) -> None:
 def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
     tasks = []
     if not file_path or not os.path.exists(file_path):
-        print(f"[DEBUG] File not exists: {file_path}")
         return tasks
 
-    print(f"[DEBUG] Loading tasks from: {file_path}, last_offset: {last_offset}")
     is_json_format = file_path.endswith('.jsonl') or file_path.endswith('.txt')
 
     try:
@@ -73,12 +71,10 @@ def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
                 if is_json_format:
                     try:
                         obj = json.loads(line)
-                    except Exception as e:
-                        print(f"[DEBUG] JSON parse error: {e}")
+                    except Exception:
                         continue
                     link = obj.get("link") or obj.get("url") or ""
                     if not link:
-                        print(f"[DEBUG] No link found in line {line_index}")
                         continue
                     try:
                         offset = int(obj.get("offset")) if obj.get("offset") is not None else None
@@ -93,19 +89,13 @@ def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
                 if offset is None:
                     offset = line_index
                 
-                print(f"[DEBUG] Line {line_index}: link={link}, offset={offset}, last_offset={last_offset}")
-                
                 if offset <= last_offset:
-                    print(f"[DEBUG] Skipping: offset {offset} <= last_offset {last_offset}")
                     continue
                     
-                print(f"[DEBUG] Adding task: {link}")
                 tasks.append({"link": link, "offset": offset})
     except Exception as e:
-        print(f"[DEBUG] Error loading file: {e}")
         return []
     
-    print(f"[DEBUG] Total tasks loaded: {len(tasks)}")
     return tasks
     
 
@@ -793,6 +783,26 @@ class Scraper17zwd:
         self.logger = logger or print
         self.should_stop = should_stop
 
+    def _add_target_audience(self, attributes: List[Dict]) -> List[Dict]:
+        """在品牌属性之后插入适用人群属性"""
+        # 查找品牌属性的位置
+        brand_index = -1
+        for i, attr in enumerate(attributes):
+            if attr.get('key') == '品牌':
+                brand_index = i
+                break
+        
+        # 插入适用人群属性
+        target_audience = {'key': '适用人群', 'value': '通用'}
+        if brand_index >= 0:
+            # 在品牌之后插入
+            attributes.insert(brand_index + 1, target_audience)
+        else:
+            # 如果没有品牌，在开头插入
+            attributes.insert(0, target_audience)
+        
+        return attributes
+
     def scrape_product(self, page, url: str, index: int) -> dict:
         self.logger(f"\n[{index + 1}] 正在处理: {url}")
 
@@ -1145,7 +1155,7 @@ class Scraper17zwd:
                     for vf in video_files
                 ],
                 "dom": {
-                    "attributes": dom_data.get("attributes", []),
+                    "attributes": self._add_target_audience(dom_data.get("attributes", [])),
                     "size_options": dom_data.get("size_options", []),
                     "color_options": color_options,
                     "fabric": dom_data.get("fabric", []),

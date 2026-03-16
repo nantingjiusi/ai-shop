@@ -46,11 +46,6 @@ class UploadLogger:
 
             self.operation_logger.addHandler(handler)
 
-            console_handler = logging.StreamHandler()
-            console_handler.setLevel(logging.INFO)
-            console_handler.setFormatter(formatter)
-            self.operation_logger.addHandler(console_handler)
-
     def log_operation(self, operation: str, details: Optional[Dict[str, Any]] = None, level: str = 'info'):
         message = f"{operation}"
         if details:
