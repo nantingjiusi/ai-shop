@@ -14,10 +14,12 @@ class DouyinBrowser:
         self.page: Page = None
     
     async def __aenter__(self):
+        print(f"[Browser] 开始初始化浏览器，无头模式: {self.headless}")
         try:
             self.playwright = await async_playwright().start()
+            print(f"[Browser] Playwright启动成功")
         except Exception as e:
-            print(f"启动Playwright失败: {e}")
+            print(f"[Browser] 启动Playwright失败: {e}")
             raise
         
         try:
@@ -30,8 +32,9 @@ class DouyinBrowser:
                     '--disable-dev-shm-usage'
                 ]
             )
+            print(f"[Browser] Chromium启动成功")
         except Exception as e:
-            print(f"启动Chromium失败: {e}")
+            print(f"[Browser] 启动Chromium失败: {e}")
             raise
         
         try:
@@ -41,8 +44,9 @@ class DouyinBrowser:
             )
             self.page = await self.context.new_page()
             self.page.set_default_timeout(config_manager.get('browser.timeout', 60000))
+            print(f"[Browser] 浏览器上下文创建成功")
         except Exception as e:
-            print(f"创建浏览器上下文失败: {e}")
+            print(f"[Browser] 创建浏览器上下文失败: {e}")
             raise
         
         return self
@@ -70,9 +74,15 @@ class DouyinBrowser:
             pass
     
     async def set_cookies(self, cookie_str: str):
+        print(f"[Browser] 开始设置Cookie，长度: {len(cookie_str) if cookie_str else 0}")
+        print(f"[Browser] Cookie前500字符: {cookie_str[:500]}..." if cookie_str else "[Browser] 无Cookie")
         cookies = self._parse_cookies(cookie_str)
+        print(f"[Browser] 解析后Cookie数量: {len(cookies)}")
         if cookies:
             await self.context.add_cookies(cookies)
+            print(f"[Browser] Cookie设置完成")
+        else:
+            print(f"[Browser] 无Cookie可设置")
     
     def _parse_cookies(self, cookie_str: str):
         cookies = []
@@ -107,10 +117,14 @@ class DouyinBrowser:
         return cookies
     
     async def goto(self, url: str, wait_until: str = 'domcontentloaded', timeout: int = 60000):
+        print(f"[Browser] 开始导航到: {url}")
+        print(f"[Browser] 等待状态: {wait_until}, 超时: {timeout}ms")
         try:
             await self.page.goto(url, wait_until=wait_until, timeout=timeout)
+            current_url = self.page.url
+            print(f"[Browser] 导航成功，当前URL: {current_url}")
         except Exception as e:
-            print(f"导航到 {url} 失败: {e}")
+            print(f"[Browser] 导航到 {url} 失败: {e}")
             raise
     
     async def wait_for_selector(self, selector: str, timeout: int = None):
@@ -141,15 +155,25 @@ class DouyinBrowser:
         return await self.page.evaluate(script)
     
     async def get_cookies(self):
-        return await self.context.cookies()
+        print(f"[Browser] 开始获取Cookie")
+        cookies = await self.context.cookies()
+        print(f"[Browser] 获取到Cookie数量: {len(cookies)}")
+        if cookies:
+            print(f"[Browser] 前3个Cookie: {[c['name'] for c in cookies[:3]]}")
+        return cookies
     
     def export_cookies(self) -> str:
         if not self.context:
+            print(f"[Browser] 无浏览器上下文，无法导出Cookie")
             return ""
         
         async def _get():
             cookies = await self.context.cookies()
+            print(f"[Browser] 导出Cookie数量: {len(cookies)}")
             cookie_parts = [f"{c['name']}={c['value']}" for c in cookies]
-            return '; '.join(cookie_parts)
+            cookie_str = '; '.join(cookie_parts)
+            print(f"[Browser] 导出Cookie长度: {len(cookie_str)}")
+            print(f"[Browser] 导出Cookie前500字符: {cookie_str[:500]}..." if cookie_str else "[Browser] 无Cookie导出")
+            return cookie_str
         
         return asyncio.run(_get())

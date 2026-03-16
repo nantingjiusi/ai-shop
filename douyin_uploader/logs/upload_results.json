@@ -178,5 +178,14 @@
     "title": "",
     "price": 0,
     "error": "未找到文件上传输入框"
+  },
+  {
+    "timestamp": "2026-03-16 16:34:33",
+    "product_name": "516_item_161542779",
+    "json_path": "F:\\Uku\\goods\\516_item_161542779\\info.json",
+    "success": true,
+    "title": "2616批39元 弯刀休闲裤 码数S-3XL 两色 - 17网",
+    "price": 127.0,
+    "error": ""
   }
 ]
