@@ -57,10 +57,16 @@ class DoubanTitleGenerator:
         
         return title
 
-    def _ensure_menswear_in_title(self, title: str) -> str:
-        if "男装" in title:
+    def _ensure_required_keywords(self, title: str, keywords: List[str]) -> str:
+        if not keywords:
             return title
-        return f"男装 {title}"
+        prefix = []
+        for kw in keywords:
+            if kw and kw not in title and kw not in prefix:
+                prefix.append(kw)
+        if not prefix:
+            return title
+        return f"{' '.join(prefix)} {title}"
     
     def generate_title(self, ocr_texts: List[str], product_info: Dict = None) -> str:
         if not self.api_key:
@@ -82,7 +88,10 @@ class DoubanTitleGenerator:
             raise DoubanAPIError("豆包API返回空标题，请检查API配置")
         
         final_title = self._ensure_product_type_in_title(title.strip(), ocr_texts)
-        final_title = self._ensure_menswear_in_title(final_title)
+        shop_name = (product_info or {}).get("shop_name", "")
+        shop_id = (product_info or {}).get("shop_profile_id", "") or (product_info or {}).get("shop_id", "")
+        extra_prompt, required_keywords = self._get_shop_prompt_config(shop_name, shop_id)
+        final_title = self._ensure_required_keywords(final_title, required_keywords)
         
         return final_title
     
@@ -140,8 +149,36 @@ class DoubanTitleGenerator:
             sizes = product_info.get('sizes', [])
             if sizes:
                 prompt += f"\n可选尺码: {', '.join(sizes)}"
+
+            shop_name = product_info.get('shop_name', '')
+            shop_id = product_info.get('shop_profile_id', '') or product_info.get('shop_id', '')
+            extra_prompt, _ = self._get_shop_prompt_config(shop_name, shop_id)
+            if extra_prompt:
+                prompt += f"\n补充要求: {extra_prompt}"
         
         return prompt
+
+    def _get_shop_prompt_config(self, shop_name: str, shop_id: str = "") -> tuple:
+        extra_prompt = config_manager.get('douban.extra_prompt', '') or ''
+        required_keywords = config_manager.get('douban.required_keywords', []) or []
+        if config_manager.get('douban.require_menswear', False):
+            required_keywords = ['男装'] + [k for k in required_keywords if k != '男装']
+        try:
+            from shop_manager import shop_manager
+            profile = shop_manager.match_profile_by_id(shop_id) or shop_manager.match_profile(shop_name)
+            if isinstance(profile, dict) and profile:
+                if profile.get('extra_prompt'):
+                    extra_prompt = f"{extra_prompt} {profile.get('extra_prompt')}".strip()
+                shop_keywords = profile.get('required_keywords', []) or []
+                if profile.get('require_menswear'):
+                    shop_keywords = ['男装'] + [k for k in shop_keywords if k != '男装']
+                if shop_keywords:
+                    for k in shop_keywords:
+                        if k and k not in required_keywords:
+                            required_keywords.append(k)
+        except Exception:
+            pass
+        return extra_prompt.strip(), required_keywords
     
     def _call_api(self, prompt: str) -> Optional[str]:
         if not self.client:

@@ -62,6 +62,14 @@ class LoginRequest(BaseModel):
     cookie: Optional[str] = None
     interactive: bool = False
 
+class ShopProfileRequest(BaseModel):
+    shop_id: Optional[str] = None
+    shop_name: str
+    extra_prompt: str = ""
+    require_menswear: bool = False
+    required_keywords: List[str] = []
+    attributes: List[Dict[str, Any]] = []
+
 upload_status = {
     "running": False,
     "current": 0,
@@ -138,6 +146,29 @@ async def update_config(update: ConfigUpdate):
         key = "upload.headless"
     config_manager.set(key, update.value)
     return {"success": True, "key": key, "value": update.value}
+
+@app.get("/api/shops")
+async def get_shops():
+    from shop_manager import shop_manager
+    return {"success": True, "shops": shop_manager.get_profiles()}
+
+@app.post("/api/shops")
+async def upsert_shop(profile: ShopProfileRequest):
+    from shop_manager import shop_manager
+    data = {
+        "extra_prompt": profile.extra_prompt or "",
+        "require_menswear": bool(profile.require_menswear),
+        "required_keywords": profile.required_keywords or [],
+        "attributes": profile.attributes or []
+    }
+    shops = shop_manager.upsert_profile(profile.shop_name, data, profile.shop_id)
+    return {"success": True, "shops": shops}
+
+@app.delete("/api/shops")
+async def delete_shop(shop_id: str):
+    from shop_manager import shop_manager
+    shops = shop_manager.delete_profile(shop_id)
+    return {"success": True, "shops": shops}
 
 @app.get("/api/config/price-strategy")
 async def get_price_strategy():
@@ -406,6 +437,7 @@ class ScrapeRequest(BaseModel):
     cookie: str = ""
     output_folder: Optional[str] = None
     headless: Optional[bool] = None
+    shop_id: Optional[str] = ""
 
 class ColorOptionsRequest(BaseModel):
     folder_path: str
@@ -498,7 +530,8 @@ async def start_scrape(request: ScrapeRequest):
         input_file=request.input_file if request.input_file else "",
         cookie=request.cookie,
         output_folder=request.output_folder,
-        headless=request.headless
+        headless=request.headless,
+        shop_id=request.shop_id or ""
     ))
 
     if request.input_file:
@@ -800,7 +833,7 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
         color_options_status["running"] = False
         await broadcast_color_options_status()
 
-async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: str, output_folder: str, headless: bool):
+async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: str, output_folder: str, headless: bool, shop_id: str = ""):
     try:
         import threading
         import queue
@@ -892,6 +925,7 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                         logger=log_msg,
                         should_stop=should_stop
                     )
+                    scraper.shop_profile_id = shop_id or ""
 
                     if input_file:
                         log_msg(f"使用任务文件: {input_file}")
@@ -1630,7 +1664,7 @@ if __name__ == "__main__":
     print("="*60)
     print(f"SERVER STARTING - {server_host}:{server_port}")
     print("="*60)
-    uvicorn.run(app, host=server_host, port=server_port)
+    uvicorn.run(app, host=server_host, port=server_port, access_log=False)
 
 
 

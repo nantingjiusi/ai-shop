@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿<script setup>
+﻿﻿﻿﻿﻿﻿<script setup>
 import { ref, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 
@@ -12,6 +12,8 @@ const saving = ref(false)
 const doubanApiKey = ref('')
 const doubanModel = ref('')
 const doubanHasKey = ref(false)
+const doubanExtraPrompt = ref('')
+const doubanRequiredKeywords = ref('')
 const headless = ref(true)
 const autoPublish = ref(false)
 const uploadHeadless = ref(true)
@@ -61,6 +63,9 @@ onMounted(async () => {
   } catch (e) {
     console.error('获取豆包配置失败:', e)
   }
+
+  doubanExtraPrompt.value = store.config.douban?.extra_prompt || ''
+  doubanRequiredKeywords.value = (store.config.douban?.required_keywords || []).join(', ')
 })
 
 async function savePriceStrategy() {
@@ -158,6 +163,12 @@ async function saveDoubanConfig() {
   saving.value = true
   try {
     await store.updateDoubanConfig(doubanApiKey.value, doubanModel.value)
+    await store.updateConfig('douban.extra_prompt', doubanExtraPrompt.value || '')
+    const keywords = (doubanRequiredKeywords.value || '')
+      .split(/[，,\s]+/)
+      .map(s => s.trim())
+      .filter(Boolean)
+    await store.updateConfig('douban.required_keywords', keywords)
     doubanHasKey.value = true
     alert('豆包配置保存成功')
   } catch (e) {
@@ -239,6 +250,26 @@ async function saveUploadConfig() {
             class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
           <p class="text-xs text-gray-500 mt-1">在火山引擎控制台 -> 模型推理 -> 创建推理接入点获取</p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">标题必含词（逗号分隔）</label>
+          <input
+            v-model="doubanRequiredKeywords"
+            type="text"
+            placeholder="例如：男装, 春季, 新款"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">豆包补充提示词</label>
+          <input
+            v-model="doubanExtraPrompt"
+            type="text"
+            placeholder="例如：强调宽松版型、春季新款"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
         </div>
 
         <div class="flex items-center gap-2">

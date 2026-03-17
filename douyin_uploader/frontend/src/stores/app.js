@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { defineStore } from 'pinia'
+import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
 
@@ -76,6 +76,21 @@ export const useAppStore = defineStore('app', () => {
     await api.post('/config/douban', { api_key: apiKey, model })
   }
 
+  async function fetchShops() {
+    const res = await api.get('/shops')
+    return res.data.shops || {}
+  }
+
+  async function upsertShop(profile) {
+    const res = await api.post('/shops', profile)
+    return res.data.shops || {}
+  }
+
+  async function deleteShop(shopId) {
+    const res = await api.delete('/shops', { params: { shop_id: shopId } })
+    return res.data.shops || {}
+  }
+
   async function login(cookie, interactive = false) {
     const res = await api.post('/login', { cookie, interactive })
     return res.data
@@ -145,24 +160,26 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  async function startScrape(links, cookie = '', outputFolder = '17zwd_output', headless = true) {
+  async function startScrape(links, cookie = '', outputFolder = '17zwd_output', headless = true, shopId = '') {
     const res = await api.post('/scrape', {
       links,
       input_file: '',
       cookie,
       output_folder: outputFolder,
-      headless
+      headless,
+      shop_id: shopId
     })
     return res.data
   }
 
-  async function startScrapeFromFile(inputFile, cookie = '', outputFolder = '17zwd_output', headless = true) {
+  async function startScrapeFromFile(inputFile, cookie = '', outputFolder = '17zwd_output', headless = true, shopId = '') {
     const res = await api.post('/scrape', {
       links: [],
       input_file: inputFile,
       cookie,
       output_folder: outputFolder,
-      headless
+      headless,
+      shop_id: shopId
     })
     return res.data
   }
@@ -362,6 +379,9 @@ export const useAppStore = defineStore('app', () => {
     updatePriceStrategy,
     fetchDoubanConfig,
     updateDoubanConfig,
+    fetchShops,
+    upsertShop,
+    deleteShop,
     login,
     refreshCookie,
     fetchProducts,

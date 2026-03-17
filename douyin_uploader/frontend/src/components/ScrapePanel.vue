@@ -6,6 +6,8 @@ import { createDiscreteApi } from 'naive-ui'
 const store = useAppStore()
 const { message } = createDiscreteApi(['message'])
 
+const shops = ref({})
+const selectedShopId = ref('')
 const linksInput = ref('')
 const cookieInput = ref('')
 const outputFolder = ref('17zwd_output')
@@ -33,6 +35,7 @@ onMounted(async () => {
   store.connectScraperWs()
   await loadFileState()
   await loadConfig()
+  await loadShops()
   await loadQueueStatus()
   startQueueStatusPolling()
   scraperHeadless.value = store.config.scraper_headless !== undefined ? store.config.scraper_headless : true
@@ -64,6 +67,14 @@ async function loadQueueStatus() {
     autoUploadEnabled.value = queueStatus.value.auto_upload_enabled || false
   } catch (e) {
     console.error('加载队列状态失败:', e)
+  }
+}
+
+async function loadShops() {
+  try {
+    shops.value = await store.fetchShops()
+  } catch (e) {
+    console.error('加载商家失败:', e)
   }
 }
 
@@ -184,7 +195,7 @@ async function startScrape() {
     const cookie = cookieInput.value.trim()
 
     try {
-      const result = await store.startScrape(links, cookie, outputFolder.value, headless.value)
+      const result = await store.startScrape(links, cookie, outputFolder.value, headless.value, selectedShopId.value)
       if (result.success) {
         console.log('爬取任务已启动')
       } else {
@@ -202,7 +213,7 @@ async function startScrape() {
     const cookie = cookieInput.value.trim()
 
     try {
-      const result = await store.startScrapeFromFile(inputFile.value, cookie, outputFolder.value, headless.value)
+      const result = await store.startScrapeFromFile(inputFile.value, cookie, outputFolder.value, headless.value, selectedShopId.value)
       if (result.success) {
         console.log('文件轮询任务已启动')
       } else {
@@ -266,11 +277,11 @@ async function resetOffset() {
   <div class="space-y-6">
     <div class="bg-white rounded-xl shadow-sm p-6">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-gray-800">17 网商品爬取</h2>
+        <h2 class="text-lg font-semibold text-gray-800">17 网商品采集</h2>
         <div v-if="isRunning" class="flex items-center space-x-2 bg-green-100 px-3 py-1 rounded-full">
           <div class="animate-spin w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full"></div>
           <span class="text-sm text-green-700">
-            {{ scrapeMode === 'file' ? '轮询中' : '爬取中' }} {{ current }}/{{ total }}
+            {{ scrapeMode === 'file' ? '轮询中' : '采集中' }} {{ current }}/{{ total }}
             <span v-if="scrapeMode === 'file' && fileState[inputFile] !== undefined" class="text-green-600">
               (偏移量：{{ fileState[inputFile] }})
             </span>
@@ -313,6 +324,21 @@ async function resetOffset() {
           >
             文件轮询模式
           </button>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">选择商家配置（可选）</label>
+          <select
+            v-model="selectedShopId"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            :disabled="isRunning"
+          >
+            <option value="">不选择（兼容旧数据）</option>
+            <option v-for="(s, id) in shops" :key="id" :value="id">
+              {{ s.shop_name || id }}
+            </option>
+          </select>
+          <p class="text-xs text-gray-500 mt-1">选择后会写入 shop_profile_id，上传时按该商家配置应用标题/属性补充</p>
         </div>
 
         <div v-if="scrapeMode === 'links'">
@@ -417,7 +443,7 @@ async function resetOffset() {
             :disabled="isRunning"
             class="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {{ isRunning ? (scrapeMode === 'file' ? '轮询中...' : '爬取中...') : (scrapeMode === 'file' ? '开始轮询' : '开始爬取') }}
+            {{ isRunning ? (scrapeMode === 'file' ? '轮询中...' : '采集中...') : (scrapeMode === 'file' ? '开始轮询' : '开始采集') }}
           </button>
           <button
             @click="stopScrape"
@@ -436,11 +462,11 @@ async function resetOffset() {
       </div>
     </div>
 
-    <div v-if="progress > 0 && scrapeMode === 'links'" class="bg-white rounded-xl shadow-sm p-4">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-sm font-medium text-gray-700">爬取进度</span>
+      <div v-if="progress > 0 && scrapeMode === 'links'" class="bg-white rounded-xl shadow-sm p-4">
+        <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-medium text-gray-700">采集进度</span>
         <span class="text-sm text-gray-500">{{ progress }}%</span>
-      </div>
+        </div>
       <div class="w-full bg-gray-200 rounded-full h-2">
         <div
           class="bg-orange-500 h-2 rounded-full transition-all duration-300"

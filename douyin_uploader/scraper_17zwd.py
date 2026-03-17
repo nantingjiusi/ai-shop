@@ -500,7 +500,11 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                         if (i && span) {
                             const key = clean(i.getAttribute('title') || i.textContent);
                             const val = clean(span.getAttribute('title') || span.textContent);
-                            if (key && val) out.push({ key, value: val });
+                        if (key && val) {
+                            if (key !== '\\u4f18\\u9009\\u5546\\u5bb6') {
+                                out.push({ key, value: val });
+                            }
+                        }
                         }
                     }
                     const uniq = [];
@@ -818,6 +822,7 @@ class Scraper17zwd:
         self.headless = headless
         self.logger = logger or print
         self.should_stop = should_stop
+        self.shop_profile_id = ""
 
     def scrape_color_options_only(self, page, url: str, folder_path: str) -> list:
         """仅抓取颜色选项与颜色图片（不影响其他功能）"""
@@ -1162,6 +1167,14 @@ class Scraper17zwd:
             if color_options:
                 color_options = _download_color_option_images(page, folder_path, color_options, page.url)
 
+            try:
+                from shop_manager import shop_manager
+                shop_name = product_info.get("shop_name", "") or dom_data.get("shop_name", "")
+                profile = shop_manager.match_profile_by_id(self.shop_profile_id) or shop_manager.match_profile(shop_name)
+                extra_attrs = profile.get("attributes", []) if isinstance(profile, dict) else []
+            except Exception:
+                extra_attrs = []
+
             self.logger("开始 OCR 文字识别...")
             ocr_text_map = {}
             if not pytesseract or not Image:
@@ -1178,6 +1191,7 @@ class Scraper17zwd:
             info = {
                 "title": product_info.get("title", "") or dom_data.get("title", ""),
                 "shop_name": product_info.get("shop_name", "") or dom_data.get("shop_name", ""),
+                "shop_profile_id": self.shop_profile_id or "",
                 "sku": product_info.get("sku", "") or dom_data.get("sku", ""),
                 "sizes": product_info.get("sizes", []) or sizes_from_dom,
                 "price": product_info.get("price", "") or dom_data.get("wholesale_price", ""),
@@ -1211,13 +1225,14 @@ class Scraper17zwd:
                     for vf in video_files
                 ],
                 "dom": {
-                    "attributes": self._add_target_audience(dom_data.get("attributes", [])),
+                    "attributes": self._add_target_audience((dom_data.get("attributes", []) or []) + (extra_attrs or [])),
                     "size_options": dom_data.get("size_options", []),
                     "color_options": color_options,
                     "fabric": dom_data.get("fabric", []),
                     "wholesale_price": dom_data.get("wholesale_price", ""),
                     "sku": dom_data.get("sku", ""),
                     "shop_name": dom_data.get("shop_name", ""),
+                    "shop_profile_id": self.shop_profile_id or "",
                 },
                 "raw_html": raw_html_path,
             }

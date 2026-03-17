@@ -385,5 +385,50 @@
     "title": "[控价89]莱赛尔天丝美式男春夏季新款垂感宽松直筒休闲潮牌阔腿 - 17网",
     "price": 133.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-17 23:14:34",
+    "product_name": "1_item_161215871",
+    "json_path": "F:\\Uku\\盛尚\\1_item_161215871\\info.json",
+    "success": true,
+    "title": "[控价89]莱赛尔天丝美式男春夏季新款垂感宽松直筒休闲潮牌阔腿 - 17网",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-17 23:20:19",
+    "product_name": "174_item_161215640",
+    "json_path": "F:\\Uku\\盛尚\\174_item_161215640\\info.json",
+    "success": true,
+    "title": "[控价89]莱赛尔天丝美式男春夏季新款垂感宽松直筒休闲潮牌阔腿 - 17网",
+    "price": 133.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-17 23:22:01",
+    "product_name": "350_item_161215057",
+    "json_path": "F:\\Uku\\盛尚\\350_item_161215057\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-17 23:24:07",
+    "product_name": "526_item_161214512",
+    "json_path": "F:\\Uku\\盛尚\\526_item_161214512\\info.json",
+    "success": true,
+    "title": "[控价89]莱赛尔天丝美式男春夏季新款垂感宽松直筒休闲潮牌阔腿 - 17网",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-17 23:26:07",
+    "product_name": "702_item_161214251",
+    "json_path": "F:\\Uku\\盛尚\\702_item_161214251\\info.json",
+    "success": true,
+    "title": "[控价79]工装裤男美式潮牌宽松户外多口袋四季潮流复古伞兵裤 - 17网",
+    "price": 127.0,
+    "error": ""
   }
 ]
