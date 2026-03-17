@@ -1,13 +1,13 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿<script setup>
+﻿﻿﻿﻿﻿﻿﻿<script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppStore } from './stores/app'
 import ConfigPanel from './components/ConfigPanel.vue'
-import ProductList from './components/ProductList.vue'
 import UploadPanel from './components/UploadPanel.vue'
 import ScrapePanel from './components/ScrapePanel.vue'
 import TaskManager from './components/TaskManager.vue'
 import ColorOptionsPanel from './components/ColorOptionsPanel.vue'
 import ShopManagerPanel from './components/ShopManagerPanel.vue'
+import ProductManagerPanel from './components/ProductManagerPanel.vue'
 
 const store = useAppStore()
 const activeTab = ref('scrape')
@@ -17,7 +17,7 @@ const tabs = [
   { id: 'color-options', name: '颜色图补全', icon: '🎨' },
   { id: 'shops', name: '商家管理', icon: '🏬' },
   { id: 'config', name: '配置管理', icon: '⚙️' },
-  { id: 'products', name: '商品列表', icon: '📦' },
+  { id: 'products', name: '商品管理', icon: '🧾' },
   { id: 'upload', name: '上传任务', icon: '⬆️' },
   { id: 'tasks', name: '任务队列', icon: '📋' }
 ]
@@ -84,7 +84,7 @@ onUnmounted(() => {
             <ColorOptionsPanel v-else-if="activeTab === 'color-options'" />
             <ShopManagerPanel v-else-if="activeTab === 'shops'" />
             <ConfigPanel v-else-if="activeTab === 'config'" />
-            <ProductList v-else-if="activeTab === 'products'" />
+            <ProductManagerPanel v-else-if="activeTab === 'products'" />
             <UploadPanel v-else-if="activeTab === 'upload'" />
             <TaskManager v-else-if="activeTab === 'tasks'" />
           </main>

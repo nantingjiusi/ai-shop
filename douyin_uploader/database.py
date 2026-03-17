@@ -118,12 +118,31 @@ class Database:
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+
+        # 商品管理表
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shop_name TEXT,
+                sku TEXT,
+                title TEXT,
+                douyin_title TEXT,
+                url TEXT,
+                douyin_url TEXT,
+                folder_path TEXT,
+                json_path TEXT UNIQUE,
+                shop_profile_id TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
         
         # 创建索引
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_upload_logs_task ON upload_logs(task_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_logs_item ON scrape_logs(item_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at)')
         
         # 迁移：添加缺失的列
         self._migrate_add_columns(cursor)
@@ -142,6 +161,15 @@ class Database:
                 print("[Database] 已添加 folder_path 列到 processed_tasks 表")
         except Exception as e:
             print(f"[Database] 迁移列失败: {e}")
+
+        try:
+            cursor.execute("PRAGMA table_info(products)")
+            columns = [row[1] for row in cursor.fetchall()]
+            if columns and 'douyin_title' not in columns:
+                cursor.execute("ALTER TABLE products ADD COLUMN douyin_title TEXT")
+                print("[Database] 已添加 douyin_title 列到 products 表")
+        except Exception as e:
+            print(f"[Database] 迁移列失败(products): {e}")
     
     def execute(self, query: str, parameters: tuple = ()) -> sqlite3.Cursor:
         """执行 SQL 语句"""
@@ -411,6 +439,100 @@ class UploadLogDAO:
             "SELECT * FROM upload_logs ORDER BY created_at DESC LIMIT ?",
             (limit,)
         )
+
+
+# ============================================================================
+# 商品管理相关操作
+# ============================================================================
+
+class ProductDAO:
+    """商品管理数据访问对象"""
+
+    @staticmethod
+    def upsert(item: Dict[str, Any]):
+        json_path = item.get("json_path", "")
+        if not json_path:
+            return False
+        existing = db.fetchone("SELECT id FROM products WHERE json_path = ?", (json_path,))
+        now = datetime.now().isoformat()
+        if existing:
+            db.execute(
+                """
+                UPDATE products SET
+                    shop_name=?,
+                    sku=?,
+                    title=?,
+                    douyin_title=?,
+                    url=?,
+                    douyin_url=?,
+                    folder_path=?,
+                    shop_profile_id=?,
+                    updated_at=?
+                WHERE json_path=?
+                """,
+                (
+                    item.get("shop_name", ""),
+                    item.get("sku", ""),
+                    item.get("title", ""),
+                    item.get("douyin_title", ""),
+                    item.get("url", ""),
+                    item.get("douyin_url", ""),
+                    item.get("folder_path", ""),
+                    item.get("shop_profile_id", ""),
+                    now,
+                    json_path,
+                )
+            )
+        else:
+            db.execute(
+                """
+                INSERT INTO products
+                (shop_name, sku, title, douyin_title, url, douyin_url, folder_path, json_path, shop_profile_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item.get("shop_name", ""),
+                    item.get("sku", ""),
+                    item.get("title", ""),
+                    item.get("douyin_title", ""),
+                    item.get("url", ""),
+                    item.get("douyin_url", ""),
+                    item.get("folder_path", ""),
+                    json_path,
+                    item.get("shop_profile_id", ""),
+                    now,
+                    now,
+                )
+            )
+        return True
+
+    @staticmethod
+    def list_all(limit: int = 500):
+        return db.fetchall("SELECT * FROM products ORDER BY updated_at DESC LIMIT ?", (limit,))
+
+    @staticmethod
+    def update_fields(json_path: str, title: Optional[str] = None, douyin_title: Optional[str] = None, douyin_url: Optional[str] = None):
+        row = db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
+        if not row:
+            return None
+        data = dict(row)
+        if title is not None:
+            data["title"] = title
+        if douyin_title is not None:
+            data["douyin_title"] = douyin_title
+        if douyin_url is not None:
+            data["douyin_url"] = douyin_url
+        data["updated_at"] = datetime.now().isoformat()
+        db.execute(
+            "UPDATE products SET title=?, douyin_title=?, douyin_url=?, updated_at=? WHERE json_path=?",
+            (data["title"], data["douyin_title"], data["douyin_url"], data["updated_at"], json_path)
+        )
+        return data
+
+    @staticmethod
+    def delete(json_path: str):
+        db.execute("DELETE FROM products WHERE json_path = ?", (json_path,))
+        return True
 
 
 # ============================================================================

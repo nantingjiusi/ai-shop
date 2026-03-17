@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿<script setup>
+﻿﻿﻿﻿﻿<script setup>
 import { ref, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 
@@ -24,6 +24,7 @@ const attributeDelayMs = ref(1000)
 const pageLoadWaitMs = ref(5000)
 const defaultPantsTypeFallback = ref('直筒裤')
 const pantsTypeMappings = ref([{ key: '', value: '' }])
+const keepBrowserOpenAfterPublish = ref(false)
 
 onMounted(async () => {
   await store.fetchConfig()
@@ -43,6 +44,7 @@ onMounted(async () => {
   postPublishWaitMs.value = store.config.upload?.post_publish_wait_ms ?? 10000
   attributeDelayMs.value = store.config.upload?.attribute_delay_ms ?? 1000
   pageLoadWaitMs.value = store.config.upload?.page_load_wait_ms ?? 5000
+  keepBrowserOpenAfterPublish.value = store.config.upload?.keep_browser_open_after_publish ?? false
   
   // 加载默认兜底裤型
   defaultPantsTypeFallback.value = store.config.upload?.default_pants_type_fallback ?? '直筒裤'
@@ -203,6 +205,7 @@ async function saveUploadConfig() {
     await store.updateConfig('upload.post_publish_wait_ms', parseInt(postPublishWaitMs.value))
     await store.updateConfig('upload.attribute_delay_ms', parseInt(attributeDelayMs.value))
     await store.updateConfig('upload.page_load_wait_ms', parseInt(pageLoadWaitMs.value))
+    await store.updateConfig('upload.keep_browser_open_after_publish', keepBrowserOpenAfterPublish.value)
     
     // 保存裤型兜底映射配置（数组转对象）
     const fallbackObj = {}
@@ -401,6 +404,18 @@ async function saveUploadConfig() {
         <div>
           <label class="flex items-center space-x-3">
             <input
+              v-model="keepBrowserOpenAfterPublish"
+              type="checkbox"
+              class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
+            />
+            <span class="text-sm font-medium text-gray-700">自动发布后保留浏览器（调试用）</span>
+          </label>
+          <p class="text-xs text-gray-500 mt-1 ml-8">勾选后发布成功不关闭浏览器，便于页面调试</p>
+        </div>
+
+        <div>
+          <label class="flex items-center space-x-3">
+            <input
               v-model="uploadHeadless"
               type="checkbox"
               class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
@@ -540,6 +555,7 @@ async function saveUploadConfig() {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">数量限制</h2>
 
       <div class="space-y-4">
         <div class="grid grid-cols-2 gap-4">
@@ -590,6 +606,15 @@ async function saveUploadConfig() {
               class="w-full px-4 py-2 border border-gray-300 rounded-lg"
             />
           </div>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            class="px-4 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200"
+            @click="() => {}"
+          >
+            已自动保存
+          </button>
         </div>
       </div>
     </div>

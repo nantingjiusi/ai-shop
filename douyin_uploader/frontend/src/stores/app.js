@@ -107,6 +107,38 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function fetchProductSummary(dir) {
+    const res = await api.get('/products/summary')
+    return res.data
+  }
+
+  async function fetchProductDetail(jsonPath) {
+    const res = await api.get('/products/detail', { params: { json_path: jsonPath } })
+    return res.data
+  }
+
+  async function updateProductFields(jsonPath, title, douyinTitle, douyinUrl) {
+    const res = await api.post('/products/update', null, {
+      params: { json_path: jsonPath, title, douyin_title: douyinTitle, douyin_url: douyinUrl }
+    })
+    return res.data
+  }
+
+  async function importProductsFromFolder(folderPath) {
+    const res = await api.post('/products/import-folder', null, { params: { folder_path: folderPath } })
+    return res.data
+  }
+
+  async function createProductRecord(payload) {
+    const res = await api.post('/products/create', null, { params: payload })
+    return res.data
+  }
+
+  async function deleteProductRecord(jsonPath) {
+    const res = await api.post('/products/delete', null, { params: { json_path: jsonPath } })
+    return res.data
+  }
+
   async function fetchJsonDirs() {
     const res = await api.get('/files/json-dirs')
     jsonDirs.value = res.data
@@ -385,6 +417,12 @@ export const useAppStore = defineStore('app', () => {
     login,
     refreshCookie,
     fetchProducts,
+    fetchProductSummary,
+    fetchProductDetail,
+    updateProductFields,
+    importProductsFromFolder,
+    createProductRecord,
+    deleteProductRecord,
     fetchJsonDirs,
     startUpload,
     stopUpload,

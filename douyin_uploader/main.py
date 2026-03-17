@@ -291,20 +291,22 @@ async def run_upload_task(json_dir: str, start_index: int):
                     if not upload_status["running"]:
                         return
                 elif result.get('success') and auto_publish:
-                    # 如果上传成功且是自动发布模式，等待一段时间后关闭浏览器
+                    # 如果上传成功且是自动发布模式，按配置决定是否关闭浏览器
                     try:
-                        # 获取配置的等待时间（默认10秒）
                         post_publish_wait_ms = config_manager.get('upload.post_publish_wait_ms', 10000)
-                        print(f"[Upload] 发布成功，等待 {post_publish_wait_ms}ms 后关闭浏览器...")
-                        await asyncio.sleep(post_publish_wait_ms / 1000)
-                        # 关闭浏览器
-                        await browser.__aexit__(None, None, None)
-                        print("[Upload] 浏览器已关闭")
-                        # 重新创建浏览器实例
-                        browser = DouyinBrowser(headless=headless)
-                        await browser.__aenter__()
-                        await browser.set_cookies(cookie_str)
-                        print("[Upload] 新浏览器实例已创建")
+                        keep_browser = config_manager.get('upload.keep_browser_open_after_publish', False)
+                        if keep_browser:
+                            print(f"[Upload] 发布成功，保留浏览器打开（等待 {post_publish_wait_ms}ms）...")
+                            await asyncio.sleep(post_publish_wait_ms / 1000)
+                        else:
+                            print(f"[Upload] 发布成功，等待 {post_publish_wait_ms}ms 后关闭浏览器...")
+                            await asyncio.sleep(post_publish_wait_ms / 1000)
+                            await browser.__aexit__(None, None, None)
+                            print("[Upload] 浏览器已关闭")
+                            browser = DouyinBrowser(headless=headless)
+                            await browser.__aenter__()
+                            await browser.set_cookies(cookie_str)
+                            print("[Upload] 新浏览器实例已创建")
                     except Exception as e:
                         print(f"[Upload] 关闭浏览器失败: {e}")
                 if i < len(json_files) - 1:
@@ -403,6 +405,110 @@ async def list_products(json_dir: str = None):
             pass
     
     return products
+
+@app.get("/api/products/summary")
+async def list_products_summary(limit: int = 500):
+    from database import ProductDAO
+    items = ProductDAO.list_all(limit=limit)
+    return {"items": items}
+
+@app.get("/api/products/detail")
+async def get_product_detail(json_path: str):
+    if not json_path:
+        return {"success": False, "message": "json_path required"}
+    try:
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        data["json_path"] = json_path
+        return {"success": True, "data": data}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
+@app.post("/api/products/update")
+async def update_product_fields(json_path: str, title: str = None, douyin_title: str = None, douyin_url: str = None):
+    if not json_path:
+        return {"success": False, "message": "json_path required"}
+    try:
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        if title is not None:
+            data["title"] = title
+        if douyin_title is not None:
+            data["douyin_title"] = douyin_title
+        if douyin_url is not None:
+            data["douyin_url"] = douyin_url
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        try:
+            from database import ProductDAO
+            ProductDAO.upsert({
+                "shop_name": data.get("shop_name", ""),
+                "sku": data.get("sku", ""),
+                "title": data.get("title", ""),
+                "douyin_title": data.get("douyin_title", ""),
+                "url": data.get("url", ""),
+                "douyin_url": data.get("douyin_url", ""),
+                "folder_path": data.get("folder", "") or data.get("folder_path", ""),
+                "json_path": json_path,
+                "shop_profile_id": data.get("shop_profile_id", ""),
+            })
+        except Exception:
+            pass
+        return {"success": True, "data": data}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
+@app.post("/api/products/import-folder")
+async def import_products_from_folder(folder_path: str):
+    if not folder_path or not os.path.exists(folder_path):
+        return {"success": False, "message": "folder_path not found"}
+    from database import ProductDAO
+    count = 0
+    for json_file in Path(folder_path).glob('*/info.json'):
+        try:
+            with open(json_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            ProductDAO.upsert({
+                "shop_name": data.get("shop_name", ""),
+                "sku": data.get("sku", ""),
+                "title": data.get("title", ""),
+                "douyin_title": data.get("douyin_title", ""),
+                "url": data.get("url", ""),
+                "douyin_url": data.get("douyin_url", ""),
+                "folder_path": str(json_file.parent),
+                "json_path": str(json_file),
+                "shop_profile_id": data.get("shop_profile_id", ""),
+            })
+            count += 1
+        except Exception:
+            pass
+    return {"success": True, "count": count}
+
+@app.post("/api/products/create")
+async def create_product_record(shop_name: str = "", sku: str = "", title: str = "", url: str = "",
+                               douyin_title: str = "", douyin_url: str = "", folder_path: str = "", json_path: str = "",
+                               shop_profile_id: str = ""):
+    from database import ProductDAO
+    ok = ProductDAO.upsert({
+        "shop_name": shop_name,
+        "sku": sku,
+        "title": title,
+        "douyin_title": douyin_title,
+        "url": url,
+        "douyin_url": douyin_url,
+        "folder_path": folder_path,
+        "json_path": json_path,
+        "shop_profile_id": shop_profile_id,
+    })
+    return {"success": ok}
+
+@app.post("/api/products/delete")
+async def delete_product_record(json_path: str):
+    if not json_path:
+        return {"success": False, "message": "json_path required"}
+    from database import ProductDAO
+    ProductDAO.delete(json_path)
+    return {"success": True}
 
 @app.get("/api/files/json-dirs")
 async def get_json_dirs():
@@ -1548,17 +1654,20 @@ def run_upload_worker():
                     json_path = os.path.join(folder_path, "info.json")
                     result = await uploader.upload_single_product(json_path, browser)
                     
-                    # 如果上传成功且是自动发布模式，等待一段时间后关闭浏览器
+                    # 如果上传成功且是自动发布模式，按配置决定是否关闭浏览器
                     if result.get('success') and auto_publish and not result.get('pending'):
                         try:
-                            # 获取配置的等待时间（默认10秒）
                             post_publish_wait_ms = config_manager.get('upload.post_publish_wait_ms', 10000)
-                            print(f"[Upload Worker] 发布成功，等待 {post_publish_wait_ms}ms 后关闭浏览器...")
-                            await asyncio.sleep(post_publish_wait_ms / 1000)
-                            # 关闭浏览器
-                            await browser.__aexit__(None, None, None)
-                            print("[Upload Worker] 浏览器已关闭")
-                            browser = None
+                            keep_browser = config_manager.get('upload.keep_browser_open_after_publish', False)
+                            if keep_browser:
+                                print(f"[Upload Worker] 发布成功，保留浏览器打开（等待 {post_publish_wait_ms}ms）...")
+                                await asyncio.sleep(post_publish_wait_ms / 1000)
+                            else:
+                                print(f"[Upload Worker] 发布成功，等待 {post_publish_wait_ms}ms 后关闭浏览器...")
+                                await asyncio.sleep(post_publish_wait_ms / 1000)
+                                await browser.__aexit__(None, None, None)
+                                print("[Upload Worker] 浏览器已关闭")
+                                browser = None
                         except Exception as e:
                             print(f"[Upload Worker] 关闭浏览器失败: {e}")
                             browser = None

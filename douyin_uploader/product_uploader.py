@@ -62,6 +62,9 @@ class ProductUploader:
                     price=final_price,
                     json_path=json_path
                 )
+                self._ensure_douyin_link_field(json_path)
+                self._ensure_title_field(json_path, title)
+                self._ensure_douyin_title_field(json_path, title)
                 return {"success": True, "product": title}
             except Exception as e:
                 error_msg = f"上传尝试 {attempt + 1} 失败: {e}"
@@ -98,6 +101,65 @@ class ProductUploader:
         except Exception as e:
             print(f"保存截图失败: {e}")
             return ""
+
+    def _ensure_douyin_link_field(self, json_path: str) -> None:
+        try:
+            data = self._load_json(json_path) or {}
+            if "douyin_url" not in data:
+                data["douyin_url"] = ""
+                with open(json_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def _ensure_title_field(self, json_path: str, title: str) -> None:
+        try:
+            data = self._load_json(json_path) or {}
+            if title and data.get("title") != title:
+                data["title"] = title
+                with open(json_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+            try:
+                from database import ProductDAO
+                ProductDAO.upsert({
+                    "shop_name": data.get("shop_name", ""),
+                    "sku": data.get("sku", ""),
+                    "title": data.get("title", ""),
+                    "url": data.get("url", ""),
+                    "douyin_url": data.get("douyin_url", ""),
+                    "folder_path": str(Path(json_path).parent),
+                    "json_path": json_path,
+                    "shop_profile_id": data.get("shop_profile_id", ""),
+                })
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _ensure_douyin_title_field(self, json_path: str, title: str) -> None:
+        try:
+            data = self._load_json(json_path) or {}
+            if title and data.get("douyin_title") != title:
+                data["douyin_title"] = title
+                with open(json_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+            try:
+                from database import ProductDAO
+                ProductDAO.upsert({
+                    "shop_name": data.get("shop_name", ""),
+                    "sku": data.get("sku", ""),
+                    "title": data.get("title", ""),
+                    "douyin_title": data.get("douyin_title", ""),
+                    "url": data.get("url", ""),
+                    "douyin_url": data.get("douyin_url", ""),
+                    "folder_path": str(Path(json_path).parent),
+                    "json_path": json_path,
+                    "shop_profile_id": data.get("shop_profile_id", ""),
+                })
+            except Exception:
+                pass
+        except Exception:
+            pass
     FABRIC_ALIASES = {
         "莱赛尔": "莱赛尔纤维",
         "莱赛尔纤维": "莱赛尔纤维",
