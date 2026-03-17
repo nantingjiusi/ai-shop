@@ -22,6 +22,7 @@ logging.basicConfig(
 # 获取 uvicorn 访问日志记录器并设置级别
 uvicorn_access_logger = logging.getLogger("uvicorn.access")
 uvicorn_access_logger.setLevel(logging.WARNING)  # 只打印 WARNING 及以上级别的日志
+uvicorn_access_logger.disabled = True  # 关闭访问日志输出
 
 # 禁用 FastAPI 的访问日志
 logging.getLogger("uvicorn").setLevel(logging.WARNING)
@@ -82,6 +83,15 @@ scraper_status = {
 }
 
 scraper_stop_event = None
+
+color_options_status = {
+    "running": False,
+    "current": 0,
+    "total": 0,
+    "logs": [],
+    "results": [],
+    "ws_clients": []
+}
 
 @app.get("/")
 async def root():
@@ -397,6 +407,45 @@ class ScrapeRequest(BaseModel):
     output_folder: Optional[str] = None
     headless: Optional[bool] = None
 
+class ColorOptionsRequest(BaseModel):
+    folder_path: str
+    cookie: str = ""
+    headless: Optional[bool] = None
+
+class ColorOptionsLinksRequest(BaseModel):
+    links: List[str]
+    cookie: str = ""
+    output_folder: Optional[str] = None
+    headless: Optional[bool] = None
+
+def _scan_color_folder(folder_path: str) -> List[Dict[str, Any]]:
+    items = []
+    if not folder_path:
+        return items
+    try:
+        for root, _, files in os.walk(folder_path):
+            if "info.json" not in files:
+                continue
+            json_path = os.path.join(root, "info.json")
+            try:
+                with open(json_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                data = {}
+            url = data.get("url") or data.get("link") or ""
+            shop_name = data.get("shop_name") or data.get("shopname") or data.get("shopName") or ""
+            sku = data.get("sku") or data.get("goods_no") or data.get("item_no") or ""
+            items.append({
+                "folder": root,
+                "json_path": json_path,
+                "url": url,
+                "shop_name": shop_name,
+                "sku": sku
+            })
+    except Exception as e:
+        print(f"[ColorOptions] 扫描文件夹失败: {e}")
+    return items
+
 async def broadcast_scraper_status():
     status = {
         "running": scraper_status["running"],
@@ -408,6 +457,20 @@ async def broadcast_scraper_status():
         "current_file": scraper_status.get("current_file", "")
     }
     for client in scraper_status["ws_clients"]:
+        try:
+            await client.send_json(status)
+        except:
+            pass
+
+async def broadcast_color_options_status():
+    status = {
+        "running": color_options_status["running"],
+        "current": color_options_status["current"],
+        "total": color_options_status["total"],
+        "logs": color_options_status["logs"][-20:],
+        "results": color_options_status["results"][-20:]
+    }
+    for client in color_options_status["ws_clients"]:
         try:
             await client.send_json(status)
         except:
@@ -441,6 +504,301 @@ async def start_scrape(request: ScrapeRequest):
     if request.input_file:
         return {"success": True, "mode": "file", "file": request.input_file}
     return {"success": True, "mode": "links", "total": len(request.links)}
+
+@app.post("/api/color-options/scan-folder")
+async def scan_color_folder(folder_path: str):
+    items = _scan_color_folder(folder_path)
+    return {"success": True, "count": len(items), "items": items}
+
+@app.post("/api/color-options/start")
+async def start_color_options(request: ColorOptionsRequest):
+    if color_options_status["running"]:
+        return {"success": False, "message": "Color options task is running"}
+    folder_path = request.folder_path
+    if not folder_path or not os.path.exists(folder_path):
+        return {"success": False, "message": "folder_path not found"}
+
+    color_options_status["running"] = True
+    color_options_status["current"] = 0
+    color_options_status["total"] = 0
+    color_options_status["logs"] = []
+    color_options_status["results"] = []
+
+    asyncio.create_task(run_color_options_task(
+        folder_path=folder_path,
+        cookie=request.cookie,
+        headless=request.headless
+    ))
+    return {"success": True}
+
+@app.post("/api/color-options/start-links")
+async def start_color_options_links(request: ColorOptionsLinksRequest):
+    if color_options_status["running"]:
+        return {"success": False, "message": "Color options task is running"}
+    if not request.links:
+        return {"success": False, "message": "links is empty"}
+
+    color_options_status["running"] = True
+    color_options_status["current"] = 0
+    color_options_status["total"] = 0
+    color_options_status["logs"] = []
+    color_options_status["results"] = []
+
+    asyncio.create_task(run_color_options_task_links(
+        links=request.links,
+        cookie=request.cookie,
+        output_folder=request.output_folder,
+        headless=request.headless
+    ))
+    return {"success": True}
+
+@app.post("/api/color-options/stop")
+async def stop_color_options():
+    color_options_status["running"] = False
+    return {"success": True}
+
+@app.get("/api/color-options/status")
+async def get_color_options_status():
+    return {
+        "running": color_options_status["running"],
+        "current": color_options_status["current"],
+        "total": color_options_status["total"],
+        "logs": color_options_status["logs"][-20:],
+        "results": color_options_status["results"][-20:]
+    }
+
+@app.websocket("/ws/color-options")
+async def websocket_color_options(websocket: WebSocket):
+    await websocket.accept()
+    color_options_status["ws_clients"].append(websocket)
+    try:
+        await websocket.send_json({
+            "running": color_options_status["running"],
+            "current": color_options_status["current"],
+            "total": color_options_status["total"],
+            "logs": color_options_status["logs"][-20:],
+            "results": color_options_status["results"][-20:]
+        })
+        while True:
+            data = await websocket.receive()
+            if "text" in data and data["text"] == "ping":
+                await websocket.send_text("pong")
+    except:
+        pass
+    finally:
+        if websocket in color_options_status["ws_clients"]:
+            color_options_status["ws_clients"].remove(websocket)
+
+async def run_color_options_task(folder_path: str, cookie: str, headless: Optional[bool]):
+    try:
+        from scraper_17zwd import Scraper17zwd, parse_cookies, _set_playwright_browsers_path, load_scraper_config
+        import threading
+        import queue
+
+        log_queue = queue.Queue()
+        saved_config = load_scraper_config()
+        if not cookie and saved_config.get("cookie"):
+            cookie = saved_config["cookie"]
+        if headless is None:
+            headless = saved_config.get('scraper_headless', False)
+
+        items = _scan_color_folder(folder_path)
+        color_options_status["total"] = len(items)
+
+        def log_msg(msg):
+            log_queue.put(msg)
+            print(f"[ColorOptions] {msg}")
+
+        _set_playwright_browsers_path()
+        cookies = parse_cookies(cookie) if cookie else []
+
+        from playwright.sync_api import sync_playwright
+
+        def run_in_thread():
+            try:
+                with sync_playwright() as p:
+                    browser = p.chromium.launch(
+                        headless=headless,
+                        args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
+                    )
+                    context = browser.new_context(
+                        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                        viewport={"width": 1920, "height": 1080},
+                        locale="zh-CN",
+                    )
+                    if cookies:
+                        context.add_cookies(cookies)
+                    page = context.new_page()
+
+                    scraper = Scraper17zwd(
+                        output_folder=folder_path,
+                        headless=headless,
+                        logger=log_msg,
+                        should_stop=lambda: not color_options_status["running"]
+                    )
+
+                    for idx, item in enumerate(items):
+                        if not color_options_status["running"]:
+                            break
+                        url = item.get("url")
+                        json_path = item.get("json_path")
+                        if not url:
+                            log_msg(f"跳过(无URL): {json_path}")
+                            color_options_status["current"] = idx + 1
+                            continue
+
+                        log_msg(f"处理颜色图: {url}")
+                        color_options = scraper.scrape_color_options_only(page, url, item.get("folder", folder_path))
+
+                        # 更新 info.json 中的 color_options
+                        if json_path and os.path.exists(json_path):
+                            try:
+                                with open(json_path, "r", encoding="utf-8") as f:
+                                    data = json.load(f)
+                            except Exception:
+                                data = {}
+                            if color_options:
+                                data["color_options"] = color_options
+                                try:
+                                    with open(json_path, "w", encoding="utf-8") as f:
+                                        json.dump(data, f, ensure_ascii=False, indent=2)
+                                except Exception as e:
+                                    log_msg(f"写入JSON失败: {json_path}, error={e}")
+
+                        color_options_status["current"] = idx + 1
+                        color_options_status["results"].append({
+                            "url": url,
+                            "json_path": json_path,
+                            "count": len(color_options)
+                        })
+                    browser.close()
+            except Exception as e:
+                log_msg(f"颜色图任务异常: {e}")
+
+        t = threading.Thread(target=run_in_thread, daemon=True)
+        t.start()
+
+        while t.is_alive():
+            while not log_queue.empty():
+                color_options_status["logs"].append(log_queue.get())
+            await broadcast_color_options_status()
+            await asyncio.sleep(0.5)
+
+        while not log_queue.empty():
+            color_options_status["logs"].append(log_queue.get())
+
+    except Exception as e:
+        color_options_status["logs"].append(f"任务异常: {e}")
+    finally:
+        color_options_status["running"] = False
+        await broadcast_color_options_status()
+
+async def run_color_options_task_links(links: List[str], cookie: str, output_folder: Optional[str], headless: Optional[bool]):
+    try:
+        from scraper_17zwd import (
+            Scraper17zwd, parse_cookies, _set_playwright_browsers_path,
+            load_scraper_config, safe_filename, extract_name_from_url
+        )
+        import threading
+        import queue
+
+        log_queue = queue.Queue()
+        saved_config = load_scraper_config()
+        if not cookie and saved_config.get("cookie"):
+            cookie = saved_config["cookie"]
+        if headless is None:
+            headless = saved_config.get('scraper_headless', False)
+
+        default_output = str(BASE_DIR.parent / "17zwd_output")
+        if not output_folder:
+            output_folder = saved_config.get("output_folder") or default_output
+        output_folder = os.path.normpath(output_folder)
+        os.makedirs(output_folder, exist_ok=True)
+
+        color_options_status["total"] = len(links)
+
+        def log_msg(msg):
+            log_queue.put(msg)
+            print(f"[ColorOptions] {msg}")
+
+        _set_playwright_browsers_path()
+        cookies = parse_cookies(cookie) if cookie else []
+
+        from playwright.sync_api import sync_playwright
+
+        def run_in_thread():
+            try:
+                with sync_playwright() as p:
+                    browser = p.chromium.launch(
+                        headless=headless,
+                        args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
+                    )
+                    context = browser.new_context(
+                        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                        viewport={"width": 1920, "height": 1080},
+                        locale="zh-CN",
+                    )
+                    if cookies:
+                        context.add_cookies(cookies)
+                    page = context.new_page()
+
+                    scraper = Scraper17zwd(
+                        output_folder=output_folder,
+                        headless=headless,
+                        logger=log_msg,
+                        should_stop=lambda: not color_options_status["running"]
+                    )
+
+                    for idx, url in enumerate(links):
+                        if not color_options_status["running"]:
+                            break
+                        url = (url or "").strip()
+                        if not url:
+                            color_options_status["current"] = idx + 1
+                            continue
+
+                        folder_name = f"{idx + 1}_{safe_filename(extract_name_from_url(url))}"
+                        folder_path = os.path.join(output_folder, folder_name)
+                        os.makedirs(folder_path, exist_ok=True)
+
+                        log_msg(f"处理颜色图: {url}")
+                        color_options = scraper.scrape_color_options_only(page, url, folder_path)
+
+                        info_path = os.path.join(folder_path, "info.json")
+                        data = {"url": url, "color_options": color_options}
+                        try:
+                            with open(info_path, "w", encoding="utf-8") as f:
+                                json.dump(data, f, ensure_ascii=False, indent=2)
+                        except Exception as e:
+                            log_msg(f"写入JSON失败: {info_path}, error={e}")
+
+                        color_options_status["current"] = idx + 1
+                        color_options_status["results"].append({
+                            "url": url,
+                            "json_path": info_path,
+                            "count": len(color_options)
+                        })
+                    browser.close()
+            except Exception as e:
+                log_msg(f"颜色图任务异常: {e}")
+
+        t = threading.Thread(target=run_in_thread, daemon=True)
+        t.start()
+
+        while t.is_alive():
+            while not log_queue.empty():
+                color_options_status["logs"].append(log_queue.get())
+            await broadcast_color_options_status()
+            await asyncio.sleep(0.5)
+
+        while not log_queue.empty():
+            color_options_status["logs"].append(log_queue.get())
+
+    except Exception as e:
+        color_options_status["logs"].append(f"任务异常: {e}")
+    finally:
+        color_options_status["running"] = False
+        await broadcast_color_options_status()
 
 async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: str, output_folder: str, headless: bool):
     try:

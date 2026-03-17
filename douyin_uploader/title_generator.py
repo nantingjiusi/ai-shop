@@ -56,6 +56,11 @@ class DoubanTitleGenerator:
             return f"{detected_type} {title}"
         
         return title
+
+    def _ensure_menswear_in_title(self, title: str) -> str:
+        if "男装" in title:
+            return title
+        return f"男装 {title}"
     
     def generate_title(self, ocr_texts: List[str], product_info: Dict = None) -> str:
         if not self.api_key:
@@ -77,6 +82,7 @@ class DoubanTitleGenerator:
             raise DoubanAPIError("豆包API返回空标题，请检查API配置")
         
         final_title = self._ensure_product_type_in_title(title.strip(), ocr_texts)
+        final_title = self._ensure_menswear_in_title(final_title)
         
         return final_title
     

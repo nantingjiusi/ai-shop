@@ -711,6 +711,31 @@ def extract_name_from_url(url: str) -> str:
 def _extract_color_options_from_panel(page, folder_path: str, base_url: str, logger=None) -> list:
     try:
         log = logger or print
+        def _get_big_image_info() -> dict:
+            try:
+                return page.evaluate("""() => {
+                    const img = document.querySelector('.index-introSwiper-3pFXE3pVo_UWpFFsRVFhjm .index-bigImg-ccsFhyMSBdXKopVAzNhoe img');
+                    if (!img) return {src: '', complete: false, naturalWidth: 0};
+                    return {
+                        src: (img.getAttribute('data-src') || img.getAttribute('src') || '').trim(),
+                        complete: !!img.complete,
+                        naturalWidth: img.naturalWidth || 0
+                    };
+                }""")
+            except Exception:
+                return {"src": "", "complete": False, "naturalWidth": 0}
+
+        def _wait_big_image_ready(prev_url: str) -> str:
+            for _ in range(12):
+                time.sleep(0.2)
+                info = _get_big_image_info()
+                src = (info.get("src") or "").strip()
+                if src and info.get("naturalWidth", 0) >= 200 and info.get("complete"):
+                    if not prev_url or src != prev_url or info.get("complete"):
+                        return src
+            info = _get_big_image_info()
+            return (info.get("src") or "").strip()
+
         panel = page.locator(".index-itemColorsPanel-3YF2r2mPFNpNH7F-DzqOtV")
         if panel.count() == 0:
             return []
@@ -723,7 +748,10 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
             cover = covers.nth(i)
             img = cover.locator("img").first
             src = img.get_attribute("data-src") or img.get_attribute("src") or ""
+            prev_big = _get_big_image_info().get("src", "")
             try:
+                cover.click()
+                time.sleep(0.2)
                 cover.hover()
                 time.sleep(0.2)
             except Exception:
@@ -742,7 +770,15 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
             if not name:
                 name = (img.get_attribute("alt") or img.get_attribute("title") or "").strip()
             if name:
-                img_url = src
+                img_url = _wait_big_image_ready(prev_big) or src
+                if not img_url:
+                    # 再尝试点击一次，避免未加载就抓取
+                    try:
+                        cover.click()
+                        time.sleep(0.2)
+                    except Exception:
+                        pass
+                    img_url = _wait_big_image_ready(prev_big) or src
                 img_path = ""
                 if img_url:
                     norm = _normalize_url(img_url, base_url)
@@ -782,6 +818,26 @@ class Scraper17zwd:
         self.headless = headless
         self.logger = logger or print
         self.should_stop = should_stop
+
+    def scrape_color_options_only(self, page, url: str, folder_path: str) -> list:
+        """仅抓取颜色选项与颜色图片（不影响其他功能）"""
+        log = self.logger or print
+        try:
+            log(f"正在打开页面(颜色图): {url}")
+            page.goto(url, timeout=60000, wait_until="domcontentloaded")
+            try:
+                page.wait_for_load_state("networkidle", timeout=30000)
+            except Exception as e:
+                log(f"等待网络空闲超时(颜色图): {e}")
+
+            color_options = _extract_color_options_from_panel(page, folder_path, page.url, log)
+            if color_options:
+                color_options = _download_color_option_images(page, folder_path, color_options, page.url)
+
+            return color_options or []
+        except Exception as e:
+            log(f"抓取颜色图失败: {e}")
+            return []
 
     def _add_target_audience(self, attributes: List[Dict]) -> List[Dict]:
         """在品牌属性之后插入适用人群属性"""
