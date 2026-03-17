@@ -641,6 +641,13 @@ class ProductUploader:
                     try:
                         attr_block = browser.page.locator(f'[attr-field-id="{label}"]')
                         if await attr_block.count() > 0:
+                            # 如果已存在选中值，则跳过填写
+                            existing_item = attr_block.locator(".ecom-g-select-selection-item").first
+                            if await existing_item.count() > 0:
+                                existing_text = await existing_item.text_content()
+                                if existing_text and existing_text.strip():
+                                    print(f"[DEBUG] 属性已存在值，跳过: {label} -> {existing_text.strip()}")
+                                    return True
                             selector = attr_block.locator(".ecom-g-select-selector").first
                             if await selector.count() > 0:
                                 await selector.click(force=True)
@@ -807,6 +814,19 @@ class ProductUploader:
                                 print(f"<<< 已选择: {value}")
                             except Exception as e:
                                 print(f"⚠️ 选择腰型 '{value}' 失败: {e}")
+                                if self.debug_mode:
+                                    print("请手动选择后按回车继续...")
+                                    input()
+                                else:
+                                    failed_attrs.append({"key": key, "value": value, "error": str(e)})
+                                    continue
+                        if '适用人群' in key and value:
+                            try:
+                                await asyncio.sleep(attr_delay)
+                                await asyncio.wait_for(_select_attr_value('适用人群', value), timeout=10)
+                                print(f"<<< 已选择: {value}")
+                            except Exception as e:
+                                print(f"⚠️ 选择适用人群 '{value}' 失败: {e}")
                                 if self.debug_mode:
                                     print("请手动选择后按回车继续...")
                                     input()

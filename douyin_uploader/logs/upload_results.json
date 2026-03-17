@@ -313,5 +313,59 @@
     "title": "",
     "price": 0,
     "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-16 21:36:33",
+    "product_name": "1551_item_161573589",
+    "json_path": "F:\\Uku\\goods\\1551_item_161573589\\info.json",
+    "success": true,
+    "title": "2629批45元 亚麻弯刀裤 码数S-3XL 三色 - 17网",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 21:41:58",
+    "product_name": "1655_item_161573615",
+    "json_path": "F:\\Uku\\goods\\1655_item_161573615\\info.json",
+    "success": true,
+    "title": "2630批45元 亚麻弯刀裤 码数S-3XL 三色 - 17网",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 21:54:32",
+    "product_name": "1759_item_161515156",
+    "json_path": "F:\\Uku\\goods\\1759_item_161515156\\info.json",
+    "success": true,
+    "title": "2631批50元 工装弯刀裤 码数S-3XL 两色 - 17网",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 21:57:00",
+    "product_name": "1863_item_161543248",
+    "json_path": "F:\\Uku\\goods\\1863_item_161543248\\info.json",
+    "success": true,
+    "title": "2632批52元 工装弯刀裤 码数S-3XL 两色 - 17网",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 21:59:02",
+    "product_name": "1967_item_161543346",
+    "json_path": "F:\\Uku\\goods\\1967_item_161543346\\info.json",
+    "success": true,
+    "title": "2633批50元 工装弯刀裤 码数S-3XL 两色 - 17网",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-16 22:07:25",
+    "product_name": "2071_item_160889777",
+    "json_path": "F:\\Uku\\goods\\2071_item_160889777\\info.json",
+    "success": true,
+    "title": "[控价79]弹力四季洗水牛仔裤纯色复古公版港风宽松直筒裤子 - 17网",
+    "price": 127.0,
+    "error": ""
   }
 ]

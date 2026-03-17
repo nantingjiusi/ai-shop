@@ -1252,10 +1252,27 @@ async def test_endpoint():
 
 if __name__ == "__main__":
     import uvicorn
+    import json
+    from pathlib import Path
+    
+    # 直接从config.json读取服务器配置
+    config_file = Path(__file__).parent / "config.json"
+    server_host = "0.0.0.0"
+    server_port = 8000
+    
+    try:
+        if config_file.exists():
+            with open(config_file, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+                server_host = config.get('server', {}).get('host', '0.0.0.0')
+                server_port = config.get('server', {}).get('port', 8000)
+    except Exception as e:
+        print(f"读取配置文件失败: {e}, 使用默认配置")
+    
     print("="*60)
-    print("SERVER STARTING - PLEASE MAKE SURE THIS IS THE ONLY PYTHON PROCESS")
+    print(f"SERVER STARTING - {server_host}:{server_port}")
     print("="*60)
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host=server_host, port=server_port)
 
 
 
