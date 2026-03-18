@@ -1,9 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""
-SQLite Database Module
-提供数据持久化存储，替代 JSON 文件
-"""
+"""SQLite database module."""
 
 import sqlite3
 import json
@@ -18,11 +15,11 @@ MIGRATION_MARKER = BASE_DIR / ".migrated"
 
 
 class Database:
-    """SQLite 数据库管理类"""
-    
+    """SQLite database singleton."""
+
     _instance = None
     _lock = threading.Lock()
-    
+
     def __new__(cls):
         if cls._instance is None:
             with cls._lock:
@@ -30,28 +27,27 @@ class Database:
                     cls._instance = super().__new__(cls)
                     cls._instance._initialized = False
         return cls._instance
-    
+
     def __init__(self):
         if self._initialized:
             return
-        
+
         self._initialized = True
         self._local = threading.local()
         self._init_database()
-    
+
     def _get_connection(self) -> sqlite3.Connection:
-        """获取线程本地的数据库连接"""
+        """Get a thread-local database connection."""
         if not hasattr(self._local, 'connection') or self._local.connection is None:
             self._local.connection = sqlite3.connect(str(DB_FILE), check_same_thread=False)
             self._local.connection.row_factory = sqlite3.Row
         return self._local.connection
-    
+
     def _init_database(self):
-        """初始化数据库，创建表结构"""
+        """Initialize tables and indexes."""
         conn = self._get_connection()
         cursor = conn.cursor()
-        
-        # 配置表
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS config (
                 key TEXT PRIMARY KEY,
@@ -59,8 +55,7 @@ class Database:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
-        
-        # 任务队列表
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS tasks (
                 task_id TEXT PRIMARY KEY,
@@ -79,8 +74,7 @@ class Database:
                 reset_at TIMESTAMP
             )
         ''')
-        
-        # 已处理任务表
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS processed_tasks (
                 task_id TEXT PRIMARY KEY,
@@ -92,8 +86,7 @@ class Database:
                 completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
-        
-        # 爬取记录表
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS scrape_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,8 +98,7 @@ class Database:
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
-        
-        # 上传记录表
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS upload_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,7 +111,6 @@ class Database:
             )
         ''')
 
-        # 商品管理表
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS products (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,83 +127,103 @@ class Database:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
-        
-        # 创建索引
+
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_upload_logs_task ON upload_logs(task_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_logs_item ON scrape_logs(item_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at)')
-        
-        # 迁移：添加缺失的列
+
         self._migrate_add_columns(cursor)
-        
+
         conn.commit()
-        print("[Database] 数据库初始化完成")
-    
+        print('[Database] database initialized')
+
     def _migrate_add_columns(self, cursor):
-        """迁移：添加缺失的列"""
+        """Add missing columns for old tables."""
         try:
-            # 检查 processed_tasks 表是否有 folder_path 列
-            cursor.execute("PRAGMA table_info(processed_tasks)")
+            cursor.execute('PRAGMA table_info(processed_tasks)')
             columns = [row[1] for row in cursor.fetchall()]
             if 'folder_path' not in columns:
-                cursor.execute("ALTER TABLE processed_tasks ADD COLUMN folder_path TEXT")
-                print("[Database] 已添加 folder_path 列到 processed_tasks 表")
+                cursor.execute('ALTER TABLE processed_tasks ADD COLUMN folder_path TEXT')
+                print('[Database] added folder_path column to processed_tasks')
         except Exception as e:
-            print(f"[Database] 迁移列失败: {e}")
+            print(f'[Database] processed_tasks migration failed: {e}')
 
         try:
-            cursor.execute("PRAGMA table_info(products)")
+            cursor.execute('PRAGMA table_info(products)')
             columns = [row[1] for row in cursor.fetchall()]
             if columns and 'douyin_title' not in columns:
-                cursor.execute("ALTER TABLE products ADD COLUMN douyin_title TEXT")
-                print("[Database] 已添加 douyin_title 列到 products 表")
+                cursor.execute('ALTER TABLE products ADD COLUMN douyin_title TEXT')
+                print('[Database] added douyin_title column to products')
         except Exception as e:
-            print(f"[Database] 迁移列失败(products): {e}")
-    
+            print(f'[Database] products migration failed: {e}')
+
     def execute(self, query: str, parameters: tuple = ()) -> sqlite3.Cursor:
-        """执行 SQL 语句"""
+        """Execute SQL and commit."""
         conn = self._get_connection()
         cursor = conn.execute(query, parameters)
         conn.commit()
         return cursor
-    
+
     def fetchone(self, query: str, parameters: tuple = ()) -> Optional[Dict]:
-        """查询单条记录"""
+        """Fetch one row."""
         conn = self._get_connection()
+        cursor = conn.execute(query, parameters)
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+    def fetchall(self, query: str, parameters: tuple = ()) -> List[Dict]:
+        """Fetch all rows."""
+        conn = self._get_connection()
+        cursor = conn.execute(query, parameters)
+        return [dict(row) for row in cursor.fetchall()]
+
+    def close(self):
+        """Close the current thread connection."""
+        if hasattr(self._local, 'connection') and self._local.connection is not None:
+            self._local.connection.close()
+            self._local.connection = None
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+    def fetchall(self, query: str, parameters: tuple = ()) -> List[Dict]:
+        """doc."""
+        conn = self._get_connection()
+        cursor = conn.execute(query, parameters)
+        return [dict(row) for row in cursor.fetchall()]
         cursor = conn.execute(query, parameters)
         row = cursor.fetchone()
         return dict(row) if row else None
     
     def fetchall(self, query: str, parameters: tuple = ()) -> List[Dict]:
-        """查询多条记录"""
+        """doc."""
         conn = self._get_connection()
         cursor = conn.execute(query, parameters)
         rows = cursor.fetchall()
         return [dict(row) for row in rows]
     
     def close(self):
-        """关闭当前线程的数据库连接"""
+        """doc."""
         if hasattr(self._local, 'connection') and self._local.connection:
             self._local.connection.close()
             self._local.connection = None
 
 
-# 全局数据库实例
+# cleaned comment
 db = Database()
 
 
 # ============================================================================
-# 配置相关操作
+# cleaned comment
 # ============================================================================
 
 class ConfigDAO:
-    """配置数据访问对象"""
+    """doc."""
     
     @staticmethod
     def get(key: str, default=None):
-        """获取配置值"""
+        """doc."""
         row = db.fetchone("SELECT value FROM config WHERE key = ?", (key,))
         if row:
             try:
@@ -223,7 +234,7 @@ class ConfigDAO:
     
     @staticmethod
     def set(key: str, value):
-        """设置配置值"""
+        """doc."""
         json_value = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
         db.execute(
             "INSERT OR REPLACE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
@@ -232,7 +243,7 @@ class ConfigDAO:
     
     @staticmethod
     def get_all() -> Dict[str, Any]:
-        """获取所有配置"""
+        """doc."""
         rows = db.fetchall("SELECT key, value FROM config")
         result = {}
         for row in rows:
@@ -244,15 +255,15 @@ class ConfigDAO:
 
 
 # ============================================================================
-# 任务队列相关操作
+# cleaned comment
 # ============================================================================
 
 class TaskDAO:
-    """任务数据访问对象"""
+    """doc."""
     
     @staticmethod
     def add_task(task: Dict) -> bool:
-        """添加任务"""
+        """doc."""
         try:
             db.execute('''
                 INSERT INTO tasks 
@@ -271,17 +282,17 @@ class TaskDAO:
             ))
             return True
         except sqlite3.IntegrityError:
-            # 任务已存在
+            # cleaned comment
             return False
     
     @staticmethod
     def get_task(task_id: str) -> Optional[Dict]:
-        """获取单个任务"""
+        """doc."""
         return db.fetchone("SELECT * FROM tasks WHERE task_id = ?", (task_id,))
     
     @staticmethod
     def get_pending_tasks() -> List[Dict]:
-        """获取所有待处理任务"""
+        """doc."""
         return db.fetchall(
             "SELECT * FROM tasks WHERE status = 'pending' ORDER BY created_at",
             ()
@@ -289,12 +300,12 @@ class TaskDAO:
     
     @staticmethod
     def get_all_tasks() -> List[Dict]:
-        """获取所有任务"""
+        """doc."""
         return db.fetchall("SELECT * FROM tasks ORDER BY created_at")
     
     @staticmethod
     def update_status(task_id: str, status: str, error: str = None):
-        """更新任务状态"""
+        """doc."""
         if status == 'processing':
             db.execute(
                 "UPDATE tasks SET status = ?, started_at = ? WHERE task_id = ?",
@@ -319,17 +330,17 @@ class TaskDAO:
     
     @staticmethod
     def remove_task(task_id: str):
-        """删除任务"""
+        """doc."""
         db.execute("DELETE FROM tasks WHERE task_id = ?", (task_id,))
     
     @staticmethod
     def clear_tasks():
-        """清空所有任务"""
+        """doc."""
         db.execute("DELETE FROM tasks")
     
     @staticmethod
     def reset_processing_tasks():
-        """重置所有处理中任务为待处理（系统重启时调用）"""
+        """doc."""
         db.execute('''
             UPDATE tasks 
             SET status = 'pending', reset_at = ?, started_at = NULL
@@ -339,15 +350,15 @@ class TaskDAO:
 
 
 # ============================================================================
-# 已处理任务相关操作
+# cleaned comment
 # ============================================================================
 
 class ProcessedTaskDAO:
-    """已处理任务数据访问对象"""
+    """doc."""
     
     @staticmethod
     def add_processed(task: Dict):
-        """添加已处理任务"""
+        """doc."""
         db.execute('''
             INSERT OR REPLACE INTO processed_tasks 
             (task_id, folder_name, folder_path, shop_name, sku, title, completed_at)
@@ -364,7 +375,7 @@ class ProcessedTaskDAO:
     
     @staticmethod
     def is_processed(task_id: str) -> bool:
-        """检查任务是否已处理"""
+        """doc."""
         row = db.fetchone(
             "SELECT 1 FROM processed_tasks WHERE task_id = ?",
             (task_id,)
@@ -373,36 +384,36 @@ class ProcessedTaskDAO:
     
     @staticmethod
     def get_all() -> List[Dict]:
-        """获取所有已处理任务"""
+        """doc."""
         return db.fetchall("SELECT * FROM processed_tasks ORDER BY completed_at DESC")
     
     @staticmethod
     def remove(task_id: str):
-        """删除已处理记录"""
+        """doc."""
         db.execute("DELETE FROM processed_tasks WHERE task_id = ?", (task_id,))
     
     @staticmethod
     def clear():
-        """清空所有已处理记录"""
+        """doc."""
         db.execute("DELETE FROM processed_tasks")
     
     @staticmethod
     def count() -> int:
-        """获取已处理任务数量"""
+        """doc."""
         row = db.fetchone("SELECT COUNT(*) as count FROM processed_tasks")
         return row['count'] if row else 0
 
 
 # ============================================================================
-# 爬取记录相关操作
+# cleaned comment
 # ============================================================================
 
 class ScrapeLogDAO:
-    """爬取日志数据访问对象"""
+    """doc."""
     
     @staticmethod
     def log(item_id: str, url: str, status: str, folder_path: str = None, error: str = None):
-        """记录爬取日志"""
+        """doc."""
         db.execute('''
             INSERT INTO scrape_logs (item_id, url, status, folder_path, error, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -410,7 +421,7 @@ class ScrapeLogDAO:
     
     @staticmethod
     def get_recent(limit: int = 100) -> List[Dict]:
-        """获取最近的爬取记录"""
+        """doc."""
         return db.fetchall(
             "SELECT * FROM scrape_logs ORDER BY created_at DESC LIMIT ?",
             (limit,)
@@ -418,15 +429,15 @@ class ScrapeLogDAO:
 
 
 # ============================================================================
-# 上传记录相关操作
+# cleaned comment
 # ============================================================================
 
 class UploadLogDAO:
-    """上传日志数据访问对象"""
+    """doc."""
     
     @staticmethod
     def log(task_id: str, product_name: str, status: str, message: str = None, json_path: str = None):
-        """记录上传日志"""
+        """doc."""
         db.execute('''
             INSERT INTO upload_logs (task_id, product_name, status, message, json_path, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -434,7 +445,7 @@ class UploadLogDAO:
     
     @staticmethod
     def get_recent(limit: int = 100) -> List[Dict]:
-        """获取最近的上传记录"""
+        """doc."""
         return db.fetchall(
             "SELECT * FROM upload_logs ORDER BY created_at DESC LIMIT ?",
             (limit,)
@@ -442,11 +453,11 @@ class UploadLogDAO:
 
 
 # ============================================================================
-# 商品管理相关操作
+# cleaned comment
 # ============================================================================
 
 class ProductDAO:
-    """商品管理数据访问对象"""
+    """doc."""
 
     @staticmethod
     def upsert(item: Dict[str, Any]):
@@ -511,6 +522,47 @@ class ProductDAO:
         return db.fetchall("SELECT * FROM products ORDER BY updated_at DESC LIMIT ?", (limit,))
 
     @staticmethod
+    def list_page(page: int = 1, page_size: int = 20, shop_name: str = "", shop_profile_id: str = "", title_keyword: str = ""):
+        page = max(1, int(page or 1))
+        page_size = max(1, min(100, int(page_size or 20)))
+        offset = (page - 1) * page_size
+
+        where_clauses = []
+        params = []
+
+        if shop_profile_id:
+            where_clauses.append("(shop_profile_id = ? OR (IFNULL(shop_profile_id, '') = '' AND shop_name = ?))")
+            params.extend([shop_profile_id, shop_name])
+        elif shop_name:
+            where_clauses.append("shop_name = ?")
+            params.append(shop_name)
+
+        if title_keyword:
+            where_clauses.append("douyin_title LIKE ?")
+            params.append(f"%{title_keyword}%")
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+        total_row = db.fetchone(
+            f"SELECT COUNT(*) AS total FROM products {where_sql}",
+            tuple(params)
+        )
+        items = db.fetchall(
+            f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC LIMIT ? OFFSET ?",
+            tuple(params + [page_size, offset])
+        )
+
+        total = int((total_row or {}).get("total", 0))
+        pages = max(1, (total + page_size - 1) // page_size)
+        return {
+            "items": items,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "pages": pages,
+        }
+
+    @staticmethod
     def update_fields(json_path: str, title: Optional[str] = None, douyin_title: Optional[str] = None, douyin_url: Optional[str] = None):
         row = db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
         if not row:
@@ -536,66 +588,59 @@ class ProductDAO:
 
 
 # ============================================================================
-# 数据迁移
+# cleaned comment
 # ============================================================================
 
 def migrate_from_json():
-    """从 JSON 文件迁移数据到数据库"""
+    """Import legacy JSON files into SQLite once."""
     if MIGRATION_MARKER.exists():
-        print("[Database] 数据已迁移，跳过")
+        print("[Database] migration marker exists, skip legacy JSON import")
         return
-    
-    print("[Database] 开始从 JSON 迁移数据...")
-    
-    # 迁移配置
+
+    print("[Database] start importing legacy JSON data")
+
     config_file = BASE_DIR / "config.json"
     if config_file.exists():
         try:
-            with open(config_file, 'r', encoding='utf-8') as f:
+            with open(config_file, "r", encoding="utf-8") as f:
                 config = json.load(f)
             for key, value in config.items():
                 ConfigDAO.set(key, value)
-            print(f"[Database] 已迁移 {len(config)} 条配置")
+            print(f"[Database] imported config entries: {len(config)}")
         except Exception as e:
-            print(f"[Database] 配置迁移失败: {e}")
-    
-    # 迁移任务队列
+            print(f"[Database] import config.json failed: {e}")
+
     task_queue_dir = BASE_DIR / "task_queue" / "task_queue_data"
     pending_file = task_queue_dir / "pending_tasks.json"
     if pending_file.exists():
         try:
-            with open(pending_file, 'r', encoding='utf-8') as f:
+            with open(pending_file, "r", encoding="utf-8") as f:
                 tasks = json.load(f)
             for task in tasks:
-                # 重置处理中任务为待处理
-                if task.get('status') == 'processing':
-                    task['status'] = 'pending'
+                if task.get("status") == "processing":
+                    task["status"] = "pending"
                 TaskDAO.add_task(task)
-            print(f"[Database] 已迁移 {len(tasks)} 个任务")
+            print(f"[Database] imported pending tasks: {len(tasks)}")
         except Exception as e:
-            print(f"[Database] 任务队列迁移失败: {e}")
-    
-    # 迁移已处理任务
+            print(f"[Database] import pending_tasks.json failed: {e}")
+
     processed_file = task_queue_dir / "processed_tasks.json"
     if processed_file.exists():
         try:
-            with open(processed_file, 'r', encoding='utf-8') as f:
+            with open(processed_file, "r", encoding="utf-8") as f:
                 processed = json.load(f)
             for task_id, info in processed.items():
                 if isinstance(info, dict):
-                    info['task_id'] = task_id
+                    info["task_id"] = task_id
                 else:
-                    # 旧格式是字符串（时间戳）
-                    info = {'task_id': task_id, 'completed_at': info}
+                    info = {"task_id": task_id, "completed_at": info}
                 ProcessedTaskDAO.add_processed(info)
-            print(f"[Database] 已迁移 {len(processed)} 个已处理任务")
+            print(f"[Database] imported processed tasks: {len(processed)}")
         except Exception as e:
-            print(f"[Database] 已处理任务迁移失败: {e}")
-    
-    # 创建迁移标记
+            print(f"[Database] import processed_tasks.json failed: {e}")
+
     MIGRATION_MARKER.touch()
-    print("[Database] 数据迁移完成")
+    print("[Database] legacy JSON import completed")
 
-
-# 启动时自动迁移
+# cleaned comment
 migrate_from_json()

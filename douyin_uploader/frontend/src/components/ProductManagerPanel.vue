@@ -30,27 +30,39 @@
         </div>
       </div>
 
-      <div class="overflow-auto">
-        <table class="min-w-full text-sm">
+      <div class="mb-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+        <select v-model="filters.shop_profile_id" class="px-3 py-2 border border-gray-300 rounded-lg bg-white" @change="handleFilterChange">
+          <option value="">全部商家</option>
+          <option v-for="shop in shopOptions" :key="shop.shop_id || shop.shop_name" :value="shop.shop_id || shop.shop_name">
+            {{ shop.shop_name }}
+          </option>
+        </select>
+        <input
+          v-model="filters.title_keyword"
+          class="px-3 py-2 border border-gray-300 rounded-lg md:col-span-2"
+          placeholder="根据抖音标题搜索"
+          @keyup.enter="handleFilterChange"
+        />
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm table-fixed">
           <thead class="text-gray-500">
             <tr>
-              <th class="text-left py-2 pr-4">序号</th>
-              <th class="text-left py-2 pr-4">店铺</th>
-              <th class="text-left py-2 pr-4">SKU</th>
+              <th class="text-left py-2 pr-4 w-16">序号</th>
+              <th class="text-left py-2 pr-4 w-40">店铺</th>
+              <th class="text-left py-2 pr-4 w-32">SKU</th>
               <th class="text-left py-2 pr-4">抖音标题</th>
               <th class="text-left py-2 w-20">操作</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(item, index) in items" :key="item.json_path" class="border-t hover:bg-gray-50 cursor-pointer" @click="showDetail(item)">
-              <td class="py-2 pr-4 text-gray-500">{{ index + 1 }}</td>
-              <td class="py-2 pr-4 text-gray-700">{{ item.shop_name || '-' }}</td>
-              <td class="py-2 pr-4 text-gray-700">{{ item.sku || '-' }}</td>
-              <td class="py-2 pr-4 text-gray-500 max-w-xs truncate">
-                <button
-                  class="text-left text-gray-600 hover:text-primary-600"
-                  @click.stop="openTitlePreview(item.douyin_title || '')"
-                >
+              <td class="py-2 pr-4 text-gray-500">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
+              <td class="py-2 pr-4 text-gray-700 truncate">{{ item.shop_name || '-' }}</td>
+              <td class="py-2 pr-4 text-gray-700 truncate">{{ item.sku || '-' }}</td>
+              <td class="py-2 pr-4 text-gray-500 truncate">
+                <button class="text-left text-gray-600 hover:text-primary-600 max-w-full truncate" @click.stop="openTitlePreview(item.douyin_title || '')">
                   {{ truncateText(item.douyin_title || '-', 30) }}
                 </button>
               </td>
@@ -58,8 +70,20 @@
                 <button @click.stop="deleteRecord(item)" class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs">删除</button>
               </td>
             </tr>
+            <tr v-if="!items.length">
+              <td colspan="5" class="py-8 text-center text-gray-400">暂无数据</td>
+            </tr>
           </tbody>
         </table>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between">
+        <div class="text-sm text-gray-500">共 {{ pagination.total }} 条</div>
+        <div class="flex items-center gap-2">
+          <button class="px-3 py-1.5 text-sm bg-gray-100 rounded-lg disabled:opacity-50" :disabled="pagination.page <= 1 || loading" @click="changePage(pagination.page - 1)">上一页</button>
+          <span class="text-sm text-gray-600">第 {{ pagination.page }} / {{ totalPages }} 页</span>
+          <button class="px-3 py-1.5 text-sm bg-gray-100 rounded-lg disabled:opacity-50" :disabled="pagination.page >= totalPages || loading" @click="changePage(pagination.page + 1)">下一页</button>
+        </div>
       </div>
     </div>
 
@@ -72,30 +96,15 @@
           <div><span class="text-gray-500">原始URL：</span>{{ detail.url || '-' }}</div>
           <div class="mt-3">
             <label class="block text-sm font-medium text-gray-700 mb-1">标题</label>
-            <input
-              v-model="editTitle"
-              type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="标题"
-            />
+            <input v-model="editTitle" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="标题" />
           </div>
           <div class="mt-3">
             <label class="block text-sm font-medium text-gray-700 mb-1">抖音标题</label>
-            <input
-              v-model="editDouyinTitle"
-              type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="抖音标题（发布后可保存）"
-            />
+            <input v-model="editDouyinTitle" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="抖音标题（发布后可保存）" />
           </div>
           <div class="mt-3">
             <label class="block text-sm font-medium text-gray-700 mb-1">抖音链接</label>
-            <input
-              v-model="editDouyinUrl"
-              type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="发布成功后的抖音链接"
-            />
+            <input v-model="editDouyinUrl" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="发布成功后的抖音链接" />
           </div>
           <div class="mt-3 flex gap-3">
             <button @click="saveFields" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm">保存</button>
@@ -119,7 +128,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useAppStore } from '../stores/app'
 import { createDiscreteApi } from 'naive-ui'
 
@@ -133,6 +142,17 @@ const editDouyinUrl = ref('')
 const editDouyinTitle = ref('')
 const showTitlePreview = ref(false)
 const titlePreviewText = ref('')
+const shopOptions = ref([])
+const filters = ref({
+  shop_name: '',
+  shop_profile_id: '',
+  title_keyword: ''
+})
+const pagination = ref({
+  page: 1,
+  page_size: 20,
+  total: 0
+})
 const createForm = ref({
   shop_name: '',
   sku: '',
@@ -145,14 +165,14 @@ const createForm = ref({
 })
 const loading = ref(false)
 
+const totalPages = computed(() => Math.max(1, Math.ceil((pagination.value.total || 0) / pagination.value.page_size)))
+
 function getFolderPath() {
   if (!detail.value) return ''
-  if (detail.value.folder || detail.value.folder_path) {
-    return detail.value.folder || detail.value.folder_path
-  }
+  if (detail.value.folder || detail.value.folder_path) return detail.value.folder || detail.value.folder_path
   const jp = detail.value.json_path || ''
   if (!jp) return ''
-  const parts = jp.split(/[/\\\\]/)
+  const parts = jp.split(/[/\\]/)
   parts.pop()
   return parts.join('\\')
 }
@@ -168,16 +188,49 @@ function openTitlePreview(text) {
   showTitlePreview.value = true
 }
 
+async function loadShopOptions() {
+  try {
+    const shops = await store.fetchShops()
+    shopOptions.value = Object.entries(shops || {})
+      .map(([shop_id, item]) => ({ shop_id, shop_name: item.shop_name || '' }))
+      .filter(item => item.shop_name)
+  } catch (e) {
+    shopOptions.value = []
+  }
+}
+
 async function loadProducts() {
   loading.value = true
   try {
-    const res = await store.fetchProductSummary()
+    const res = await store.fetchProductSummary({
+      page: pagination.value.page,
+      page_size: pagination.value.page_size,
+      shop_name: filters.value.shop_name,
+      shop_profile_id: filters.value.shop_profile_id,
+      title_keyword: filters.value.title_keyword.trim()
+    })
     items.value = res.items || []
+    pagination.value.total = res.total || 0
+    pagination.value.page = res.page || pagination.value.page
+    pagination.value.page_size = res.page_size || pagination.value.page_size
   } catch (e) {
     message.error('加载失败: ' + e.message)
   } finally {
     loading.value = false
   }
+}
+
+function handleFilterChange() {
+  const selected = shopOptions.value.find(item => (item.shop_id || item.shop_name) === filters.value.shop_profile_id)
+  filters.value.shop_name = selected?.shop_name || ''
+  pagination.value.page = 1
+  loadProducts()
+}
+
+function changePage(page) {
+  if (page < 1 || page > totalPages.value || page === pagination.value.page) return
+  pagination.value.page = page
+  loadProducts()
 }
 
 async function showDetail(item) {
@@ -189,8 +242,9 @@ async function showDetail(item) {
       editTitle.value = res.data.title || ''
       editDouyinTitle.value = res.data.douyin_title || ''
       editDouyinUrl.value = res.data.douyin_url || ''
+    } else {
+      message.error(res.message || '读取失败')
     }
-    else message.error(res.message || '读取失败')
   } catch (e) {
     message.error('读取失败: ' + e.message)
   }
@@ -265,6 +319,7 @@ async function deleteRecord(item) {
 }
 
 onMounted(async () => {
+  await loadShopOptions()
   await loadProducts()
 })
 </script>

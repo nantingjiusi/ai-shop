@@ -107,8 +107,8 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function fetchProductSummary(dir) {
-    const res = await api.get('/products/summary')
+  async function fetchProductSummary(params = {}) {
+    const res = await api.get('/products/summary', { params })
     return res.data
   }
 
@@ -378,6 +378,11 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function repairProcessedTaskIds() {
+    const res = await api.post('/task-queue/repair-processed-task-ids')
+    return res.data
+  }
+
   async function selectFoldersBatch() {
     const res = await api.get('/scrape/select-folders-batch')
     return res.data
@@ -455,8 +460,10 @@ export const useAppStore = defineStore('app', () => {
     removeTask,
     resetProcessedById,
     addToQueue,
+    repairProcessedTaskIds,
     fetchFailedTasks,
     retryFailedTask,
     selectFoldersBatch
   }
 })
+

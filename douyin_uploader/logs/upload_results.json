@@ -439,5 +439,284 @@
     "title": "[控价89]莱赛尔天丝美式男春夏季新款垂感宽松直筒休闲潮牌阔腿 - 17网",
     "price": 136.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:05:38",
+    "product_name": "790_item_161214019",
+    "json_path": "F:\\Uku\\盛尚\\790_item_161214019\\info.json",
+    "success": true,
+    "title": "[控价79]工装裤男美式潮牌宽松户外多口袋四季潮流复古伞兵裤 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:10:03",
+    "product_name": "966_item_161213579",
+    "json_path": "F:\\Uku\\盛尚\\966_item_161213579\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "无法读取JSON文件"
+  },
+  {
+    "timestamp": "2026-03-18 15:12:26",
+    "product_name": "966_item_161213579",
+    "json_path": "F:\\Uku\\盛尚\\966_item_161213579\\info.json",
+    "success": true,
+    "title": "[控价79]工装裤男美式潮牌宽松户外多口袋四季潮流复古伞兵裤 - 17网",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:25:37",
+    "product_name": "1054_item_161213506",
+    "json_path": "F:\\Uku\\盛尚\\1054_item_161213506\\info.json",
+    "success": true,
+    "title": "男装 宽松休闲潮流工装裤 多色可选柔软舒适不勒腰",
+    "price": 136.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:27:29",
+    "product_name": "1143_item_161213350",
+    "json_path": "F:\\Uku\\盛尚\\1143_item_161213350\\info.json",
+    "success": true,
+    "title": "男装 宽松舒适休闲工装裤 潮流百搭多色可选",
+    "price": 151.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:29:23",
+    "product_name": "966_item_161213579",
+    "json_path": "F:\\Uku\\盛尚\\966_item_161213579\\info.json",
+    "success": true,
+    "title": "男装 休闲潮流宽松工装裤 亲肤弹力舒适多色可选",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:31:14",
+    "product_name": "1232_item_161213162",
+    "json_path": "F:\\Uku\\盛尚\\1232_item_161213162\\info.json",
+    "success": true,
+    "title": "男装 纯棉宽松工装裤 休闲潮流亲肤舒适多色可选",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:33:05",
+    "product_name": "1321_item_161212792",
+    "json_path": "F:\\Uku\\盛尚\\1321_item_161212792\\info.json",
+    "success": true,
+    "title": "男装 纯棉宽松工装裤 潮流百搭亲肤舒适多色可选",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:37:24",
+    "product_name": "1410_item_161212675",
+    "json_path": "F:\\Uku\\盛尚\\1410_item_161212675\\info.json",
+    "success": true,
+    "title": "男装 纯棉宽松弹力工装裤 亲肤多色可选 休闲潮流",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:39:19",
+    "product_name": "1499_item_161212614",
+    "json_path": "F:\\Uku\\盛尚\\1499_item_161212614\\info.json",
+    "success": true,
+    "title": "男装 舒适纯棉弹力工装裤 休闲百搭多色可选",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:41:11",
+    "product_name": "1677_item_161212370",
+    "json_path": "F:\\Uku\\盛尚\\1677_item_161212370\\info.json",
+    "success": true,
+    "title": "男装 纯棉宽松工装裤 舒适亲肤多色可选休闲潮流",
+    "price": 151.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 15:43:40",
+    "product_name": "1855_item_160889777",
+    "json_path": "F:\\Uku\\盛尚\\1855_item_160889777\\info.json",
+    "success": true,
+    "title": "男装 嘻哈街头风宽松大码oversize卫衣多色可选潮款",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:42:53",
+    "product_name": "1588_item_161212564",
+    "json_path": "F:/Uku/盛尚\\1588_item_161212564\\info.json",
+    "success": true,
+    "title": "男装 休闲潮流纯棉工装裤 柔软亲肤多色多码可选",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:44:33",
+    "product_name": "1766_item_161212169",
+    "json_path": "F:/Uku/盛尚\\1766_item_161212169\\info.json",
+    "success": true,
+    "title": "男装 纯棉宽松工装裤 舒适亲肤潮流百搭多色可选",
+    "price": 151.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:49:11",
+    "product_name": "1944_item_160889670",
+    "json_path": "F:/Uku/盛尚\\1944_item_160889670\\info.json",
+    "success": true,
+    "title": "男装 嘻哈风宽松Oversize休闲裤 多色可选潮流百搭",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:52:27",
+    "product_name": "2033_item_160885620",
+    "json_path": "F:/Uku/盛尚\\2033_item_160885620\\info.json",
+    "success": true,
+    "title": "男装 嘻哈风oversize宽松休闲裤 多色可选潮流百搭",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:54:34",
+    "product_name": "2122_item_160885395",
+    "json_path": "F:/Uku/盛尚\\2122_item_160885395\\info.json",
+    "success": true,
+    "title": "男装 加厚超弹宽松嘻哈风Oversize休闲裤多色可选",
+    "price": 133.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:56:28",
+    "product_name": "2211_item_160884312",
+    "json_path": "F:/Uku/盛尚\\2211_item_160884312\\info.json",
+    "success": true,
+    "title": "男装 街头嘻哈风加厚宽松超弹休闲裤 多色可选",
+    "price": 136.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 17:58:28",
+    "product_name": "2300_item_160884267",
+    "json_path": "F:/Uku/盛尚\\2300_item_160884267\\info.json",
+    "success": true,
+    "title": "男装 街头嘻哈风宽松oversize休闲裤多色可选",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:00:27",
+    "product_name": "2389_item_160884174",
+    "json_path": "F:/Uku/盛尚\\2389_item_160884174\\info.json",
+    "success": true,
+    "title": "男装 街头潮款宽松Oversize休闲裤多色可选潮流百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:02:31",
+    "product_name": "2478_item_160883794",
+    "json_path": "F:/Uku/盛尚\\2478_item_160883794\\info.json",
+    "success": true,
+    "title": "男装 嘻哈风oversize宽松休闲裤 多色可选街头潮款",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:04:31",
+    "product_name": "2567_item_160883742",
+    "json_path": "F:/Uku/盛尚\\2567_item_160883742\\info.json",
+    "success": true,
+    "title": "男装 嘻哈风oversize宽松休闲裤多色可选潮流百搭",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:06:29",
+    "product_name": "262_item_161215322",
+    "json_path": "F:/Uku/盛尚\\262_item_161215322\\info.json",
+    "success": true,
+    "title": "男装 柔软亲肤宽松休闲裤 弹力舒适潮流百搭",
+    "price": 133.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:08:28",
+    "product_name": "2656_item_160882817",
+    "json_path": "F:/Uku/盛尚\\2656_item_160882817\\info.json",
+    "success": true,
+    "title": "男装 宽松嘻哈风oversize休闲裤 多色可选潮流百搭",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:10:31",
+    "product_name": "2745_item_160882748",
+    "json_path": "F:/Uku/盛尚\\2745_item_160882748\\info.json",
+    "success": true,
+    "title": "男装 宽松oversize嘻哈休闲裤 街头潮款多色可选",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:12:34",
+    "product_name": "2834_item_160882623",
+    "json_path": "F:/Uku/盛尚\\2834_item_160882623\\info.json",
+    "success": true,
+    "title": "男装 炸街嘻哈风宽松休闲裤 多色可选潮流百搭",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:14:34",
+    "product_name": "2923_item_160882540",
+    "json_path": "F:/Uku/盛尚\\2923_item_160882540\\info.json",
+    "success": true,
+    "title": "男装 街头风宽松Oversize休闲裤多色可选百搭",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:16:23",
+    "product_name": "438_item_161214838",
+    "json_path": "F:/Uku/盛尚\\438_item_161214838\\info.json",
+    "success": true,
+    "title": "男装 宽松舒适休闲裤 潮流多色可选不勒腰百搭",
+    "price": 136.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:18:13",
+    "product_name": "614_item_161214384",
+    "json_path": "F:/Uku/盛尚\\614_item_161214384\\info.json",
+    "success": true,
+    "title": "男装 宽松亲肤弹力休闲裤 舒适百搭多码多色可选",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:19:59",
+    "product_name": "878_item_161213677",
+    "json_path": "F:/Uku/盛尚\\878_item_161213677\\info.json",
+    "success": true,
+    "title": "男装 宽松休闲工装裤 亲肤弹力舒适百搭多色可选",
+    "price": 127.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 18:21:58",
+    "product_name": "87_item_161215810",
+    "json_path": "F:/Uku/盛尚\\87_item_161215810\\info.json",
+    "success": true,
+    "title": "男装 亲肤弹力休闲裤 经典百搭多色可选舒适不勒腰",
+    "price": 139.0,
+    "error": ""
   }
 ]

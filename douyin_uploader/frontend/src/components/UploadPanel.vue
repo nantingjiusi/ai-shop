@@ -1,4 +1,4 @@
-﻿﻿<script setup>
+<script setup>
 import { ref, computed, onMounted, watch } from "vue"
 import { useAppStore } from '../stores/app'
 

@@ -46,26 +46,31 @@ class ProductUploader:
             try:
                 upload_result = await self._upload_product(browser, product_data)
 
+                douyin_title = ""
+                if isinstance(upload_result, dict):
+                    douyin_title = upload_result.get("douyin_title", "") or product_data.get("douyin_title", "")
                 if isinstance(upload_result, dict) and upload_result.get("pending"):
                     title = product_data.get("title", "")
                     final_price = config_manager.calculate_price(product_data.get("price", 0))
                     upload_logger.log_operation("手动发布等待", {"product": title, "price": final_price}, level="info")
-                    return {"success": True, "pending": True, "product": title, "price": final_price}
+                    return {"success": True, "pending": True, "product": title, "price": final_price, "douyin_title": douyin_title}
 
                 title = product_data.get("title", "")
+                douyin_title = douyin_title or product_data.get("douyin_title", "")
                 final_price = config_manager.calculate_price(product_data.get("price", 0))
+                display_title = douyin_title or title
 
-                upload_logger.log_upload_success(product_name, title, final_price)
+                upload_logger.log_upload_success(product_name, display_title, final_price)
                 upload_logger.save_upload_result(
                     product_name, True,
-                    title=title,
+                    title=display_title,
                     price=final_price,
                     json_path=json_path
                 )
                 self._ensure_douyin_link_field(json_path)
                 self._ensure_title_field(json_path, title)
-                self._ensure_douyin_title_field(json_path, title)
-                return {"success": True, "product": title}
+                self._ensure_douyin_title_field(json_path, douyin_title)
+                return {"success": True, "product": display_title, "douyin_title": douyin_title}
             except Exception as e:
                 error_msg = f"上传尝试 {attempt + 1} 失败: {e}"
                 print(error_msg)
@@ -492,6 +497,7 @@ class ProductUploader:
                 print(f"\n[3] 填写标题... (尝试 {attempt + 1}/{max_retries})")
                 # 如果已经有缓存的标题，直接填写，不再重新生成
                 cached_title = await self._fill_title_with_cache(browser, product, cached_title)
+                product["douyin_title"] = cached_title or ""
                 
                 # 如果成功，跳出重试循环
                 break
@@ -539,7 +545,7 @@ class ProductUploader:
         
         if not self.auto_publish:
             print("\n手动发布模式：已完成所有填写步骤，等待手动发布...")
-            return {"pending": True}
+            return {"pending": True, "douyin_title": product.get("douyin_title", "")}
 
         if self.auto_publish:
             wait_ms = config_manager.get('upload.auto_publish_wait_ms', 10000)
@@ -549,6 +555,7 @@ class ProductUploader:
 
         print(f"\n[8] 发布商品...")
         await self._submit_product(browser)
+        return {"success": True, "douyin_title": product.get("douyin_title", "")}
         
     async def _upload_main_images(self, browser: DouyinBrowser, product: Dict):
         images_config = config_manager.get('images', {})
