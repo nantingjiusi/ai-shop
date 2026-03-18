@@ -213,7 +213,7 @@ def _ocr_extract_text(image_path: str) -> str:
         for t in candidates:
             if not t:
                 continue
-            cn = re.findall(r"[\u4e00-\u9fff]+", t)
+            cn = re.findall(r"[一-龥]+", t)
             score = len("".join(cn))
             if score > best_score:
                 best_score = score
@@ -227,7 +227,7 @@ def _ocr_extract_plain(image_path: str) -> str:
     text = _ocr_extract_text(image_path)
     if not text:
         return ""
-    cleaned = re.findall(r"[\u4e00-\u9fffA-Za-z0-9.%]+", text)
+    cleaned = re.findall(r"[一-龥A-Za-z0-9.%]+", text)
     return " ".join(cleaned)
 
 
@@ -283,14 +283,14 @@ def _download_color_option_images(page, folder_path: str, color_options: list, b
                 body = response.body()
                 size = len(body) if body else 0
                 if (not response.ok) or ("text/html" in ct) or size == 0:
-                    print(f"颜色图下载失败: name={name}, url={norm}, status={response.status}, content_type={ct}, size={size}")
+                    print(f"[Scraper] 颜色图下载响应异常: name={name}, url={norm}, status={response.status}, content_type={ct}, size={size}")
                 else:
                     with open(save_path, "wb") as f:
                         f.write(body)
                     ok = True
-                    print(f"颜色图已下载: name={name}, path={save_path}, size={size}")
+                    print(f"[Scraper] 颜色图已下载: name={name}, path={save_path}, size={size}")
             except Exception as e:
-                print(f"颜色图下载异常: name={name}, url={norm}, error={e}")
+                print(f"[Scraper] 颜色图下载失败: name={name}, url={norm}, error={e}")
                 ok = False
             if ok:
                 path = os.path.abspath(save_path)
@@ -501,7 +501,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                             const key = clean(i.getAttribute('title') || i.textContent);
                             const val = clean(span.getAttribute('title') || span.textContent);
                         if (key && val) {
-                            if (key !== '\\u4f18\\u9009\\u5546\\u5bb6') {
+                            if (key !== '优选商家') {
                                 out.push({ key, value: val });
                             }
                         }
@@ -555,13 +555,13 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                     for (const el of nodes) {
                         const txt = clean(el.textContent);
                         if (!txt) continue;
-                        if (txt.includes('\\u5c3a\\u7801') || txt.includes('\\u7801\\u6570')) {
+                        if (txt.includes('尺码') || txt.includes('码数')) {
                             const parent = el.parentElement || el;
                             const items = Array.from(parent.querySelectorAll('button, li, span, div'))
                                 .map(n => clean(n.textContent))
                                 .filter(Boolean);
                             for (const t of items) {
-                                const m = t.match(/(\\d{1,2}(?:-\\d{1,2})?)\\s*[\\u00a5\\uFFE5]\\s*([0-9]+(?:\\.[0-9]+)?)/);
+                                const m = t.match(/(\\d{1,2}(?:-\\d{1,2})?)\\s*[¥￥]\\s*([0-9]+(?:\\.[0-9]+)?)/);
                                 if (m) {
                                     const key = m[1] + '|' + m[2];
                                     if (!seen.has(key)) {
@@ -579,7 +579,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                     const tipNodes = Array.from(document.querySelectorAll('[title],[data-title],[data-tooltip],[data-tip]'));
                     for (const el of tipNodes) {
                         const t = clean(el.getAttribute('title') || el.getAttribute('data-title') || el.getAttribute('data-tooltip') || el.getAttribute('data-tip'));
-                        if (t && (t.includes('\\u6210\\u5206') || t.includes('\\u9762\\u6599'))) {
+                        if (t && (t.includes('成分') || t.includes('面料'))) {
                             candidates.push(t);
                         }
                     }
@@ -589,7 +589,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                     const panel = document.querySelector('.index-pricePanel-2zGij3Mhuflf6tSOwpyKAq');
                     if (panel) {
                         const label = clean(panel.querySelector('i') ? panel.querySelector('i').textContent : '');
-                        if (label.includes('\\u6279\\u53d1')) {
+                        if (label.includes('批发')) {
                             const b = panel.querySelector('b');
                             if (b && clean(b.textContent)) return clean(b.textContent);
                             const span = panel.querySelector('span');
@@ -603,12 +603,12 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                 }
                 const attributes = extract_attributes();
                 const attribute_map = extract_attribute_map(attributes);
-                let sku = attribute_map['\\u8d27\\u53f7'] || attribute_map['\\u6b3e\\u53f7'] || '';
+                let sku = attribute_map['货号'] || attribute_map['款号'] || '';
                 if (!sku) {
                     const meta2 = document.querySelector('meta[name="description"]');
                     if (meta2) {
                         const desc2 = clean(meta2.getAttribute('content') || '');
-                        const m2 = desc2.match(/\\u8d27\\u53f7[:\\uff1a]?\\s*([^\\uff0c,。\\s]+)/);
+                        const m2 = desc2.match(/货号[:：]?\s*([^，,\s]+)/);
                         if (m2) sku = clean(m2[1]);
                     }
                 }
@@ -616,10 +616,10 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                 const meta = document.querySelector('meta[name="description"]');
                 if (meta) {
                     const desc = clean(meta.getAttribute('content') || '');
-                    const m = desc.match(/\\u7531(.+?)\\u63d0\\u4f9b\\u8d27\\u6e90/);
+                    const m = desc.match(/由(.+?)提供货源/);
                     if (m) shop_name = clean(m[1]);
                 }
-                const fabric_text = attribute_map['\\u6750\\u8d28\\u6210\\u5206'] || attribute_map['\\u9762\\u6599\\u6210\\u5206'] || extract_fabric_from_tip();
+                const fabric_text = attribute_map['材质成分'] || attribute_map['面料成分'] || extract_fabric_from_tip();
                 const fabric_parts = [];
                 if (fabric_text) {
                     const parts = fabric_text.split(/(?<=\\d(?:\\.\\d+)?)%\\s*/).map(t => t.trim()).filter(Boolean);
@@ -644,7 +644,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                         seen.add(key);
                         out.push({ name, image: img || '' });
                     }
-                    const attr_color = attribute_map['\u989c\u8272'] || attribute_map['\u989c\u8272\u5206\u7c7b'] || '';
+                    const attr_color = attribute_map['颜色'] || attribute_map['颜色分类'] || '';
                     if (attr_color) {
                         const parts = split_colors(attr_color);
                         for (const p of parts) push(p, '');
@@ -652,7 +652,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                     const color_nodes = Array.from(document.querySelectorAll('[class*="color" i], [data-color], [data-colour]'));
                     for (const node of color_nodes) {
                         const text = clean(node.getAttribute('title') || node.textContent || '');
-                        if (text && text.length <= 12 && /[\u4e00-\u9fa5A-Za-z]/.test(text)) {
+                        if (text && text.length <= 12 && /[一-龥A-Za-z]/.test(text)) {
                             let img = '';
                             const imgEl = node.querySelector('img');
                             if (imgEl) {
@@ -730,15 +730,23 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
                 return {"src": "", "complete": False, "naturalWidth": 0}
 
         def _wait_big_image_ready(prev_url: str) -> str:
-            for _ in range(12):
+            for _ in range(15):
                 time.sleep(0.2)
                 info = _get_big_image_info()
                 src = (info.get("src") or "").strip()
-                if src and info.get("naturalWidth", 0) >= 200 and info.get("complete"):
+                if (
+                    src
+                    and not _is_bad_image_url(src)
+                    and info.get("naturalWidth", 0) >= 400
+                    and info.get("complete")
+                ):
                     if not prev_url or src != prev_url or info.get("complete"):
                         return src
             info = _get_big_image_info()
-            return (info.get("src") or "").strip()
+            src = (info.get("src") or "").strip()
+            if src and not _is_bad_image_url(src):
+                return src
+            return ""
 
         panel = page.locator(".index-itemColorsPanel-3YF2r2mPFNpNH7F-DzqOtV")
         if panel.count() == 0:
@@ -776,34 +784,41 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
             if name:
                 img_url = _wait_big_image_ready(prev_big) or src
                 if not img_url:
-                    # 再尝试点击一次，避免未加载就抓取
+                    # 如果第一次没等到大图，就再点击一次当前颜色并重新等待
                     try:
                         cover.click()
                         time.sleep(0.2)
+                        cover.hover()
+                        time.sleep(0.3)
                     except Exception:
                         pass
                     img_url = _wait_big_image_ready(prev_big) or src
                 img_path = ""
+                stored_image_url = src
                 if img_url:
                     norm = _normalize_url(img_url, base_url)
-                    ext = _guess_image_ext(norm)
-                    filename = f"color_{len(out) + 1}{ext}"
-                    save_path = os.path.join(folder_path, filename)
-                    try:
-                        response = page.request.get(norm, timeout=20000, headers={"referer": base_url})
-                        ct = (response.headers or {}).get("content-type", "")
-                        body = response.body()
-                        size = len(body) if body else 0
-                        if response.ok and ("text/html" not in ct) and size > 0:
-                            with open(save_path, "wb") as f:
-                                f.write(body)
-                            img_path = os.path.abspath(save_path)
-                            log(f"颜色图已下载: name={name}, url={norm}, path={img_path}, size={size}")
-                        else:
-                            log(f"颜色图下载失败: name={name}, url={norm}, status={response.status}, content_type={ct}, size={size}")
-                    except Exception as e:
-                        log(f"颜色图下载异常: name={name}, url={norm}, error={e}")
-                out.append({"name": name, "image": src, "path": img_path})
+                    if norm and not _is_bad_image_url(norm):
+                        stored_image_url = norm
+                        ext = _guess_image_ext(norm)
+                        filename = f"color_{len(out) + 1}{ext}"
+                        save_path = os.path.join(folder_path, filename)
+                        try:
+                            response = page.request.get(norm, timeout=20000, headers={"referer": base_url})
+                            ct = (response.headers or {}).get("content-type", "")
+                            body = response.body()
+                            size = len(body) if body else 0
+                            if response.ok and ("text/html" not in ct) and size > 5 * 1024:
+                                with open(save_path, "wb") as f:
+                                    f.write(body)
+                                img_path = os.path.abspath(save_path)
+                                log(f"颜色图已下载: name={name}, url={norm}, path={img_path}, size={size}")
+                            else:
+                                log(f"颜色图下载响应异常: name={name}, url={norm}, status={response.status}, content_type={ct}, size={size}")
+                        except Exception as e:
+                            log(f"颜色图下载失败: name={name}, url={norm}, error={e}")
+                    else:
+                        log(f"跳过疑似缩略图颜色图: name={name}, url={norm or img_url}")
+                out.append({"name": name, "image": stored_image_url, "path": img_path})
         seen = set()
         uniq = []
         for it in out:
@@ -825,15 +840,15 @@ class Scraper17zwd:
         self.shop_profile_id = ""
 
     def scrape_color_options_only(self, page, url: str, folder_path: str) -> list:
-        """仅抓取颜色选项与颜色图片（不影响其他功能）"""
+        """Only scrape color options and color images without touching other logic."""
         log = self.logger or print
         try:
-            log(f"正在打开页面(颜色图): {url}")
+            log(f"开始采集颜色图: {url}")
             page.goto(url, timeout=60000, wait_until="domcontentloaded")
             try:
                 page.wait_for_load_state("networkidle", timeout=30000)
             except Exception as e:
-                log(f"等待网络空闲超时(颜色图): {e}")
+                log(f"等待页面网络空闲超时，继续采集: {e}")
 
             color_options = _extract_color_options_from_panel(page, folder_path, page.url, log)
             if color_options:
@@ -841,25 +856,25 @@ class Scraper17zwd:
 
             return color_options or []
         except Exception as e:
-            log(f"抓取颜色图失败: {e}")
+            log(f"采集颜色图失败: {e}")
             return []
 
     def _add_target_audience(self, attributes: List[Dict]) -> List[Dict]:
-        """在品牌属性之后插入适用人群属性"""
-        # 查找品牌属性的位置
+        """Insert target audience attribute after brand attribute."""
+        # find brand attribute position
         brand_index = -1
         for i, attr in enumerate(attributes):
-            if attr.get('key') == '品牌':
+            if attr.get("key") == "品牌":
                 brand_index = i
                 break
         
-        # 插入适用人群属性
-        target_audience = {'key': '适用人群', 'value': '通用'}
+        # insert target audience after brand, default to 通用
+        target_audience = {"key": "适用人群", "value": "通用"}
         if brand_index >= 0:
-            # 在品牌之后插入
+            # insert right after brand field
             attributes.insert(brand_index + 1, target_audience)
         else:
-            # 如果没有品牌，在开头插入
+            # 如果页面里没有品牌属性，就把适用人群插到最前面
             attributes.insert(0, target_audience)
         
         return attributes
@@ -891,7 +906,7 @@ class Scraper17zwd:
             try:
                 page.wait_for_load_state("networkidle", timeout=30000)
             except Exception as e:
-                self.logger(f"等待网络空闲超时: {e}")
+                self.logger(f"等待网络空闲超时，继续: {e}")
             self.logger("开始提取图片...")
             _check_stop()
 
@@ -915,6 +930,13 @@ class Scraper17zwd:
             except Exception:
                 pass
 
+            color_image_urls = set()
+            for item in dom_data.get("color_options", []) or []:
+                raw_color_url = item.get("image") or ""
+                normalized_color_url = _normalize_image_url(raw_color_url, page.url)
+                if normalized_color_url:
+                    color_image_urls.add(normalized_color_url)
+
             main_container = ".index-introSwiper-3pFXE3pVo_UWpFFsRVFhjm"
             main_imgs = page.query_selector_all(f"{main_container} img")
             main_images = []
@@ -923,11 +945,95 @@ class Scraper17zwd:
             def add_main(url: str, w: int = 0, h: int = 0) -> None:
                 if not url:
                     return
+                normalized_url = _normalize_image_url(url, page.url)
+                if not normalized_url:
+                    return
                 if w and h and (w < 400 or h < 400):
                     return
-                if url not in main_images_set:
-                    main_images_set.add(url)
-                    main_images.append(url)
+                if normalized_url in color_image_urls:
+                    return
+                if normalized_url not in main_images_set:
+                    main_images_set.add(normalized_url)
+                    main_images.append(normalized_url)
+
+            def get_main_container_snapshot() -> list:
+                try:
+                    data = page.evaluate(
+                        """(sel) => {
+                            const c = document.querySelector(sel);
+                            if (!c) return [];
+                            const imgs = Array.from(c.querySelectorAll('img'));
+                            const items = [];
+                            for (const i of imgs) {
+                                const r = i.getBoundingClientRect();
+                                const w = Math.round(r.width || i.naturalWidth || 0);
+                                const h = Math.round(r.height || i.naturalHeight || 0);
+                                const src = i.getAttribute('data-src') || i.getAttribute('data-original') || i.getAttribute('src');
+                                if (!src) continue;
+                                items.push({ src, w, h, area: w * h });
+                            }
+                            items.sort((a, b) => b.area - a.area);
+                            return items;
+                        }""",
+                        main_container,
+                    )
+                    return data or []
+                except Exception:
+                    return []
+
+            def snapshot_signature(items: list) -> tuple:
+                signature = []
+                for it in items:
+                    src = get_high_res_url(it.get("src"))
+                    if not src or _is_bad_image_url(src):
+                        continue
+                    signature.append((src, int(it.get("w", 0) or 0), int(it.get("h", 0) or 0)))
+                return tuple(signature)
+
+            def collect_main_from_snapshot(items: list) -> None:
+                for it in items:
+                    high_res_url = get_high_res_url(it.get("src"))
+                    if high_res_url and not _is_bad_image_url(high_res_url):
+                        add_main(high_res_url, int(it.get("w", 0) or 0), int(it.get("h", 0) or 0))
+
+            def trigger_main_thumb(img) -> None:
+                try:
+                    img.scroll_into_view_if_needed()
+                except Exception:
+                    pass
+                try:
+                    img.hover()
+                except Exception:
+                    pass
+                try:
+                    time.sleep(0.15)
+                    img.click(force=True)
+                except Exception:
+                    pass
+                try:
+                    handle = img.element_handle()
+                    if handle:
+                        page.evaluate(
+                            """(el) => {
+                                if (!el) return;
+                                for (const type of ['mouseenter', 'mouseover', 'mousemove', 'click']) {
+                                    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+                                }
+                            }""",
+                            handle,
+                        )
+                except Exception:
+                    pass
+
+            def wait_for_main_snapshot_change(before_signature: tuple, timeout_ms: int = 1800) -> list:
+                deadline = time.time() + (timeout_ms / 1000)
+                latest = []
+                while time.time() < deadline:
+                    time.sleep(0.2)
+                    latest = get_main_container_snapshot()
+                    if snapshot_signature(latest) != before_signature:
+                        return latest
+                return latest
 
             _check_stop()
             for img in main_imgs:
@@ -954,32 +1060,15 @@ class Scraper17zwd:
                 try:
                     if _is_video_thumb(img):
                         continue
-                    img.hover()
-                    time.sleep(0.4)
-                    data = page.evaluate(
-                        """(sel) => {
-                            const c = document.querySelector(sel);
-                            if (!c) return [];
-                            const imgs = Array.from(c.querySelectorAll('img'));
-                            const items = [];
-                            for (const i of imgs) {
-                                const r = i.getBoundingClientRect();
-                                const w = r.width || i.naturalWidth || 0;
-                                const h = r.height || i.naturalHeight || 0;
-                                const src = i.getAttribute('data-src') || i.getAttribute('data-original') || i.getAttribute('src');
-                                if (!src) continue;
-                                items.push({ src, w, h, area: w * h });
-                            }
-                            items.sort((a, b) => b.area - a.area);
-                            return items;
-                        }""",
-                        main_container,
-                    )
+                    before_snapshot = get_main_container_snapshot()
+                    before_signature = snapshot_signature(before_snapshot)
+                    trigger_main_thumb(img)
+                    data = wait_for_main_snapshot_change(before_signature)
+                    if snapshot_signature(data) == before_signature:
+                        trigger_main_thumb(img)
+                        data = wait_for_main_snapshot_change(before_signature)
                     if data:
-                        for it in data:
-                            high_res_url = get_high_res_url(it.get("src"))
-                            if high_res_url and not _is_bad_image_url(high_res_url):
-                                add_main(high_res_url, int(it.get("w", 0) or 0), int(it.get("h", 0) or 0))
+                        collect_main_from_snapshot(data)
                 except Exception:
                     continue
 
@@ -1066,7 +1155,7 @@ class Scraper17zwd:
                 all_images.add(("detail", high_res_url))
 
             if not all_images:
-                self.logger("未在目标区域找到图片，回退到所有图片。")
+                self.logger("no images found in target area, fallback to full-page scan")
                 all_imgs = page.query_selector_all("img")
                 for img in all_imgs:
                     src = img.get_attribute("data-src") or img.get_attribute("data-original") or img.get_attribute("src")
@@ -1085,9 +1174,9 @@ class Scraper17zwd:
                             all_images.add(("unknown", high_res_url))
 
             if not all_images:
-                self.logger("过滤后没有剩余图片。")
+                self.logger("no downloadable images after filtering")
 
-            self.logger(f"共找到 {len(all_images)} 张图片。")
+            self.logger(f"candidate images found: {len(all_images)}")
 
             main_count = 0
             detail_count = 0
@@ -1133,13 +1222,13 @@ class Scraper17zwd:
                     save_path = os.path.join(folder_path, f"main_{main_count}.{ext}")
                     if download_image(page, img_url, save_path):
                         saved_map.append({"file": os.path.basename(save_path), "url": img_url})
-                        self.logger(f"⬇ {os.path.basename(save_path)}")
+                        self.logger(f"已下载主图: {os.path.basename(save_path)}")
                 else:
                     detail_count += 1
                     save_path = os.path.join(folder_path, f"detail_{detail_count}.{ext}")
                     if download_image(page, img_url, save_path):
                         saved_map.append({"file": os.path.basename(save_path), "url": img_url})
-                        self.logger(f"⬇ {os.path.basename(save_path)}")
+                        self.logger(f"已下载详情图: {os.path.basename(save_path)}")
 
                 time.sleep(0.5)
 
@@ -1152,7 +1241,7 @@ class Scraper17zwd:
                 save_path = os.path.join(folder_path, f"video_{video_count}.mp4")
                 if download_file(page, norm, save_path, min_size=1024):
                     video_files.append({"file": os.path.basename(save_path), "url": norm})
-                    self.logger(f"⬇ {os.path.basename(save_path)}")
+                    self.logger(f"已下载视频: {os.path.basename(save_path)}")
 
             product_info = _extract_product_info_via_api(page, url)
             sizes_from_dom = []
@@ -1175,18 +1264,18 @@ class Scraper17zwd:
             except Exception:
                 extra_attrs = []
 
-            self.logger("开始 OCR 文字识别...")
+            self.logger("start OCR extraction for main images")
             ocr_text_map = {}
             if not pytesseract or not Image:
-                self.logger("OCR 库未安装，跳过")
+                self.logger("OCR dependencies unavailable, skip OCR extraction")
             else:
                 for f in saved_map:
                     abs_path = os.path.abspath(os.path.join(folder_path, f["file"]))
                     plain_text = _ocr_extract_plain(abs_path)
-                    self.logger(f"OCR 识别：{f['file']} -> {plain_text[:30]}")
+                    self.logger(f"OCR result: {f['file']} -> {plain_text[:30]}")
                     if plain_text:
                         ocr_text_map[f["file"]] = plain_text
-                self.logger(f"OCR 完成。识别了 {len(ocr_text_map)} 张图片")
+                self.logger(f"OCR recognized text from {len(ocr_text_map)} images")
 
             info = {
                 "title": product_info.get("title", "") or dom_data.get("title", ""),
@@ -1239,13 +1328,13 @@ class Scraper17zwd:
             with open(os.path.join(folder_path, "info.json"), "w", encoding="utf-8") as f:
                 json.dump(info, f, ensure_ascii=False, indent=2)
 
-            self.logger(f"完成。主图 {main_count} 张，详情图 {detail_count} 张")
-            self.logger(f"保存位置: {folder_path}")
+            self.logger(f"completed: main={main_count}, detail={detail_count}")
+            self.logger(f"saved product data to: {folder_path}")
 
             result["success"] = True
             result["info"] = info
             
-            # 记录到数据库
+            # 记录采集成功日志，避免影响主流程
             try:
                 item_id = extract_name_from_url(url)
                 ScrapeLogDAO.log(
@@ -1255,13 +1344,13 @@ class Scraper17zwd:
                     folder_path=folder_path
                 )
             except Exception as e:
-                self.logger(f"记录到数据库失败: {e}")
+                self.logger(f"保存采集成功日志失败: {e}")
 
         except Exception as e:
-            self.logger(f"爬取失败: {str(e)}")
+            self.logger(f"采集失败: {str(e)}")
             result["error"] = str(e)
             
-            # 记录到数据库
+            # 记录采集失败日志，避免影响主流程
             try:
                 item_id = extract_name_from_url(url) if 'url' in dir() else 'unknown'
                 ScrapeLogDAO.log(
@@ -1272,7 +1361,7 @@ class Scraper17zwd:
                     error=str(e)
                 )
             except Exception as log_err:
-                self.logger(f"记录到数据库失败: {log_err}")
+                self.logger(f"保存采集失败日志失败: {log_err}")
 
         return result
 
@@ -1343,7 +1432,6 @@ async def run_scraper_async(links: List[str], cookie: str = "", output_folder: s
         await browser.close()
 
     return results
-
 
 
 

@@ -1464,76 +1464,72 @@ class ProductUploader:
     async def _submit_product(self, browser: DouyinBrowser):
         try:
             submit_btn = browser.page.get_by_role("button", name="发布商品")
-            if await submit_btn.count() > 0:
-                await submit_btn.click()
-                print("已点击发布商品按钮")
-                
-                # 等待并检查发布结果
-                await asyncio.sleep(3)
-                
-                # 检查是否有成功提示
-                success_indicators = [
-                    "发布成功",
-                    "商品已发布",
-                    "提交成功",
-                    "审核中"
-                ]
-                
-                page_content = await browser.page.content()
-                page_title = await browser.page.title()
-                current_url = browser.page.url
-                
-                # 检查URL是否跳转到商品列表或成功页面
-                url_indicates_success = 'list' in current_url or 'success' in current_url or 'product' in current_url
-                
-                # 检查页面内容是否包含成功提示
-                content_indicates_success = any(indicator in page_content for indicator in success_indicators)
-                
-                if url_indicates_success or content_indicates_success:
-                    print("<<< 商品发布成功")
-                    return True
-                else:
-                    # 检查是否有错误提示
-                    error_indicators = [
-                        "发布失败",
-                        "提交失败",
-                        "请完善商品信息",
-                        "必填项",
-                        "错误",
-                        "异常"
-                    ]
-                    
-                    if any(indicator in page_content for indicator in error_indicators):
-                        # 尝试获取具体的错误信息
-                        error_msg = "发布失败"
-                        for indicator in error_indicators:
-                            if indicator in page_content:
-                                error_msg = f"发布失败: {indicator}"
-                                break
-                        raise Exception(error_msg)
-                    
-                    # 如果没有明确的错误，再等待一会检查
-                    print("等待发布结果...")
-                    await asyncio.sleep(5)
-                    
-                    page_content = await browser.page.content()
-                    current_url = browser.page.url
-                    
-                    url_indicates_success = 'list' in current_url or 'success' in current_url or 'product' in current_url
-                    content_indicates_success = any(indicator in page_content for indicator in success_indicators)
-                    
-                    if url_indicates_success or content_indicates_success:
-                        print("<<< 商品发布成功")
-                        return True
-                    else:
-                        # 保存截图以便排查问题
-                        screenshot_path = self._save_screenshot(browser, "submit_check", "发布结果验证")
-                        raise Exception(f"无法确认发布是否成功，请检查截图: {screenshot_path}")
-            else:
-                raise Exception("未找到发布按钮")
+            if await submit_btn.count() <= 0:
+                raise Exception("未找到发布商品按钮")
+
+            await submit_btn.click()
+            print("已点击发布商品按钮")
+
+            success_title = "商品提交成功，继续发布商品视频，分享到抖音"
+            success_buttons = [
+                "继续发布",
+                "返回商品列表",
+                "编辑商品",
+                "复制链接",
+            ]
+            error_indicators = [
+                "发布失败",
+                "提交失败",
+                "请完善商品信息",
+                "必填项",
+                "错误",
+                "异常",
+            ]
+
+            print("等待发布结果...")
+            title_locator = browser.page.locator(".style_title__Py4cX").filter(has_text="商品提交成功").first
+
+            try:
+                await title_locator.wait_for(timeout=30000)
+            except Exception:
+                pass
+
+            page_content = await browser.page.content()
+            current_url = browser.page.url
+            title_text = ""
+            try:
+                title_text = (await title_locator.inner_text(timeout=1000)).strip()
+            except Exception:
+                title_text = ""
+
+            button_found = False
+            for button_text in success_buttons:
+                button = browser.page.get_by_role("button", name=button_text).first
+                try:
+                    if await button.count() > 0 and await button.is_visible():
+                        button_found = True
+                        break
+                except Exception:
+                    continue
+
+            exact_success = title_text == success_title
+            partial_success = "商品提交成功" in title_text
+            content_success = success_title in page_content or "商品提交成功" in page_content
+            url_success = "success" in current_url.lower()
+
+            if exact_success or (partial_success and button_found) or (content_success and button_found) or (url_success and partial_success):
+                print(f"<<< 商品发布成功: {title_text or success_title}")
+                return True
+
+            for indicator in error_indicators:
+                if indicator in page_content:
+                    raise Exception(f"发布失败: {indicator}")
+
+            screenshot_path = await self._save_screenshot(browser, "submit_check", "发布结果验证")
+            raise Exception(f"无法确认发布是否成功，请检查截图: {screenshot_path}")
         except Exception as e:
             print(f"发布错误: {e}")
-            raise  # 重新抛出异常，让上层知道发布失败
+            raise
 
 
 if __name__ == '__main__':

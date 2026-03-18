@@ -80,6 +80,50 @@ upload_status = {
     "paused": False
 }
 
+
+async def handle_browser_after_upload_result(browser, result, *, auto_publish, headless, cookie_str, log_prefix, recreate_after_close):
+    if browser is None or not auto_publish or not isinstance(result, dict):
+        return browser
+
+    from browser_client import DouyinBrowser
+    from config_manager import config_manager
+
+    close_delay_ms = int(config_manager.get('upload.close_browser_delay_ms', config_manager.get('upload.post_publish_wait_ms', 10000)) or 0)
+    keep_browser_on_failure = bool(config_manager.get('upload.keep_browser_open_on_failure', True))
+    keep_browser_on_success = bool(config_manager.get('upload.keep_browser_open_after_publish', False))
+
+    if result.get('success'):
+        should_keep = keep_browser_on_success
+        should_close = not keep_browser_on_success
+    else:
+        should_keep = keep_browser_on_failure
+        should_close = not keep_browser_on_failure
+
+    if should_keep:
+        state_text = '成功' if result.get('success') else '失败'
+        print(f"{log_prefix}上传{state_text}，按配置保留浏览器")
+        return browser
+
+    if should_close:
+        state_text = '成功' if result.get('success') else '失败'
+        if close_delay_ms > 0:
+            print(f"{log_prefix}上传{state_text}，将在 {close_delay_ms}ms 后关闭浏览器")
+            await asyncio.sleep(close_delay_ms / 1000)
+        else:
+            print(f"{log_prefix}上传{state_text}，立即关闭浏览器")
+
+        await browser.__aexit__(None, None, None)
+        if not recreate_after_close:
+            return None
+
+        new_browser = DouyinBrowser(headless=headless)
+        await new_browser.__aenter__()
+        await new_browser.set_cookies(cookie_str)
+        print(f"{log_prefix}浏览器已重建")
+        return new_browser
+
+    return browser
+
 scraper_status = {
     "running": False,
     "current": 0,
@@ -106,7 +150,7 @@ color_options_status = {
 async def root():
     if FRONTEND_DIR.exists():
         return FileResponse(str(FRONTEND_DIR / "index.html"))
-    return {"message": "\u6296\u97f3\u5546\u54c1\u4e0a\u4f20\u4e0e\u91c7\u96c6\u670d\u52a1", "version": "1.0.0"}
+    return {"message": "抖音商品上传与采集服务", "version": "1.0.0"}
 
 @app.get("/api/config")
 async def get_config():
@@ -122,9 +166,9 @@ async def get_config():
             upload["headless"] = cfg.get("upload_headless", False)
         # ensure pants type fallback config exists
         if "pants_type_fallback" not in upload:
-            upload["pants_type_fallback"] = {"\u5f2f\u5200\u88e4": "\u9614\u817f\u88e4"}
+            upload["pants_type_fallback"] = {"弯刀裤": "阔腿裤"}
         if "default_pants_type_fallback" not in upload:
-            upload["default_pants_type_fallback"] = "\u76f4\u7b52\u88e4"
+            upload["default_pants_type_fallback"] = "直筒裤"
             
         cfg["upload"] = upload
         
@@ -252,70 +296,79 @@ async def run_upload_task(json_dir: str, start_index: int):
         headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
         
         print("log")
-        print("[Upload] \u5f00\u59cb\u4e0a\u4f20\u4efb\u52a1")
-        print(f"[Upload] \u4e0a\u4f20\u76ee\u5f55: {json_dir}")
-        print(f"[Upload] \u65e0\u5934\u6a21\u5f0f: {headless}")
-        print(f"[Upload] Cookie\u957f\u5ea6: {len(cookie_str) if cookie_str else 0}")
-        async with DouyinBrowser(headless=headless) as browser:
-            print("[Upload] \u6d4f\u89c8\u5668\u5df2\u542f\u52a8")
+        print("[Upload] 开始上传任务")
+        print(f"[Upload] 上传目录: {json_dir}")
+        print(f"[Upload] 无头模式: {headless}")
+        print(f"[Upload] Cookie长度: {len(cookie_str) if cookie_str else 0}")
+
+        browser = None
+
+        async def ensure_upload_browser():
+            nonlocal browser
+            if browser is not None:
+                return browser
+            browser = DouyinBrowser(headless=headless)
+            await browser.__aenter__()
+            print("[Upload] 浏览器已启动")
             await browser.set_cookies(cookie_str)
+            return browser
+
+        auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
+        json_files = sorted(Path(json_dir).glob('*/info.json'))
+        
+        print("[Upload] 已读取商品列表")
+        
+        for i, json_file in enumerate(json_files):
+            if i < start_index:
+                continue
             
-            auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
-            uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
-            json_files = sorted(Path(json_dir).glob('*/info.json'))
+            upload_status["current"] = i + 1
+            await broadcast_status()
             
-            print("[Upload] \u5df2\u8bfb\u53d6\u5546\u54c1\u5217\u8868")
+            browser = await ensure_upload_browser()
+            result = await uploader.upload_single_product(str(json_file), browser)
+            upload_status["results"].append({
+                "file": json_file.parent.name,
+                "result": result
+            })
+            await broadcast_status()
             
-            for i, json_file in enumerate(json_files):
-                if i < start_index:
-                    continue
-                
-                upload_status["current"] = i + 1
+            if isinstance(result, dict) and result.get("pending"):
+                upload_status["paused"] = True
+                upload_status["running"] = False
                 await broadcast_status()
-                
-                result = await uploader.upload_single_product(str(json_file), browser)
-                upload_status["results"].append({
-                    "file": json_file.parent.name,
-                    "result": result
-                })
-                await broadcast_status()
-                
-                if isinstance(result, dict) and result.get("pending"):
-                    upload_status["paused"] = True
-                    upload_status["running"] = False
-                    await broadcast_status()
-                    # manual publish mode wait
-                    while upload_status["paused"]:
-                        await asyncio.sleep(1)
-                    # exit if task already stopped
-                    if not upload_status["running"]:
-                        return
-                elif result.get('success') and auto_publish:
-                    # handle browser after auto publish
-                    try:
-                        post_publish_wait_ms = config_manager.get('upload.post_publish_wait_ms', 10000)
-                        keep_browser = config_manager.get('upload.keep_browser_open_after_publish', False)
-                        if keep_browser:
-                            print(f"[Upload] \u81ea\u52a8\u53d1\u5e03\u6210\u529f\uff0c\u6309\u914d\u7f6e\u4fdd\u7559\u6d4f\u89c8\u5668\u5e76\u7b49\u5f85 {post_publish_wait_ms}ms")
-                            print(f"[Upload] \u4fdd\u7559\u6d4f\u89c8\u5668\u7b49\u5f85: {post_publish_wait_ms}ms")
-                        else:
-                            print(f"[Upload] \u81ea\u52a8\u53d1\u5e03\u6210\u529f\uff0c\u7b49\u5f85 {post_publish_wait_ms}ms \u540e\u5173\u95ed\u6d4f\u89c8\u5668")
-                            print(f"[Upload] \u53d1\u5e03\u540e\u5173\u95ed\u6d4f\u89c8\u5668\u5012\u8ba1\u65f6: {post_publish_wait_ms}ms")
-                            await browser.__aexit__(None, None, None)
-                            print("[Upload] \u6d4f\u89c8\u5668\u5df2\u5173\u95ed\uff0c\u51c6\u5907\u91cd\u5efa")
-                            browser = DouyinBrowser(headless=headless)
-                            await browser.__aenter__()
-                            await browser.set_cookies(cookie_str)
-                    except Exception as e:
-                        print(f"[Upload] \u81ea\u52a8\u53d1\u5e03\u540e\u7b49\u5f85\u6d41\u7a0b\u5f02\u5e38: {e}")
-                        print(f"[Upload] \u4fdd\u7559\u6216\u91cd\u5efa\u6d4f\u89c8\u5668\u5931\u8d25: {e}")
-                    await asyncio.sleep(uploader.delay_between / 1000)
+                # manual publish mode wait
+                while upload_status["paused"]:
+                    await asyncio.sleep(1)
+                # exit if task already stopped
+                if not upload_status["running"]:
+                    return
+            elif auto_publish:
+                try:
+                    browser = await handle_browser_after_upload_result(
+                        browser,
+                        result,
+                        auto_publish=auto_publish,
+                        headless=headless,
+                        cookie_str=cookie_str,
+                        log_prefix="[Upload] ",
+                        recreate_after_close=False,
+                    )
+                except Exception as e:
+                    print(f"[Upload] 发布后浏览器处理失败: {e}")
+                await asyncio.sleep(uploader.delay_between / 1000)
     except Exception as e:
-        print(f"[Upload] \u4e0a\u4f20\u4efb\u52a1\u5f02\u5e38: {e}")
-        print(f"[Upload] \u5f02\u5e38\u5bf9\u5e94\u76ee\u5f55: {json_dir}")
+        print(f"[Upload] 上传任务异常: {e}")
+        print(f"[Upload] 异常对应目录: {json_dir}")
         traceback.print_exc()
         upload_status["error"] = str(e)
     finally:
+        try:
+            if 'browser' in locals() and browser is not None:
+                await browser.__aexit__(None, None, None)
+        except Exception:
+            pass
         print("log")
         upload_status["running"] = False
         await broadcast_status()
@@ -585,8 +638,8 @@ def _scan_color_folder(folder_path: str) -> List[Dict[str, Any]]:
                 "sku": sku
             })
     except Exception as e:
-        print(f"[ColorOptions] \u8bfb\u53d6\u5546\u54c1\u5217\u8868\u5931\u8d25: {e}")
-        print(f"[ColorOptions] \u5f02\u5e38\u8be6\u60c5: {e}")
+        print(f"[ColorOptions] 读取商品列表失败: {e}")
+        print(f"[ColorOptions] 异常详情: {e}")
 
 async def broadcast_scraper_status():
     status = {
@@ -786,14 +839,14 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                         url = item.get("url")
                         json_path = item.get("json_path")
                         if not url:
-                            log_msg(f"\u7f3a\u5c11\u539f\u59cb\u94fe\u63a5\uff0c\u8df3\u8fc7\u5f53\u524d JSON: {json_path}")
-                            log_msg(f"\u5f53\u524d JSON \u672a\u63d0\u4f9b url \u5b57\u6bb5: {json_path}")
+                            log_msg(f"缺少原始链接，跳过当前 JSON: {json_path}")
+                            log_msg(f"当前 JSON 未提供 url 字段: {json_path}")
                             continue
 
-                        log_msg(f"\u5f00\u59cb\u8865\u5199\u989c\u8272\u56fe\u7ed3\u679c: {json_path}")
-                        log_msg(f"\u989c\u8272\u56fe\u6765\u6e90\u94fe\u63a5: {url}")
+                        log_msg(f"开始补写颜色图结果: {json_path}")
+                        log_msg(f"颜色图来源链接: {url}")
 
-                        # \u5c06\u65b0\u83b7\u53d6\u7684 color_options \u56de\u5199\u5230 info.json
+                        # 将新获取的 color_options 回写到 info.json
                         if json_path and os.path.exists(json_path):
                             try:
                                 with open(json_path, "r", encoding="utf-8") as f:
@@ -806,8 +859,8 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                                     with open(json_path, "w", encoding="utf-8") as f:
                                         json.dump(data, f, ensure_ascii=False, indent=2)
                                 except Exception as e:
-                                    log_msg(f"\u5199\u56de JSON \u5931\u8d25: {json_path}, error={e}")
-                                    log_msg(f"\u4fdd\u5b58 JSON \u5931\u8d25: {json_path}, error={e}")
+                                    log_msg(f"写回 JSON 失败: {json_path}, error={e}")
+                                    log_msg(f"保存 JSON 失败: {json_path}, error={e}")
                         color_options_status["current"] = idx + 1
                         color_options_status["results"].append({
                             "url": url,
@@ -816,8 +869,8 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                         })
                     browser.close()
             except Exception as e:
-                log_msg(f"\u989c\u8272\u56fe\u8865\u5199\u4efb\u52a1\u5f02\u5e38: {e}")
-                log_msg(f"\u989c\u8272\u56fe\u8865\u5199\u6d41\u7a0b\u5f02\u5e38: {e}")
+                log_msg(f"颜色图补写任务异常: {e}")
+                log_msg(f"颜色图补写流程异常: {e}")
         t = threading.Thread(target=run_in_thread, daemon=True)
         t.start()
 
@@ -831,8 +884,8 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
             color_options_status["logs"].append(log_queue.get())
 
     except Exception as e:
-        color_options_status["logs"].append(f"\u989c\u8272\u56fe\u8865\u5199\u5f02\u5e38: {e}")
-        color_options_status["logs"].append(f"\u989c\u8272\u56fe\u8865\u5199\u5f02\u5e38: {e}")
+        color_options_status["logs"].append(f"颜色图补写异常: {e}")
+        color_options_status["logs"].append(f"颜色图补写异常: {e}")
         color_options_status["running"] = False
         await broadcast_color_options_status()
 
@@ -904,8 +957,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
                         folder_path = os.path.join(output_folder, folder_name)
                         os.makedirs(folder_path, exist_ok=True)
 
-                        log_msg(f"\u5f00\u59cb\u4ece\u94fe\u63a5\u6293\u53d6\u989c\u8272\u56fe: {url}")
-                        log_msg(f"\u5f00\u59cb\u4e0b\u8f7d\u989c\u8272\u56fe: {url}")
+                        log_msg(f"开始从链接抓取颜色图: {url}")
+                        log_msg(f"开始下载颜色图: {url}")
 
                         info_path = os.path.join(folder_path, "info.json")
                         data = {"url": url, "color_options": color_options}
@@ -913,8 +966,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
                             with open(info_path, "w", encoding="utf-8") as f:
                                 json.dump(data, f, ensure_ascii=False, indent=2)
                         except Exception as e:
-                            log_msg(f"\u5199\u5165 info.json \u5931\u8d25: {info_path}, error={e}")
-                            log_msg(f"\u4fdd\u5b58 info.json \u5931\u8d25: {info_path}, error={e}")
+                            log_msg(f"写入 info.json 失败: {info_path}, error={e}")
+                            log_msg(f"保存 info.json 失败: {info_path}, error={e}")
                         color_options_status["current"] = idx + 1
                         color_options_status["results"].append({
                             "url": url,
@@ -923,8 +976,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
                         })
                     browser.close()
             except Exception as e:
-                log_msg(f"\u94fe\u63a5\u6a21\u5f0f\u989c\u8272\u56fe\u4efb\u52a1\u5f02\u5e38: {e}")
-                log_msg(f"\u989c\u8272\u56fe\u94fe\u63a5\u4efb\u52a1\u5931\u8d25\u8be6\u60c5: {e}")
+                log_msg(f"链接模式颜色图任务异常: {e}")
+                log_msg(f"颜色图链接任务失败详情: {e}")
         t = threading.Thread(target=run_in_thread, daemon=True)
         t.start()
 
@@ -938,8 +991,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
             color_options_status["logs"].append(log_queue.get())
 
     except Exception as e:
-        color_options_status["logs"].append(f"\u989c\u8272\u56fe\u4efb\u52a1\u5f02\u5e38: {e}")
-        color_options_status["logs"].append(f"\u989c\u8272\u56fe\u4efb\u52a1\u8be6\u60c5: {e}")
+        color_options_status["logs"].append(f"颜色图任务异常: {e}")
+        color_options_status["logs"].append(f"颜色图任务详情: {e}")
         color_options_status["running"] = False
         await broadcast_color_options_status()
 
@@ -997,25 +1050,25 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
 
         def log_msg(msg):
             log_queue.put(msg)
-            print(f"[Scraper] {msg}")
+            print(msg)
             import sys
             sys.stdout.flush()
 
-        log_msg(f"\u5f00\u59cb\u5546\u54c1\u91c7\u96c6 (headless={headless})")
-        log_msg(f"\u91c7\u96c6\u542f\u52a8\u53c2\u6570: headless={headless}")
+        log_msg(f"开始商品采集 (headless={headless})")
+        log_msg(f"采集启动参数: headless={headless}")
         from playwright.sync_api import sync_playwright
 
         def run_in_thread():
             global scraper_stop_event
             try:
-                log_msg("\u6b63\u5728\u542f\u52a8 Playwright...")
+                log_msg("正在启动 Playwright...")
                 with sync_playwright() as p:
-                    log_msg("Playwright \u5df2\u542f\u52a8")
+                    log_msg("Playwright 已启动")
                     browser = p.chromium.launch(
                         headless=headless,
                         args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
                     )
-                    log_msg("\u6d4f\u89c8\u5668\u542f\u52a8\u6210\u529f")
+                    log_msg("浏览器启动成功")
                     context = browser.new_context(
                         user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                         viewport={"width": 1920, "height": 1080},
@@ -1023,7 +1076,7 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                     )
                     if cookies:
                         context.add_cookies(cookies)
-                    log_msg("\u6d4f\u89c8\u5668\u4e0a\u4e0b\u6587\u521b\u5efa\u5b8c\u6210")
+                    log_msg("浏览器上下文创建完成")
                     page = context.new_page()
 
                     def should_stop():
@@ -1038,16 +1091,16 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                     scraper.shop_profile_id = shop_id or ""
 
                     if input_file:
-                        log_msg(f"\u5f00\u59cb\u8bfb\u53d6\u4efb\u52a1\u6587\u4ef6: {input_file}")
-                        log_msg(f"\u6b63\u5728\u8bfb\u53d6\u4efb\u52a1\u6587\u4ef6: {input_file}")
+                        log_msg(f"开始读取任务文件: {input_file}")
+                        log_msg(f"正在读取任务文件: {input_file}")
                         last_offset = -1
                         file_state = saved_config.get("file_state", {})
                         if input_file in file_state:
                             last_offset = file_state[input_file]
-                            log_msg(f"\u7ee7\u7eed\u4ece\u4e0a\u6b21\u504f\u79fb\u5f00\u59cb\u8bfb\u53d6: {last_offset}")
-                            log_msg(f"\u6587\u4ef6\u72b6\u6001\u5f02\u5e38\uff0c\u91cd\u7f6e\u504f\u79fb: {last_offset}")
-                            log_msg(f"\u504f\u79fb\u91cd\u7f6e\u4e3a: {last_offset}")
-                            log_msg(f"\u6062\u590d\u8bfb\u53d6\u4f4d\u7f6e: {last_offset}")
+                            log_msg(f"继续从上次偏移开始读取: {last_offset}")
+                            log_msg(f"文件状态异常，重置偏移: {last_offset}")
+                            log_msg(f"偏移重置为: {last_offset}")
+                            log_msg(f"恢复读取位置: {last_offset}")
                         
                         print(f"[DEBUG] input_file: {input_file}")
                         print(f"[DEBUG] file_state: {file_state}")
@@ -1056,12 +1109,12 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                         while scraper_status["running"]:
                             print(f"[DEBUG] Loop running: scraper_stop_event={scraper_stop_event}, is_set={scraper_stop_event.is_set() if scraper_stop_event else 'None'}, running={scraper_status['running']}")
                             if scraper_stop_event and scraper_stop_event.is_set():
-                                log_msg("\u91c7\u96c6\u5df2\u6536\u5230\u505c\u6b62\u4fe1\u53f7\uff0c\u9000\u51fa\u8f6e\u8be2")
+                                log_msg("采集已收到停止信号，退出轮询")
                                 break
                             
                             tasks = load_tasks_from_file(input_file, last_offset)
                             if not tasks:
-                                log_msg("\u91c7\u96c6\u7ebf\u7a0b\u68c0\u6d4b\u5230\u505c\u6b62\u4fe1\u53f7\uff0c\u7ed3\u675f\u5f53\u524d\u6587\u4ef6\u8bfb\u53d6")
+                                log_msg("采集线程检测到停止信号，结束当前文件读取")
                                 should_break = False
                                 for _ in range(30):
                                     if (scraper_stop_event and scraper_stop_event.is_set()) or (not scraper_status["running"]):
@@ -1069,13 +1122,13 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                         break
                                     time.sleep(0.1)
                                 if should_break:
-                                    log_msg("\u5df2\u6210\u529f\u5c06\u5546\u54c1\u52a0\u5165\u5f85\u4e0a\u4f20\u5217\u8868")
+                                    log_msg("已成功将商品加入待上传列表")
                                     break
                                 continue
 
                             scraper_status["total"] = len(tasks)
-                            log_msg(f"\u4ece\u6587\u4ef6\u8bfb\u53d6\u5230 {len(tasks)} \u4e2a\u5019\u9009\u4efb\u52a1")
-                            log_msg(f"\u5f85\u5904\u7406\u4efb\u52a1\u6570: {len(tasks)}")
+                            log_msg(f"从文件读取到 {len(tasks)} 个候选任务")
+                            log_msg(f"待处理任务数: {len(tasks)}")
                             for task in tasks:
                                 if not scraper_status["running"]:
                                     # repaired corrupted line
@@ -1085,11 +1138,11 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                 idx = task["offset"]
                                 scraper_status["current"] = idx + 1
                                 scraper_status["file_offset"] = task["offset"]
-                                log_msg(f"\u6b63\u5728\u5904\u7406\u6587\u4ef6\u4e2d\u7684\u5546\u54c1\u94fe\u63a5: {url}")
-                                log_msg(f"\u5f00\u59cb\u5904\u7406\u5546\u54c1\u94fe\u63a5: {url}")
+                                log_msg(f"正在处理文件中的商品链接: {url}")
+                                log_msg(f"开始处理商品链接: {url}")
                                 result = scraper.scrape_product(page, url, idx)
-                                log_msg(f"\u5f00\u59cb\u91c7\u96c6\u7b2c {idx+1} \u4e2a\u5546\u54c1: {url}")
-                                log_msg(f"\u91c7\u96c6\u5e8f\u53f7 {idx+1}: {url}")
+                                log_msg(f"开始采集第 {idx+1} 个商品: {url}")
+                                log_msg(f"采集序号 {idx+1}: {url}")
                                 if result.get('success'):
                                     folder_path = result.get('folder')
                                     if folder_path:
@@ -1097,8 +1150,8 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                             queue_manager = get_task_queue()
                                             task_id = queue_manager.add_task(folder_path)
                                             if task_id:
-                                                log_msg(f"\u91c7\u96c6\u6210\u529f\uff0c\u51c6\u5907\u52a0\u5165\u4e0a\u4f20\u961f\u5217: {folder_path}")
-                                                log_msg(f"\u91c7\u96c6\u7ed3\u679c\u76ee\u5f55: {folder_path}")
+                                                log_msg(f"采集成功，准备加入上传队列: {folder_path}")
+                                                log_msg(f"采集结果目录: {folder_path}")
                                                 last_offset = task["offset"]
                                                 file_state[input_file] = last_offset
                                                 saved_config["file_state"] = file_state
@@ -1106,8 +1159,8 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                                 saved_config["last_offset"] = last_offset
                                                 save_scraper_config(saved_config)
                                             else:
-                                                log_msg(f"\u5df2\u52a0\u5165\u5230\u4e0a\u4f20\u961f\u5217: {folder_path}")
-                                                log_msg(f"\u5df2\u5165\u961f\u5217\u5e76\u8bb0\u5f55\u76ee\u5f55: {folder_path}")
+                                                log_msg(f"已加入到上传队列: {folder_path}")
+                                                log_msg(f"已入队列并记录目录: {folder_path}")
                                                 last_offset = task["offset"]
                                                 file_state[input_file] = last_offset
                                                 saved_config["file_state"] = file_state
@@ -1115,16 +1168,16 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                                 saved_config["last_offset"] = last_offset
                                                 save_scraper_config(saved_config)
                                         except Exception as e:
-                                            log_msg(f"\u4fdd\u5b58\u504f\u79fb\u914d\u7f6e\u5931\u8d25: {e}")
-                                            log_msg("\u8df3\u8fc7\u5f53\u524d\u4efb\u52a1\uff0c\u7ee7\u7eed\u5904\u7406\u540e\u7eed\u94fe\u63a5")
+                                            log_msg(f"保存偏移配置失败: {e}")
+                                            log_msg("跳过当前任务，继续处理后续链接")
 
                                 time.sleep(0.2)
                             
                             if not scraper_status["running"]:
-                                log_msg("\u91c7\u96c6\u4efb\u52a1\u5df2\u505c\u6b62\uff0c\u7ed3\u675f\u5f53\u524d\u8f6e\u8be2")
+                                log_msg("采集任务已停止，结束当前轮询")
                                 break
                             
-                            log_msg("\u6ca1\u6709\u65b0\u4efb\u52a1\uff0c\u7b49\u5f85\u4e2d...")
+                            log_msg("没有新任务，等待中...")
                             should_break = False
                             for _ in range(30):
                                 if (scraper_stop_event and scraper_stop_event.is_set()) or (not scraper_status["running"]):
@@ -1132,25 +1185,25 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                     break
                                 time.sleep(0.1)
                             if should_break:
-                                log_msg("\u91c7\u96c6\u4efb\u52a1\u5df2\u505c\u6b62\uff0c\u7ed3\u675f\u7b49\u5f85")
+                                log_msg("采集任务已停止，结束等待")
                                 break
                     else:
                         scraper_status["total"] = len(links)
                         scraper_status["current"] = 0
-                        # \u6279\u91cf\u5904\u7406\u624b\u52a8\u7c98\u8d34\u7684\u94fe\u63a5
-                        log_msg(f"\u5f00\u59cb\u5904\u7406 {len(links)} \u4e2a\u94fe\u63a5")
+                        # 批量处理手动粘贴的链接
+                        log_msg(f"开始处理 {len(links)} 个链接")
                         for i, url in enumerate(links):
                             if not scraper_status["running"]:
                                 # repaired corrupted line
                                 break
 
                             scraper_status["current"] = i + 1
-                            log_msg(f"\u5f00\u59cb\u5904\u7406\u5546\u54c1\u94fe\u63a5: {url}")
-                            log_msg(f"\u5f00\u59cb\u91c7\u96c6\u5546\u54c1: {url}")
+                            log_msg(f"开始处理商品链接: {url}")
+                            log_msg(f"开始采集商品: {url}")
                             try:
                                 result = scraper.scrape_product(page, url, i)
-                                log_msg(f"\u6b63\u5728\u5904\u7406\u7b2c {i+1}/{len(links)} \u4e2a\u94fe\u63a5: {url}")
-                                log_msg(f"\u5904\u7406\u8fdb\u5ea6 {i+1}/{len(links)}: {url}")
+                                log_msg(f"正在处理第 {i+1}/{len(links)} 个链接: {url}")
+                                log_msg(f"处理进度 {i+1}/{len(links)}: {url}")
                                 if result.get('success'):
                                     folder_path = result.get('folder')
                                     if folder_path:
@@ -1158,24 +1211,24 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                             queue_manager = get_task_queue()
                                             task_id = queue_manager.add_task(folder_path)
                                             if task_id:
-                                                log_msg(f"\u91c7\u96c6\u6210\u529f\uff0c\u51c6\u5907\u52a0\u5165\u4e0a\u4f20\u961f\u5217: {folder_path}")
-                                                log_msg(f"\u91c7\u96c6\u76ee\u5f55: {folder_path}")
+                                                log_msg(f"采集成功，准备加入上传队列: {folder_path}")
+                                                log_msg(f"采集目录: {folder_path}")
                                         except Exception as e:
-                                            log_msg(f"\u52a0\u5165\u4e0a\u4f20\u961f\u5217\u5931\u8d25: {e}")
-                                            log_msg(f"\u961f\u5217\u5904\u7406\u5f02\u5e38: {e}")
+                                            log_msg(f"加入上传队列失败: {e}")
+                                            log_msg(f"队列处理异常: {e}")
                                 else:
-                                    log_msg(f"\u91c7\u96c6\u5931\u8d25: {result}")
+                                    log_msg(f"采集失败: {result}")
                             except Exception as ex:
-                                log_msg(f"\u91c7\u96c6\u5931\u8d25: {str(ex)}")
-                                log_msg(f"\u91c7\u96c6\u5f02\u5e38\u8be6\u60c5: {str(ex)}")
+                                log_msg(f"采集失败: {str(ex)}")
+                                log_msg(f"采集异常详情: {str(ex)}")
                             time.sleep(2)
 
                     browser.close()
                     # repaired corrupted line
                     # repaired corrupted line
             except Exception as e:
-                log_msg(f"\u6587\u4ef6\u8f6e\u8be2\u91c7\u96c6\u5f02\u5e38: {str(e)}")
-                log_msg(f"\u8f6e\u8be2\u5f02\u5e38\u8be6\u60c5: {str(e)}")
+                log_msg(f"文件轮询采集异常: {str(e)}")
+                log_msg(f"轮询异常详情: {str(e)}")
                 log_msg(traceback.format_exc())
 
         thread = threading.Thread(target=run_in_thread)
@@ -1199,8 +1252,8 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
         asyncio.create_task(process_logs())
 
     except Exception as e:
-        await _log_scraper(f"\u91c7\u96c6\u8bf7\u6c42\u6267\u884c\u5f02\u5e38: {str(e)}")
-        await _log_scraper(f"\u91c7\u96c6\u5f02\u5e38\u8be6\u60c5: {str(e)}")
+        await _log_scraper(f"采集请求执行异常: {str(e)}")
+        await _log_scraper(f"采集异常详情: {str(e)}")
 async def _log_scraper(message: str):
     scraper_status["logs"].append({
         "time": time.strftime("%H:%M:%S"),
@@ -1344,7 +1397,7 @@ def select_folders_gui():
     root = tk.Tk()
     root.withdraw()
     root.attributes('-topmost', True)
-    folder = filedialog.askdirectory(title="\u9009\u62e9\u8981\u626b\u63cf\u7684\u5546\u54c1\u76ee\u5f55")
+    folder = filedialog.askdirectory(title="选择要扫描的商品目录")
     root.destroy()
     return folder
 
@@ -1393,8 +1446,8 @@ async def select_folders_batch():
                 if os.path.exists(info_json_path):
                     folders.append(item_path)
     except Exception as e:
-        print(f"\u5546\u54c1\u6570\u636e\u5165\u5e93\u5931\u8d25: {e}")
-        print(f"\u5165\u5e93\u5f02\u5e38\u8be6\u60c5: {e}")
+        print(f"商品数据入库失败: {e}")
+        print(f"入库异常详情: {e}")
     return {"folders": folders, "parent_folder": parent_folder}
 
 @app.get("/api/scrape/select-file")
@@ -1478,7 +1531,7 @@ async def reset_processed_by_id(task_id: str):
 
 @app.post("/api/task-queue/repair-processed-task-ids")
 async def repair_processed_task_ids():
-    """\u6839\u636e\u6587\u4ef6\u5939\u3001shop_name\u3001sku \u548c item_id \u751f\u6210 task_id"""
+    """根据文件夹、shop_name、sku 和 item_id 生成 task_id"""
     manager = get_task_queue()
     result = manager.repair_processed_task_ids()
     return {"success": True, **result}
@@ -1614,7 +1667,7 @@ def run_upload_worker():
             folder_path = task['folder_path']
             task_id = task['task_id']
 
-            print(f"[Upload Worker] \u5f00\u59cb\u4e0a\u4f20: {folder_path}")
+            print(f"[Upload Worker] 开始上传: {folder_path}")
             # duplicate legacy log removed
             try:
                 async def do_upload():
@@ -1626,8 +1679,8 @@ def run_upload_worker():
                             # rebuild browser if health check fails
                             await browser.page.evaluate('1')
                         except Exception as health_err:
-                            print(f"[Upload Worker] \u6d4f\u89c8\u5668\u5065\u5eb7\u68c0\u67e5\u5931\u8d25: {health_err}")
-                            print(f"[Upload Worker] \u5065\u5eb7\u68c0\u67e5\u8be6\u60c5: {health_err}")
+                            print(f"[Upload Worker] 浏览器健康检查失败: {health_err}")
+                            print(f"[Upload Worker] 健康检查详情: {health_err}")
                             old_browser = browser
                             browser = None  # mark browser invalid
                             try:
@@ -1635,8 +1688,8 @@ def run_upload_worker():
                                 await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
                                 print("log")
                             except Exception as close_err:
-                                print(f"[Upload Worker] \u5173\u95ed\u5f02\u5e38\u6d4f\u89c8\u5668\u5931\u8d25: {close_err}")
-                                print(f"[Upload Worker] \u5173\u95ed\u5f02\u5e38\u8be6\u60c5: {close_err}")
+                                print(f"[Upload Worker] 关闭异常浏览器失败: {close_err}")
+                                print(f"[Upload Worker] 关闭异常详情: {close_err}")
                     # recreate browser if previous page flow already closed it
                     if browser is None:
                         print("log")
@@ -1644,62 +1697,57 @@ def run_upload_worker():
                         await browser.__aenter__()
                         
                         # create a new browser instance
-                        print("[Upload Worker] \u6d4f\u89c8\u5668\u5df2\u91cd\u5efa")
+                        print("[Upload Worker] 浏览器已重建")
                         await asyncio.sleep(3)
                         
                         # restore cookies
                         await browser.set_cookies(cookie_str)
                         
                         # wait for cookies to take effect
-                        print("[Upload Worker] Cookie \u5df2\u6062\u590d")
+                        print("[Upload Worker] Cookie 已恢复")
                         await asyncio.sleep(2)
                         
                         # open upload page
-                        print("[Upload Worker] \u6b63\u5728\u6253\u5f00\u4e0a\u4f20\u9875\u9762")
+                        print("[Upload Worker] 正在打开上传页面")
                         await browser.goto(uploader.upload_url)
                         await browser.wait_for_load_state()
                         
                         # wait for page to become stable
                         page_wait_ms = config_manager.get('upload.page_load_wait_ms', 5000)
-                        print(f"[Upload Worker] \u7b49\u5f85\u9875\u9762\u7a33\u5b9a ({page_wait_ms}ms)...")
-                        print(f"[Upload Worker] \u9875\u9762\u7b49\u5f85 {page_wait_ms}ms")
+                        print(f"[Upload Worker] 等待页面稳定 ({page_wait_ms}ms)...")
+                        print(f"[Upload Worker] 页面等待 {page_wait_ms}ms")
                     
                     json_path = os.path.join(folder_path, "info.json")
                     result = await uploader.upload_single_product(json_path, browser)
                     
-                    # decide whether to keep browser after auto publish
-                    if result.get('success') and auto_publish:
-                        try:
-                            post_publish_wait_ms = config_manager.get('upload.post_publish_wait_ms', 10000)
-                            keep_browser = config_manager.get('upload.keep_browser_open_after_publish', False)
-                            if keep_browser:
-                                print(f"[Upload Worker] \u81ea\u52a8\u53d1\u5e03\u6210\u529f\uff0c\u6309\u914d\u7f6e\u4fdd\u7559\u6d4f\u89c8\u5668\u5e76\u7b49\u5f85 {post_publish_wait_ms}ms")
-                                print(f"[Upload Worker] \u4fdd\u7559\u6d4f\u89c8\u5668\u7b49\u5f85: {post_publish_wait_ms}ms")
-                            else:
-                                print(f"[Upload Worker] \u81ea\u52a8\u53d1\u5e03\u6210\u529f\uff0c\u7b49\u5f85 {post_publish_wait_ms}ms \u540e\u5173\u95ed\u6d4f\u89c8\u5668")
-                                print(f"[Upload Worker] \u53d1\u5e03\u540e\u7b49\u5f85: {post_publish_wait_ms}ms")
-                                await browser.__aexit__(None, None, None)
-                                print("[Upload Worker] \u6d4f\u89c8\u5668\u5df2\u5173\u95ed")
-                                browser = None
-                        except Exception as e:
-                            print(f"[Upload Worker] \u53d1\u5e03\u540e\u7b49\u5f85\u5904\u7406\u5931\u8d25: {e}")
-                            print(f"[Upload Worker] \u7b49\u5f85\u5904\u7406\u5f02\u5e38\u8be6\u60c5: {e}")
+                    try:
+                        browser = await handle_browser_after_upload_result(
+                            browser,
+                            result,
+                            auto_publish=auto_publish,
+                            headless=headless,
+                            cookie_str=cookie_str,
+                            log_prefix="[Upload Worker] ",
+                            recreate_after_close=False,
+                        )
+                    except Exception as e:
+                        print(f"[Upload Worker] 发布后浏览器处理失败: {e}")
                     return result
 
                 result = asyncio.run(do_upload())
 
                 if result.get('success'):
                     manager.mark_completed(task_id)
-                    print(f"[Upload Worker] \u4e0a\u4f20\u6210\u529f: {folder_path}")
-                    print(f"[Upload Worker] \u5df2\u5b8c\u6210\u4efb\u52a1: {folder_path}")
+                    print(f"[Upload Worker] 上传成功: {folder_path}")
+                    print(f"[Upload Worker] 已完成任务: {folder_path}")
                     error_msg = result.get('error', 'Unknown error')
                     if result.get('pending'):
                         manager.mark_completed(task_id)
-                        print(f"[Upload Worker] \u5546\u54c1\u5904\u4e8e\u5f85\u624b\u52a8\u53d1\u5e03\u72b6\u6001: {folder_path}")
-                        print(f"[Upload Worker] \u5df2\u6807\u8bb0\u5b8c\u6210: {folder_path}")
+                        print(f"[Upload Worker] 商品处于待手动发布状态: {folder_path}")
+                        print(f"[Upload Worker] 已标记完成: {folder_path}")
                         manager.mark_failed(task_id, error_msg)
-                        print(f"[Upload Worker] \u6807\u8bb0\u5931\u8d25: {folder_path}, error: {error_msg}")
-                        print(f"[Upload Worker] \u5931\u8d25\u8be6\u60c5: {folder_path}, error: {error_msg}")
+                        print(f"[Upload Worker] 标记失败: {folder_path}, error: {error_msg}")
+                        print(f"[Upload Worker] 失败详情: {folder_path}, error: {error_msg}")
                         if browser is not None:
                             try:
                                 asyncio.run(browser.__aexit__(None, None, None))
@@ -1709,8 +1757,8 @@ def run_upload_worker():
 
             except Exception as e:
                 manager.mark_failed(task_id, str(e))
-                print(f"[Upload Worker] \u4e0a\u4f20\u5931\u8d25: {folder_path}, error: {e}")
-                print(f"[Upload Worker] \u5f02\u5e38\u8be6\u60c5: {folder_path}, error: {e}")
+                print(f"[Upload Worker] 上传失败: {folder_path}, error: {e}")
+                print(f"[Upload Worker] 异常详情: {folder_path}, error: {e}")
                 if browser is not None:
                     try:
                         asyncio.run(browser.__aexit__(None, None, None))
@@ -1728,8 +1776,8 @@ def run_upload_worker():
                 pass
 
     except Exception as e:
-        print(f"[Upload Worker] Worker\u5f02\u5e38: {e}")
-        print(f"[Upload Worker] \u5f02\u5e38\u8be6\u60c5: {e}")
+        print(f"[Upload Worker] Worker异常: {e}")
+        print(f"[Upload Worker] 异常详情: {e}")
 @app.post("/api/task-queue/start-worker")
 async def start_upload_worker():
     global upload_worker_thread, upload_worker_stop_event
@@ -1786,11 +1834,6 @@ if __name__ == "__main__":
     print(f"SERVER STARTING - {server_host}:{server_port}")
     print("="*60)
     uvicorn.run(app, host=server_host, port=server_port, access_log=False)
-
-
-
-
-
 
 
 
