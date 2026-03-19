@@ -26,7 +26,7 @@ const titleSourceTestResult = ref(null)
 const defaultTitleSourceConfigs = () => ([
   { id: 'title', label: '标题', enabled: true, path: 'title' },
   { id: 'main_text', label: '主图文字', enabled: true, path: 'images.main[].text_cn' },
-  { id: 'detail_text', label: '详情图文字', enabled: false, path: 'images.detail[].text_cn' },
+  { id: 'detail_text', label: '详情图文字', enabled: true, path: 'images.detail[].text_cn' },
   { id: 'attributes', label: '属性', enabled: true, path: 'dom.attributes[]' }
 ])
 

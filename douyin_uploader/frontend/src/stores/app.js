@@ -16,6 +16,7 @@ export const useAppStore = defineStore('app', () => {
     paused: false,
     current: 0,
     total: 0,
+    logs: [],
     results: []
   })
   const scraperStatus = ref({
@@ -23,6 +24,8 @@ export const useAppStore = defineStore('app', () => {
     current: 0,
     total: 0,
     logs: [],
+    warnings: [],
+    warning_event: null,
     idle_timed_out: false,
     idle_message: ''
   })
@@ -289,6 +292,8 @@ export const useAppStore = defineStore('app', () => {
       current: 0,
       total: 0,
       logs: [],
+      warnings: [],
+      warning_event: null,
       idle_timed_out: false,
       idle_message: ''
     }

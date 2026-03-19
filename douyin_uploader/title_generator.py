@@ -29,7 +29,7 @@ DEFAULT_PROMPT_TEMPLATE = """你是一个电商标题优化专家。请根据以
 DEFAULT_TITLE_SOURCE_CONFIGS = [
     {"id": "title", "label": "标题", "enabled": True, "path": "title"},
     {"id": "main_text", "label": "主图文字", "enabled": True, "path": "images.main[].text_cn"},
-    {"id": "detail_text", "label": "详情图文字", "enabled": False, "path": "images.detail[].text_cn"},
+    {"id": "detail_text", "label": "详情图文字", "enabled": True, "path": "images.detail[].text_cn"},
     {"id": "attributes", "label": "属性", "enabled": True, "path": "dom.attributes[]"},
 ]
 

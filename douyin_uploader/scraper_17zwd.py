@@ -4,7 +4,7 @@ import re
 import time
 import asyncio
 from pathlib import Path
-from typing import List, Optional, Callable, Dict
+from typing import List, Optional, Callable, Dict, Any
 from urllib.parse import urljoin, urlparse
 
 from playwright.sync_api import sync_playwright
@@ -24,6 +24,158 @@ DEFAULT_HEADLESS = True
 SCRAPER_CONFIG_FILE = "scraper_config.json"
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
+FABRIC_SPLIT_RE = re.compile(r"[\s/、，,；;｜|]+")
+FABRIC_PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+FABRIC_LABEL_RE = re.compile(r"^(?:材质成分|面料成分|成分)[:：\s]*")
+KNOWN_FABRIC_NAMES = sorted(
+    {
+        "再生纤维素纤维",
+        "聚酯纤维",
+        "聚酯",
+        "涤纶",
+        "粘胶纤维",
+        "粘纤",
+        "莱赛尔纤维",
+        "莫代尔",
+        "锦纶",
+        "氨纶",
+        "腈纶",
+        "维纶",
+        "丙纶",
+        "氯纶",
+        "铜氨纤维",
+        "羊毛",
+        "羊绒",
+        "兔毛",
+        "桑蚕丝",
+        "真丝",
+        "亚麻",
+        "棉",
+        "麻",
+        "PU",
+    },
+    key=len,
+    reverse=True,
+)
+
+
+def _format_percent_value(value: float) -> str:
+    if abs(value - round(value)) < 1e-6:
+        return str(int(round(value)))
+    return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def _normalize_fabric_text(raw_text: str) -> str:
+    text = str(raw_text or "").strip()
+    text = FABRIC_LABEL_RE.sub("", text)
+    text = re.sub(r"[（(][^）)]*[）)]", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
+
+
+def _split_fabric_tokens(text: str) -> List[str]:
+    tokens = [token.strip() for token in FABRIC_SPLIT_RE.split(str(text or "").strip()) if token.strip()]
+    return [token for token in tokens if not re.fullmatch(r"\d+(?:\.\d+)?%?", token)]
+
+
+def _extract_fabric_name_and_prefix(text: str) -> tuple[str, List[str]]:
+    normalized = str(text or "").strip()
+    if not normalized:
+        return "", []
+
+    tokens = _split_fabric_tokens(normalized)
+    if len(tokens) >= 2:
+        return tokens[-1], tokens[:-1]
+
+    compact = re.sub(r"\s+", "", normalized)
+    for fabric_name in KNOWN_FABRIC_NAMES:
+        if compact.endswith(fabric_name):
+            prefix = compact[: -len(fabric_name)].strip()
+            prefix_tokens = _split_fabric_tokens(prefix) if prefix else []
+            return fabric_name, prefix_tokens
+
+    if tokens:
+        return tokens[-1], tokens[:-1]
+    return normalized, []
+
+
+def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Optional[Dict[str, Any]]]:
+    text = _normalize_fabric_text(raw_text)
+    if not text:
+        return [], None
+
+    matches = list(FABRIC_PERCENT_RE.finditer(text))
+    entries: List[Dict[str, str]] = []
+
+    if matches:
+        cursor = 0
+        for match in matches:
+            left_chunk = text[cursor:match.start()].strip()
+            percent = match.group(1)
+            name, prefix_tokens = _extract_fabric_name_and_prefix(left_chunk)
+            for token in prefix_tokens:
+                entries.append({"name": token, "percent": ""})
+            if name:
+                entries.append({"name": name, "percent": percent})
+            cursor = match.end()
+
+        tail_chunk = text[cursor:].strip()
+        for token in _split_fabric_tokens(tail_chunk):
+            entries.append({"name": token, "percent": ""})
+    else:
+        entries = [{"name": token, "percent": ""} for token in _split_fabric_tokens(text)]
+
+    cleaned_entries: List[Dict[str, str]] = []
+    for entry in entries:
+        name = str(entry.get("name", "")).strip()
+        percent = str(entry.get("percent", "")).strip()
+        if not name:
+            continue
+        cleaned_entries.append({"name": name, "percent": percent})
+
+    if not cleaned_entries:
+        return [], None
+
+    explicit_total = 0.0
+    missing_indexes: List[int] = []
+    for index, entry in enumerate(cleaned_entries):
+        percent = entry.get("percent", "")
+        if percent:
+            try:
+                explicit_total += float(percent)
+            except Exception:
+                missing_indexes.append(index)
+        else:
+            missing_indexes.append(index)
+
+    warning: Optional[Dict[str, Any]] = None
+    if explicit_total > 100:
+        warning = {
+            "code": "fabric_percent_overflow",
+            "message": "材质成分中的百分比总和超过 100%，请人工检查。",
+            "raw_text": text,
+            "parsed": cleaned_entries,
+        }
+    elif len(missing_indexes) == 1:
+        remaining = round(100 - explicit_total, 2)
+        if remaining < 0:
+            warning = {
+                "code": "fabric_percent_negative",
+                "message": "材质成分剩余占比小于 0，未自动推断，请人工检查。",
+                "raw_text": text,
+                "parsed": cleaned_entries,
+            }
+        else:
+            cleaned_entries[missing_indexes[0]]["percent"] = _format_percent_value(remaining)
+    elif len(missing_indexes) > 1:
+        warning = {
+            "code": "fabric_percent_ambiguous",
+            "message": "材质成分存在多个未标注百分比的材质，未自动推断，请人工检查。",
+            "raw_text": text,
+            "parsed": cleaned_entries,
+        }
+
+    return cleaned_entries, warning
 
 
 def load_scraper_config() -> dict:
@@ -670,6 +822,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                     attributes,
                     size_options: extract_size_price(),
                     color_options: color_options,
+                    fabric_raw_text: fabric_text,
                     fabric: fabric_parts,
                     wholesale_price: extract_wholesale_price(),
                     sku,
@@ -832,12 +985,27 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
 
 class Scraper17zwd:
     def __init__(self, output_folder: str = DEFAULT_OUTPUT_FOLDER, headless: bool = DEFAULT_HEADLESS,
-                 logger: Optional[Callable] = None, should_stop: Optional[Callable[[], bool]] = None):
+                 logger: Optional[Callable] = None, should_stop: Optional[Callable[[], bool]] = None,
+                 warning_logger: Optional[Callable[[Dict[str, Any]], None]] = None):
         self.output_folder = output_folder
         self.headless = headless
         self.logger = logger or print
         self.should_stop = should_stop
+        self.warning_logger = warning_logger
         self.shop_profile_id = ""
+
+    def _emit_warning(self, code: str, message: str, detail: Optional[Dict[str, Any]] = None) -> None:
+        payload = {
+            "code": code,
+            "message": message,
+            "detail": detail or {},
+        }
+        if self.warning_logger:
+            try:
+                self.warning_logger(payload)
+            except Exception:
+                pass
+        self.logger(f"[告警] {message}")
 
     def scrape_color_options_only(self, page, url: str, folder_path: str) -> list:
         """Only scrape color options and color images without touching other logic."""
@@ -1344,6 +1512,22 @@ class Scraper17zwd:
                 remove_attr_keys = []
                 attr_key_mappings = []
 
+            fabric_raw_text = dom_data.get("fabric_raw_text", "") or ""
+            fabric_parts, fabric_warning = parse_fabric_components(fabric_raw_text)
+            if not fabric_parts:
+                fabric_parts = dom_data.get("fabric", []) or []
+            if fabric_warning:
+                self._emit_warning(
+                    fabric_warning.get("code", "fabric_parse_warning"),
+                    fabric_warning.get("message", "材质成分解析告警"),
+                    {
+                        "url": url,
+                        "title": product_info.get("title", "") or dom_data.get("title", ""),
+                        "raw_text": fabric_warning.get("raw_text", fabric_raw_text),
+                        "parsed": fabric_warning.get("parsed", fabric_parts),
+                    },
+                )
+
             self.logger("start OCR extraction for main images")
             ocr_text_map = {}
             if not pytesseract or not Image:
@@ -1407,7 +1591,8 @@ class Scraper17zwd:
                     ),
                     "size_options": dom_data.get("size_options", []),
                     "color_options": color_options,
-                    "fabric": dom_data.get("fabric", []),
+                    "fabric_raw_text": fabric_raw_text,
+                    "fabric": fabric_parts,
                     "wholesale_price": dom_data.get("wholesale_price", ""),
                     "sku": dom_data.get("sku", ""),
                     "shop_name": dom_data.get("shop_name", ""),

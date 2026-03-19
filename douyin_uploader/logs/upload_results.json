@@ -1330,5 +1330,104 @@
     "title": "男装 春季新款复古宽松直筒牛仔裤男 修饰腿型百搭",
     "price": 166.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 14:34:27",
+    "product_name": "114_item_161402290",
+    "json_path": "F:\\Uku\\艾度\\114_item_161402290\\info.json",
+    "success": true,
+    "title": "男装 春夏新款美式水洗宽松阔腿牛仔裤 修饰腿型百搭",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 14:37:32",
+    "product_name": "229_item_161402229",
+    "json_path": "F:\\Uku\\艾度\\229_item_161402229\\info.json",
+    "success": true,
+    "title": "男装 春夏新款美式复古阔腿牛仔裤修饰腿型显高百搭",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 14:40:21",
+    "product_name": "344_item_161402058",
+    "json_path": "F:\\Uku\\艾度\\344_item_161402058\\info.json",
+    "success": true,
+    "title": "男装 春夏新款美式复古痞帅宽松弯刀牛仔裤修饰腿型百搭",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 14:43:08",
+    "product_name": "459_item_161401910",
+    "json_path": "F:\\Uku\\艾度\\459_item_161401910\\info.json",
+    "success": true,
+    "title": "男装 春夏季新款美式迷彩宽松直筒工装裤痞帅舒适百搭",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 14:46:16",
+    "product_name": "574_item_161401747",
+    "json_path": "F:\\Uku\\艾度\\574_item_161401747\\info.json",
+    "success": true,
+    "title": "男装 春夏新款美式复古宽松舒适弯刀牛仔裤男女百搭",
+    "price": 178.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 14:56:33",
+    "product_name": "689_item_161401569",
+    "json_path": "F:\\Uku\\艾度\\689_item_161401569\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-19 15:16:44",
+    "product_name": "689_item_161401569",
+    "json_path": "F:\\Uku\\艾度\\689_item_161401569\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "未找到文件上传输入框"
+  },
+  {
+    "timestamp": "2026-03-19 15:17:40",
+    "product_name": "804_item_161401427",
+    "json_path": "F:\\Uku\\艾度\\804_item_161401427\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "未找到文件上传输入框"
+  },
+  {
+    "timestamp": "2026-03-19 15:45:58",
+    "product_name": "689_item_161401569",
+    "json_path": "F:\\Uku\\艾度\\689_item_161401569\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "ElementHandle.set_input_files: Error: Non-multiple file input can only accept single file"
+  },
+  {
+    "timestamp": "2026-03-19 15:46:31",
+    "product_name": "804_item_161401427",
+    "json_path": "F:\\Uku\\艾度\\804_item_161401427\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "ElementHandle.set_input_files: Error: Non-multiple file input can only accept single file"
+  },
+  {
+    "timestamp": "2026-03-19 15:52:41",
+    "product_name": "689_item_161401569",
+    "json_path": "F:\\Uku\\艾度\\689_item_161401569\\info.json",
+    "success": true,
+    "title": "男装 春夏新款美式复古宽松阔腿牛仔裤痞帅百搭修饰腿型",
+    "price": 175.0,
+    "error": ""
   }
 ]

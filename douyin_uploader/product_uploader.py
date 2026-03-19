@@ -17,11 +17,21 @@ class ProductUploader:
         self.title_generator = DoubanTitleGenerator()
         self.debug_mode = debug_mode
         self.auto_publish = auto_publish
+        self.runtime_logger = None
+
+    def _emit_runtime_log(self, message: str):
+        print(message)
+        if callable(self.runtime_logger):
+            try:
+                self.runtime_logger(message)
+            except Exception:
+                pass
+
     async def wait_for_user(self, step_name: str):
         upload_logger.log_operation(f"等待用户操作: {step_name}", level='info')
         if not self.debug_mode:
             return
-        print(f"\n{'='*50}")
+        self._emit_runtime_log(f"\n{'='*50}")
         print(f"调试模式: 等待手动操作 - {step_name}")
         print("请手动完成操作，然后按回车继续...")
         print(f"{'='*50}\n")
@@ -29,10 +39,10 @@ class ProductUploader:
     async def upload_single_product(self, json_path: str, browser: DouyinBrowser) -> Dict:
         product_name = Path(json_path).parent.name
         
-        print(f"\n{'='*50}")
-        print(f"开始上传商品: {json_path}")
-        print(f"调试模式: {'开启' if self.debug_mode else '关闭'}")
-        print(f"{'='*50}")
+        self._emit_runtime_log(f"\n{'='*50}")
+        self._emit_runtime_log(f"开始上传商品: {json_path}")
+        self._emit_runtime_log(f"调试模式: {'开启' if self.debug_mode else '关闭'}")
+        self._emit_runtime_log(f"{'='*50}")
         
         upload_logger.log_upload_start(product_name, json_path)
         
@@ -74,7 +84,7 @@ class ProductUploader:
                 return {"success": True, "product": display_title, "douyin_title": douyin_title}
             except Exception as e:
                 error_msg = f"上传尝试 {attempt + 1} 失败: {e}"
-                print(error_msg)
+                self._emit_runtime_log(error_msg)
                 
                 if attempt < self.retry_times - 1:
                     await asyncio.sleep(self.retry_delay / 1000)
@@ -501,34 +511,34 @@ class ProductUploader:
         # 用于缓存生成的标题，避免重复生成
         cached_title = None
         
-        print(f"\n[1] 检查页面状态...")
+        self._emit_runtime_log(f"\n[1] 检查页面状态...")
         
         # 首先检查浏览器页面是否仍然有效
         try:
             current_url = browser.page.url
         except Exception as e:
-            print(f"[1] 页面已失效，需要重新导航: {e}")
+            self._emit_runtime_log(f"[1] 页面已失效，需要重新导航: {e}")
             current_url = None
         
         # 如果当前不在上传页面，或者页面已关闭/崩溃，才重新导航
         if not current_url or 'fxg.jinritemai.com' not in current_url or 'create' not in current_url:
-            print(f"[1] 当前页面: {current_url}")
-            print(f"[1] 导航到上传页面...")
+            self._emit_runtime_log(f"[1] 当前页面: {current_url}")
+            self._emit_runtime_log(f"[1] 导航到上传页面...")
             try:
                 await browser.goto(self.upload_url)
                 await browser.wait_for_load_state()
                 await asyncio.sleep(5)  # 等待页面完全加载
             except Exception as nav_err:
-                print(f"[1] 导航失败，页面可能已关闭: {nav_err}")
+                self._emit_runtime_log(f"[1] 导航失败，页面可能已关闭: {nav_err}")
                 raise  # 重新抛出异常，让上层处理
         else:
-            print(f"[1] 已在创建商品页面，无需重新导航")
+            self._emit_runtime_log(f"[1] 已在创建商品页面，无需重新导航")
             # 确保页面已完全加载
             try:
                 await browser.wait_for_load_state()
                 await asyncio.sleep(2)
             except Exception as wait_err:
-                print(f"[1] 等待页面加载失败: {wait_err}")
+                self._emit_runtime_log(f"[1] 等待页面加载失败: {wait_err}")
                 raise  # 重新抛出异常
         
         await self.wait_for_user("页面加载完成")
@@ -537,10 +547,10 @@ class ProductUploader:
         max_retries = 3
         for attempt in range(max_retries):
             try:
-                print(f"\n[2] 上传主图... (尝试 {attempt + 1}/{max_retries})")
+                self._emit_runtime_log(f"\n[2] 上传主图... (尝试 {attempt + 1}/{max_retries})")
                 await self._upload_main_images(browser, product)
                 
-                print(f"\n[3] 填写标题... (尝试 {attempt + 1}/{max_retries})")
+                self._emit_runtime_log(f"\n[3] 填写标题... (尝试 {attempt + 1}/{max_retries})")
                 # 如果已经有缓存的标题，直接填写，不再重新生成
                 cached_title = await self._fill_title_with_cache(browser, product, cached_title)
                 product["douyin_title"] = cached_title or ""
@@ -549,31 +559,31 @@ class ProductUploader:
                 break
                 
             except Exception as e:
-                print(f"第一个页面步骤失败 (尝试 {attempt + 1}/{max_retries}): {e}")
+                self._emit_runtime_log(f"第一个页面步骤失败 (尝试 {attempt + 1}/{max_retries}): {e}")
                 if attempt < max_retries - 1:
-                    print(f"等待 2 秒后重试...")
+                    self._emit_runtime_log(f"等待 2 秒后重试...")
                     await asyncio.sleep(2)
                     # 刷新页面重新开始
                     try:
                         await browser.goto(self.upload_url)
                         await browser.wait_for_load_state()
                         await asyncio.sleep(3)
-                        print("页面已刷新，重新尝试...")
+                        self._emit_runtime_log("页面已刷新，重新尝试...")
                     except Exception as refresh_err:
-                        print(f"刷新页面失败: {refresh_err}")
+                        self._emit_runtime_log(f"刷新页面失败: {refresh_err}")
                         raise
                 else:
-                    print(f"第一个页面步骤在 {max_retries} 次尝试后仍然失败")
+                    self._emit_runtime_log(f"第一个页面步骤在 {max_retries} 次尝试后仍然失败")
                     raise
         
-        print(f"\n[4] 点击下一步（系统自动选择分类）...")
+        self._emit_runtime_log(f"\n[4] 点击下一步（系统自动选择分类）...")
         await self._select_category(browser, product)
         await self.wait_for_user("分类选择完成")
         
-        print(f"\n[5] 填写属性...")
+        self._emit_runtime_log(f"\n[5] 填写属性...")
         await self._fill_attributes(browser, product)
         
-        print(f"\n[6] 上传详情图...")
+        self._emit_runtime_log(f"\n[6] 上传详情图...")
         
         await self.wait_for_user("开始上传详情图")
         
@@ -583,24 +593,24 @@ class ProductUploader:
         if self.auto_publish:
             wait_ms = config_manager.get('upload.detail_upload_wait_ms', 10000)
             if wait_ms and wait_ms > 0:
-                print(f"详情图上传后等待: {wait_ms} ms")
+                self._emit_runtime_log(f"详情图上传后等待: {wait_ms} ms")
                 await asyncio.sleep(wait_ms / 1000)
-        print(f"\n[7] 设置 SKU...")
+        self._emit_runtime_log(f"\n[7] 设置 SKU...")
         await self._fill_skus(browser, product)
         
         await self.wait_for_user("SKU 设置完成")
         
         if not self.auto_publish:
-            print("\n手动发布模式：已完成所有填写步骤，等待手动发布...")
+            self._emit_runtime_log("\n手动发布模式：已完成所有填写步骤，等待手动发布...")
             return {"pending": True, "douyin_title": product.get("douyin_title", "")}
 
         if self.auto_publish:
             wait_ms = config_manager.get('upload.auto_publish_wait_ms', 10000)
             if wait_ms and wait_ms > 0:
-                print(f"自动发布前等待 {wait_ms} ms")
+                self._emit_runtime_log(f"自动发布前等待 {wait_ms} ms")
                 await asyncio.sleep(wait_ms / 1000)
 
-        print(f"\n[8] 发布商品...")
+        self._emit_runtime_log(f"\n[8] 发布商品...")
         await self.wait_for_user("准备发布商品")
         await self._submit_product(browser)
         return {"success": True, "douyin_title": product.get("douyin_title", "")}
@@ -611,7 +621,7 @@ class ProductUploader:
         
         main_images = product.get('images', {}).get('main', [])[:max_main]
         if not main_images:
-            print("警告: 没有主图")
+            self._emit_runtime_log("警告: 没有主图")
             return
         
         image_paths = []
@@ -621,27 +631,27 @@ class ProductUploader:
                 image_paths.append(img_path)
         
         if not image_paths:
-            print("警告: 主图文件不存在")
+            self._emit_runtime_log("警告: 主图文件不存在")
             return
         
-        print(f"将上传 {len(image_paths)} 张主图")
+        self._emit_runtime_log(f"将上传 {len(image_paths)} 张主图")
         for i, p in enumerate(image_paths, 1):
-            print(f"  {i}. {Path(p).name}")
+            self._emit_runtime_log(f"  {i}. {Path(p).name}")
         
         await self.wait_for_user("开始上传主图")
         
         try:
             file_inputs = await browser.page.query_selector_all('input[type="file"]')
-            print(f"找到 {len(file_inputs)} 个文件上传输入框")
+            self._emit_runtime_log(f"找到 {len(file_inputs)} 个文件上传输入框")
             
             if file_inputs:
                 await file_inputs[0].set_input_files(image_paths)
-                print("主图已添加到上传队列，等待上传完成...")
+                self._emit_runtime_log("主图已添加到上传队列，等待上传完成...")
                 await asyncio.sleep(5)
             else:
                 raise Exception("未找到文件上传输入框")
         except Exception as e:
-            print(f"主图上传错误: {e}")
+            self._emit_runtime_log(f"主图上传错误: {e}")
             raise  # 重新抛出异常，让上层重试
         
         await self.wait_for_user("主图上传完成")
@@ -1154,7 +1164,7 @@ class ProductUploader:
         
         print(f"将上传 {len(image_paths)} 张详情图:")
         for i, p in enumerate(image_paths[:5], 1):
-            print(f"  {i}. {Path(p).name}")
+            self._emit_runtime_log(f"  {i}. {Path(p).name}")
         if len(image_paths) > 5:
             print(f"  ... 还有 {len(image_paths) - 5} 张")
         

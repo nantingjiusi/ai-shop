@@ -97,6 +97,7 @@ upload_status = {
     "current": 0,
     "total": 0,
     "results": [],
+    "logs": [],
     "ws_clients": [],
     "paused": False
 }
@@ -169,6 +170,8 @@ scraper_status = {
     "current": 0,
     "total": 0,
     "logs": [],
+    "warnings": [],
+    "warning_event": None,
     "ws_clients": [],
     "file_offset": 0,
     "mode": "links",
@@ -333,6 +336,7 @@ async def start_upload(request: UploadRequest):
     upload_status["current"] = request.start_index
     upload_status["total"] = len(json_files)
     upload_status["results"] = []
+    upload_status["logs"] = []
     
     asyncio.create_task(run_upload_task(json_dir, request.start_index))
     
@@ -343,15 +347,21 @@ async def run_upload_task(json_dir: str, start_index: int):
         from config_manager import config_manager
         from product_uploader import ProductUploader
         from browser_client import DouyinBrowser
-        
+
         cookie_str = config_manager.get('cookies', '')
         headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
-        
-        print("log")
-        print("[Upload] 开始上传任务")
-        print(f"[Upload] 上传目录: {json_dir}")
-        print(f"[Upload] 无头模式: {headless}")
-        print(f"[Upload] Cookie长度: {len(cookie_str) if cookie_str else 0}")
+
+        def append_upload_log(message: str):
+            upload_status["logs"].append({
+                "time": time.strftime("%H:%M:%S"),
+                "message": message
+            })
+            upload_status["logs"] = upload_status["logs"][-200:]
+
+        append_upload_log("开始上传任务")
+        append_upload_log(f"上传目录: {json_dir}")
+        append_upload_log(f"无头模式: {headless}")
+        append_upload_log(f"Cookie 长度: {len(cookie_str) if cookie_str else 0}")
 
         browser = None
 
@@ -361,39 +371,39 @@ async def run_upload_task(json_dir: str, start_index: int):
                 return browser
             browser = DouyinBrowser(headless=headless)
             await browser.__aenter__()
-            print("[Upload] 浏览器已启动")
+            append_upload_log("浏览器已启动")
             await browser.set_cookies(cookie_str)
             return browser
 
         auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
         uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
+        uploader.runtime_logger = append_upload_log
         json_files = sorted(Path(json_dir).glob('*/info.json'))
-        
-        print("[Upload] 已读取商品列表")
-        
+
+        append_upload_log("已读取商品列表")
+
         for i, json_file in enumerate(json_files):
             if i < start_index:
                 continue
-            
+
             upload_status["current"] = i + 1
             await broadcast_status()
-            
+
             browser = await ensure_upload_browser()
             result = await uploader.upload_single_product(str(json_file), browser)
             upload_status["results"].append({
                 "file": json_file.parent.name,
                 "result": result
             })
+            append_upload_log(f"完成上传处理: {json_file.parent.name}")
             await broadcast_status()
-            
+
             if isinstance(result, dict) and result.get("pending"):
                 upload_status["paused"] = True
                 upload_status["running"] = False
                 await broadcast_status()
-                # manual publish mode wait
                 while upload_status["paused"]:
                     await asyncio.sleep(1)
-                # exit if task already stopped
                 if not upload_status["running"]:
                     return
             elif auto_publish:
@@ -408,11 +418,17 @@ async def run_upload_task(json_dir: str, start_index: int):
                         recreate_after_close=False,
                     )
                 except Exception as e:
-                    print(f"[Upload] 发布后浏览器处理失败: {e}")
+                    append_upload_log(f"发布后浏览器处理失败: {e}")
                 await asyncio.sleep(uploader.delay_between / 1000)
     except Exception as e:
-        print(f"[Upload] 上传任务异常: {e}")
-        print(f"[Upload] 异常对应目录: {json_dir}")
+        upload_status["logs"].append({
+            "time": time.strftime("%H:%M:%S"),
+            "message": f"上传任务异常: {e}"
+        })
+        upload_status["logs"].append({
+            "time": time.strftime("%H:%M:%S"),
+            "message": f"异常对应目录: {json_dir}"
+        })
         traceback.print_exc()
         upload_status["error"] = str(e)
     finally:
@@ -421,7 +437,6 @@ async def run_upload_task(json_dir: str, start_index: int):
                 await browser.__aexit__(None, None, None)
         except Exception:
             pass
-        print("log")
         upload_status["running"] = False
         await broadcast_status()
 
@@ -431,6 +446,7 @@ async def broadcast_status():
         "paused": upload_status["paused"],
         "current": upload_status["current"],
         "total": upload_status["total"],
+        "logs": upload_status["logs"][-50:],
         "results": upload_status["results"][-10:]
     }
     for client in upload_status["ws_clients"]:
@@ -448,6 +464,7 @@ async def websocket_status(websocket: WebSocket):
             "running": upload_status["running"],
             "current": upload_status["current"],
             "total": upload_status["total"],
+            "logs": upload_status["logs"][-50:],
             "results": upload_status["results"][-10:]
         })
         
@@ -469,6 +486,7 @@ async def get_upload_status():
         "paused": upload_status["paused"],
         "current": upload_status["current"],
         "total": upload_status["total"],
+        "logs": upload_status["logs"][-50:],
         "results": upload_status["results"][-10:]
     }
 
@@ -802,6 +820,8 @@ async def broadcast_scraper_status():
         "current": scraper_status["current"],
         "total": scraper_status["total"],
         "logs": scraper_status["logs"][-20:],
+        "warnings": scraper_status.get("warnings", [])[-20:],
+        "warning_event": scraper_status.get("warning_event"),
         "file_offset": scraper_status.get("file_offset", 0),
         "mode": scraper_status.get("mode", "links"),
         "current_file": scraper_status.get("current_file", ""),
@@ -841,6 +861,8 @@ async def start_scrape(request: ScrapeRequest):
     scraper_status["running"] = True
     scraper_status["current"] = 0
     scraper_status["logs"] = []
+    scraper_status["warnings"] = []
+    scraper_status["warning_event"] = None
     scraper_status["current_file"] = request.input_file if request.input_file else ""
     scraper_status["file_offset"] = 0
     scraper_status["idle_timed_out"] = False
@@ -1208,8 +1230,16 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
         cookies = parse_cookies(cookie) if cookie else []
 
         def log_msg(msg):
-            log_queue.put(msg)
+            log_queue.put({"type": "log", "message": msg})
             print(msg)
+            import sys
+            sys.stdout.flush()
+
+        def warn_msg(payload):
+            warning = dict(payload or {})
+            warning.setdefault("type", "warning")
+            log_queue.put(warning)
+            print(f"[告警] {warning.get('message', '')}")
             import sys
             sys.stdout.flush()
 
@@ -1245,7 +1275,8 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                         output_folder=output_folder,
                         headless=headless,
                         logger=log_msg,
-                        should_stop=should_stop
+                        should_stop=should_stop,
+                        warning_logger=warn_msg,
                     )
                     scraper.shop_profile_id = shop_id or ""
 
@@ -1403,9 +1434,12 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                 while thread.is_alive() or not log_queue.empty():
                     while not log_queue.empty():
                         try:
-                            msg = log_queue.get_nowait()
-                            await _log_scraper(msg)
-                            await broadcast_scraper_status()
+                            item = log_queue.get_nowait()
+                            if isinstance(item, dict) and item.get("type") == "warning":
+                                await _warn_scraper(item)
+                            else:
+                                message = item.get("message") if isinstance(item, dict) else item
+                                await _log_scraper(message)
                         except:
                             pass
                     if thread.is_alive():
@@ -1425,6 +1459,24 @@ async def _log_scraper(message: str):
     })
     await broadcast_scraper_status()
 
+
+async def _warn_scraper(warning: dict):
+    detail = warning.get("detail") or {}
+    warning_item = {
+        "id": warning.get("id") or str(int(time.time() * 1000)),
+        "time": time.strftime("%H:%M:%S"),
+        "code": warning.get("code", "scraper_warning"),
+        "message": warning.get("message", "采集告警"),
+        "detail": detail,
+    }
+    scraper_status["warnings"].append(warning_item)
+    scraper_status["warning_event"] = warning_item
+    scraper_status["logs"].append({
+        "time": warning_item["time"],
+        "message": f"[告警] {warning_item['message']}",
+    })
+    await broadcast_scraper_status()
+
 @app.websocket("/ws/scraper")
 async def websocket_scraper(websocket: WebSocket):
     await websocket.accept()
@@ -1435,6 +1487,8 @@ async def websocket_scraper(websocket: WebSocket):
             "current": scraper_status["current"],
             "total": scraper_status["total"],
             "logs": scraper_status["logs"][-20:],
+            "warnings": scraper_status.get("warnings", [])[-20:],
+            "warning_event": scraper_status.get("warning_event"),
             "file_offset": scraper_status.get("file_offset", 0),
             "mode": scraper_status.get("mode", "links"),
             "current_file": scraper_status.get("current_file", ""),
@@ -1459,6 +1513,8 @@ async def get_scraper_status():
         "current": scraper_status["current"],
         "total": scraper_status["total"],
         "logs": scraper_status["logs"][-20:],
+        "warnings": scraper_status.get("warnings", [])[-20:],
+        "warning_event": scraper_status.get("warning_event"),
         "file_offset": scraper_status.get("file_offset", 0),
         "mode": scraper_status.get("mode", "links"),
         "current_file": scraper_status.get("current_file", ""),
@@ -1490,6 +1546,8 @@ async def reset_scraper():
     scraper_status["current"] = 0
     scraper_status["total"] = 0
     scraper_status["logs"] = []
+    scraper_status["warnings"] = []
+    scraper_status["warning_event"] = None
     scraper_status["file_offset"] = 0
     scraper_status["current_file"] = ""
     scraper_status["idle_timed_out"] = False
@@ -1848,15 +1906,24 @@ def run_upload_worker():
         from browser_client import DouyinBrowser
 
         manager = get_task_queue()
-        cookie_str = config_manager.get('cookies', '')
-        headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
-        auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
-        
-        # helper
-        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
-        
-        # helper
+
+        def append_upload_log(message: str):
+            upload_status["logs"].append({
+                "time": time.strftime("%H:%M:%S"),
+                "message": message
+            })
+            upload_status["logs"] = upload_status["logs"][-200:]
+            try:
+                asyncio.run(broadcast_status())
+            except Exception:
+                pass
+
+        initial_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=initial_auto_publish)
+        uploader.runtime_logger = append_upload_log
+
         browser = None
+        browser_headless = None
         idle_since = None
 
         while upload_worker_stop_event is None or not upload_worker_stop_event.is_set():
@@ -1869,18 +1936,19 @@ def run_upload_worker():
             if task is None:
                 if idle_since is None:
                     idle_since = time.time()
-                    print("[Upload Worker] 当前没有待上传任务，继续轮询队列...")
+                    append_upload_log("当前没有待上传任务，继续轮询队列...")
                 idle_seconds = time.time() - idle_since
                 if idle_seconds >= AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS:
                     timeout_minutes = AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS // 60
-                    print(f"[Upload Worker] 队列已连续 {timeout_minutes} 分钟没有新任务，自动停止上传")
+                    append_upload_log(f"队列已连续 {timeout_minutes} 分钟没有新任务，自动停止上传")
                     manager.set_auto_upload(False)
                     if browser is not None:
                         try:
                             asyncio.run(browser.__aexit__(None, None, None))
-                        except:
+                        except Exception:
                             pass
                         browser = None
+                        browser_headless = None
                     break
                 time.sleep(2)
                 continue
@@ -1888,118 +1956,120 @@ def run_upload_worker():
             idle_since = None
             folder_path = task['folder_path']
             task_id = task['task_id']
+            append_upload_log(f"开始上传: {folder_path}")
 
-            print(f"[Upload Worker] 开始上传: {folder_path}")
-            # duplicate legacy log removed
             try:
                 async def do_upload():
                     nonlocal browser
-                    
-                    # health check
+                    nonlocal browser_headless
+
+                    current_cookie_str = config_manager.get('cookies', '') or ''
+                    current_headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
+                    current_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+                    uploader.auto_publish = current_auto_publish
+
+                    if browser is not None and browser_headless is not None and browser_headless != current_headless:
+                        append_upload_log(f"检测到无头配置变更，重建浏览器: {browser_headless} -> {current_headless}")
+                        try:
+                            await browser.__aexit__(None, None, None)
+                        except Exception:
+                            pass
+                        browser = None
+                        browser_headless = None
+
                     if browser is not None:
                         try:
-                            # rebuild browser if health check fails
                             await browser.page.evaluate('1')
                         except Exception as health_err:
-                            print(f"[Upload Worker] 浏览器健康检查失败: {health_err}")
-                            print(f"[Upload Worker] 健康检查详情: {health_err}")
+                            append_upload_log(f"浏览器健康检查失败: {health_err}")
                             old_browser = browser
-                            browser = None  # mark browser invalid
+                            browser = None
+                            browser_headless = None
                             try:
-                                # ignore close error and continue recovery
                                 await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
-                                print("log")
                             except Exception as close_err:
-                                print(f"[Upload Worker] 关闭异常浏览器失败: {close_err}")
-                                print(f"[Upload Worker] 关闭异常详情: {close_err}")
-                    # recreate browser if previous page flow already closed it
+                                append_upload_log(f"关闭异常浏览器失败: {close_err}")
+
                     if browser is None:
-                        print("log")
-                        browser = DouyinBrowser(headless=headless)
+                        browser = DouyinBrowser(headless=current_headless)
                         await browser.__aenter__()
-                        
-                        # create a new browser instance
-                        print("[Upload Worker] 浏览器已重建")
+                        browser_headless = current_headless
+                        append_upload_log(f"浏览器已重建，无头模式={current_headless}")
                         await asyncio.sleep(3)
-                        
-                        # restore cookies
-                        await browser.set_cookies(cookie_str)
-                        
-                        # wait for cookies to take effect
-                        print("[Upload Worker] Cookie 已恢复")
+                        await browser.set_cookies(current_cookie_str)
+                        append_upload_log("Cookie 已恢复")
                         await asyncio.sleep(2)
-                        
-                        # open upload page
-                        print("[Upload Worker] 正在打开上传页面")
+                        append_upload_log("正在打开上传页面")
                         await browser.goto(uploader.upload_url)
                         await browser.wait_for_load_state()
-                        
-                        # wait for page to become stable
                         page_wait_ms = config_manager.get('upload.page_load_wait_ms', 5000)
-                        print(f"[Upload Worker] 等待页面稳定 ({page_wait_ms}ms)...")
-                        print(f"[Upload Worker] 页面等待 {page_wait_ms}ms")
-                    
-                    json_path = os.path.join(folder_path, "info.json")
+                        append_upload_log(f"等待页面稳定 ({page_wait_ms}ms)")
+
+                    json_path = os.path.join(folder_path, 'info.json')
                     result = await uploader.upload_single_product(json_path, browser)
-                    
+
                     try:
                         browser = await handle_browser_after_upload_result(
                             browser,
                             result,
-                            auto_publish=auto_publish,
-                            headless=headless,
-                            cookie_str=cookie_str,
-                            log_prefix="[Upload Worker] ",
+                            auto_publish=current_auto_publish,
+                            headless=current_headless,
+                            cookie_str=current_cookie_str,
+                            log_prefix='[Upload Worker] ',
                             recreate_after_close=False,
                         )
+                        if browser is None:
+                            browser_headless = None
                     except Exception as e:
-                        print(f"[Upload Worker] 发布后浏览器处理失败: {e}")
+                        append_upload_log(f"发布后浏览器处理失败: {e}")
                     return result
 
                 result = asyncio.run(do_upload())
 
                 if result.get('success'):
                     manager.mark_completed(task_id)
-                    print(f"[Upload Worker] 上传成功: {folder_path}")
-                    print(f"[Upload Worker] 已完成任务: {folder_path}")
+                    append_upload_log(f"上传成功: {folder_path}")
+                    append_upload_log(f"已完成任务: {folder_path}")
                     error_msg = result.get('error', 'Unknown error')
                     if result.get('pending'):
                         manager.mark_completed(task_id)
-                        print(f"[Upload Worker] 商品处于待手动发布状态: {folder_path}")
-                        print(f"[Upload Worker] 已标记完成: {folder_path}")
+                        append_upload_log(f"商品处于待手动发布状态: {folder_path}")
+                        append_upload_log(f"已标记完成: {folder_path}")
                         manager.mark_failed(task_id, error_msg)
-                        print(f"[Upload Worker] 标记失败: {folder_path}, error: {error_msg}")
-                        print(f"[Upload Worker] 失败详情: {folder_path}, error: {error_msg}")
+                        append_upload_log(f"标记失败: {folder_path}, error: {error_msg}")
                         if browser is not None:
                             try:
                                 asyncio.run(browser.__aexit__(None, None, None))
-                            except:
+                            except Exception:
                                 pass
                             browser = None
+                            browser_headless = None
 
             except Exception as e:
                 manager.mark_failed(task_id, str(e))
-                print(f"[Upload Worker] 上传失败: {folder_path}, error: {e}")
-                print(f"[Upload Worker] 异常详情: {folder_path}, error: {e}")
+                append_upload_log(f"上传失败: {folder_path}, error: {e}")
                 if browser is not None:
                     try:
                         asyncio.run(browser.__aexit__(None, None, None))
-                    except:
+                    except Exception:
                         pass
                     browser = None
+                    browser_headless = None
 
             time.sleep(2)
-        
-        # cleanup browser before worker exits
+
         if browser is not None:
             try:
                 asyncio.run(browser.__aexit__(None, None, None))
-            except:
+            except Exception:
                 pass
 
     except Exception as e:
-        print(f"[Upload Worker] Worker异常: {e}")
-        print(f"[Upload Worker] 异常详情: {e}")
+        upload_status["logs"].append({
+            "time": time.strftime("%H:%M:%S"),
+            "message": f"Upload Worker 异常: {e}"
+        })
+
 @app.post("/api/task-queue/start-worker")
 async def start_upload_worker():
     global upload_worker_thread, upload_worker_stop_event

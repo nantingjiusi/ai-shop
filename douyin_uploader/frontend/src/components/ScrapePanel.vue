@@ -1,10 +1,10 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { createDiscreteApi } from 'naive-ui'
 
 const store = useAppStore()
-const { message } = createDiscreteApi(['message'])
+const { message, notification } = createDiscreteApi(['message', 'notification'])
 
 const shops = ref({})
 const selectedShopId = ref('')
@@ -19,6 +19,7 @@ const isRunning = computed(() => store.scraperStatus.running)
 const current = computed(() => store.scraperStatus.current)
 const total = computed(() => store.scraperStatus.total)
 const logs = computed(() => store.scraperStatus.logs || [])
+const uploadLogs = computed(() => store.uploadStatus.logs || [])
 const progress = computed(() => {
   if (total.value === 0) return 0
   return Math.round((current.value / total.value * 100))
@@ -30,19 +31,40 @@ const queueRefreshTimer = ref(null)
 const scraperHeadless = ref(true)
 const uploadHeadless = ref(true)
 const autoPublish = ref(false)
+const lastWarningId = ref('')
+
+watch(
+  () => store.scraperStatus.warning_event,
+  (warning) => {
+    if (!warning || !warning.id || warning.id === lastWarningId.value) {
+      return
+    }
+    lastWarningId.value = warning.id
+    const rawText = warning.detail?.raw_text ? `原始内容：${warning.detail.raw_text}` : ''
+    notification.warning({
+      title: '材质成分告警',
+      content: [warning.message, rawText].filter(Boolean).join('\n'),
+      duration: 8000
+    })
+  },
+  { deep: true }
+)
 
 onMounted(async () => {
   store.connectScraperWs()
+  store.connectWs()
   await loadFileState()
   await loadConfig()
   await loadShops()
   await loadQueueStatus()
+  await store.fetchUploadStatus()
   startQueueStatusPolling()
   scraperHeadless.value = store.config.scraper_headless !== undefined ? store.config.scraper_headless : true
 })
 
 onUnmounted(() => {
   store.disconnectScraperWs()
+  store.disconnectWs()
   stopQueueStatusPolling()
 })
 
@@ -558,15 +580,30 @@ async function resetOffset() {
       </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <h3 class="text-md font-semibold text-gray-800 mb-3">爬取日志</h3>
-      <div class="bg-gray-900 rounded-lg p-4 h-80 overflow-y-auto font-mono text-sm">
-        <div v-if="logs.length === 0" class="text-gray-500">
-          等待任务开始...
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <h3 class="text-md font-semibold text-gray-800 mb-3">采集日志</h3>
+        <div class="bg-gray-900 rounded-lg p-4 h-80 overflow-y-auto font-mono text-sm">
+          <div v-if="logs.length === 0" class="text-gray-500">
+            等待采集任务开始...
+          </div>
+          <div v-for="(log, index) in logs" :key="`scrape-${index}`" class="text-gray-300 mb-1">
+            <span class="text-gray-500">[{{ log.time }}]</span>
+            <span class="ml-2">{{ log.message }}</span>
+          </div>
         </div>
-        <div v-for="(log, index) in logs" :key="index" class="text-gray-300 mb-1">
-          <span class="text-gray-500">[{{ log.time }}]</span>
-          <span class="ml-2">{{ log.message }}</span>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <h3 class="text-md font-semibold text-gray-800 mb-3">上传日志</h3>
+        <div class="bg-gray-900 rounded-lg p-4 h-80 overflow-y-auto font-mono text-sm">
+          <div v-if="uploadLogs.length === 0" class="text-gray-500">
+            等待上传任务开始...
+          </div>
+          <div v-for="(log, index) in uploadLogs" :key="`upload-${index}`" class="text-gray-300 mb-1">
+            <span class="text-gray-500">[{{ log.time }}]</span>
+            <span class="ml-2">{{ log.message }}</span>
+          </div>
         </div>
       </div>
     </div>
