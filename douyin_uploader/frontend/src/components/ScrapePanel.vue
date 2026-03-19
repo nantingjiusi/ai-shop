@@ -35,9 +35,12 @@ watch(
     }
     lastWarningId.value = warning.id
     const rawText = warning.detail?.raw_text ? `原始内容：${warning.detail.raw_text}` : ''
+    const itemId = warning.detail?.item_id ? `17网商品ID：${warning.detail.item_id}` : ''
+    const sku = warning.detail?.sku ? `货号：${warning.detail.sku}` : ''
+    const title = warning.detail?.title ? `标题：${warning.detail.title}` : ''
     notification.warning({
       title: '材质成分告警',
-      content: [warning.message, rawText].filter(Boolean).join('\n'),
+      content: [warning.message, itemId, sku, title, rawText].filter(Boolean).join('\n'),
       duration: 8000
     })
   },

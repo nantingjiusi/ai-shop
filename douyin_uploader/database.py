@@ -100,6 +100,21 @@ class Database:
         ''')
 
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS scrape_warnings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT,
+                message TEXT,
+                item_id TEXT,
+                sku TEXT,
+                title TEXT,
+                url TEXT,
+                folder_path TEXT,
+                detail_json TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS upload_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 task_id TEXT,
@@ -133,6 +148,7 @@ class Database:
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_upload_logs_task ON upload_logs(task_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_logs_item ON scrape_logs(item_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_warnings_item ON scrape_warnings(item_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at)')
 
         self._migrate_add_columns(cursor)
@@ -428,6 +444,47 @@ class ScrapeLogDAO:
         """doc."""
         return db.fetchall(
             "SELECT * FROM scrape_logs ORDER BY created_at DESC LIMIT ?",
+            (limit,)
+        )
+
+
+class ScrapeWarningDAO:
+    """Persist scraper warning records for traceability."""
+
+    @staticmethod
+    def log(
+        code: str,
+        message: str,
+        item_id: str = "",
+        sku: str = "",
+        title: str = "",
+        url: str = "",
+        folder_path: str = "",
+        detail: Optional[Dict[str, Any]] = None
+    ):
+        db.execute(
+            '''
+            INSERT INTO scrape_warnings
+            (code, message, item_id, sku, title, url, folder_path, detail_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                code,
+                message,
+                item_id or "",
+                sku or "",
+                title or "",
+                url or "",
+                folder_path or "",
+                json.dumps(detail or {}, ensure_ascii=False),
+                datetime.now().isoformat(),
+            )
+        )
+
+    @staticmethod
+    def get_recent(limit: int = 100) -> List[Dict]:
+        return db.fetchall(
+            "SELECT * FROM scrape_warnings ORDER BY created_at DESC LIMIT ?",
             (limit,)
         )
 

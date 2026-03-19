@@ -873,6 +873,62 @@ async def test_title_source_extraction(request: TitleSourceTestRequest):
         "combined": details["combined"]
     }
 
+
+@app.get("/api/scrape/warnings")
+async def get_scrape_warnings(limit: int = 200, keyword: str = ""):
+    from database import ScrapeWarningDAO
+
+    limit = max(1, min(limit, 1000))
+    keyword = (keyword or "").strip().lower()
+    rows = ScrapeWarningDAO.get_recent(limit=1000)
+    items = []
+
+    for row in rows:
+        detail_text = row.get("detail_json") or "{}"
+        try:
+            detail = json.loads(detail_text)
+        except Exception:
+            detail = {}
+
+        item = {
+            "id": row.get("id"),
+            "code": row.get("code") or "",
+            "message": row.get("message") or "",
+            "item_id": row.get("item_id") or "",
+            "sku": row.get("sku") or "",
+            "title": row.get("title") or "",
+            "url": row.get("url") or "",
+            "folder_path": row.get("folder_path") or "",
+            "created_at": row.get("created_at") or "",
+            "detail": detail,
+        }
+
+        if keyword:
+            haystack = " ".join([
+                item["code"],
+                item["message"],
+                item["item_id"],
+                item["sku"],
+                item["title"],
+                item["url"],
+                item["folder_path"],
+                json.dumps(detail, ensure_ascii=False),
+            ]).lower()
+            if keyword not in haystack:
+                continue
+
+        items.append(item)
+        if len(items) >= limit:
+            break
+
+    return {
+        "success": True,
+        "items": items,
+        "total": len(items),
+        "keyword": keyword,
+        "limit": limit,
+    }
+
 class ScrapeRequest(BaseModel):
     links: Optional[List[str]] = []
     input_file: Optional[str] = ""
@@ -1575,6 +1631,20 @@ async def _warn_scraper(warning: dict):
         "message": warning.get("message", "采集告警"),
         "detail": detail,
     }
+    try:
+        from database import ScrapeWarningDAO
+        ScrapeWarningDAO.log(
+            code=warning_item["code"],
+            message=warning_item["message"],
+            item_id=detail.get("item_id", ""),
+            sku=detail.get("sku", ""),
+            title=detail.get("title", ""),
+            url=detail.get("url", ""),
+            folder_path=detail.get("folder_path", ""),
+            detail=detail,
+        )
+    except Exception:
+        pass
     scraper_status["warnings"].append(warning_item)
     scraper_status["warning_event"] = warning_item
     scraper_status["logs"].append({
@@ -1642,6 +1712,7 @@ async def stop_scraper():
         scraper_stop_event.set()
         print("stop_event set")
     
+    await broadcast_scraper_status()
     print("Returning success")
     return {"success": True}
 
@@ -1659,6 +1730,7 @@ async def reset_scraper():
     scraper_status["idle_timed_out"] = False
     scraper_status["idle_message"] = ""
     scraper_stop_event = None
+    await broadcast_scraper_status()
     return {"success": True}
 
 @app.get("/api/scrape/file-state")
@@ -2034,112 +2106,22 @@ def run_upload_worker():
         idle_since = None
 
         while upload_worker_stop_event is None or not upload_worker_stop_event.is_set():
-            if not manager.is_auto_upload_enabled():
-                idle_since = None
-                time.sleep(1)
-                continue
-
-            task = manager.get_next_task()
-            if task is None:
-                if idle_since is None:
-                    idle_since = time.time()
-                    append_upload_log("当前没有待上传任务，继续轮询队列...")
-                idle_seconds = time.time() - idle_since
-                if idle_seconds >= AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS:
-                    timeout_minutes = AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS // 60
-                    append_upload_log(f"队列已连续 {timeout_minutes} 分钟没有新任务，自动停止上传")
-                    manager.set_auto_upload(False)
-                    if browser is not None:
-                        try:
-                            asyncio.run(browser.__aexit__(None, None, None))
-                        except Exception:
-                            pass
-                        browser = None
-                        browser_headless = None
-                    break
-                time.sleep(2)
-                continue
-
-            idle_since = None
-            folder_path = task['folder_path']
-            task_id = task['task_id']
-            append_upload_log(f"开始上传: {folder_path}")
-
             try:
-                async def do_upload():
-                    nonlocal browser
-                    nonlocal browser_headless
-                    current_cookie_str = config_manager.get('cookies', '') or ''
-                    current_headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
-                    current_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
-                    uploader.auto_publish = current_auto_publish
+                if not manager.is_auto_upload_enabled():
+                    idle_since = None
+                    time.sleep(1)
+                    continue
 
-                    if browser is not None and browser_headless is not None and browser_headless != current_headless:
-                        append_upload_log(f"检测到无头配置变更，重建浏览器: {browser_headless} -> {current_headless}")
-                        try:
-                            await browser.__aexit__(None, None, None)
-                        except Exception:
-                            pass
-                        browser = None
-                        browser_headless = None
-
-                    if browser is not None:
-                        browser.logger = append_upload_log
-                        try:
-                            await browser.page.evaluate('1')
-                        except Exception as health_err:
-                            append_upload_log(f"浏览器健康检查失败: {health_err}")
-                            old_browser = browser
-                            browser = None
-                            browser_headless = None
-                            try:
-                                await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
-                            except Exception as close_err:
-                                append_upload_log(f"关闭异常浏览器失败: {close_err}")
-
-                    if browser is None:
-                        browser = DouyinBrowser(headless=current_headless, logger=append_upload_log)
-                        await browser.__aenter__()
-                        browser_headless = current_headless
-                        append_upload_log(f"浏览器已重建，无头模式={current_headless}")
-                        await asyncio.sleep(3)
-                        await browser.set_cookies(current_cookie_str)
-                        append_upload_log("Cookie 已恢复")
-                        await asyncio.sleep(2)
-                        append_upload_log("正在打开上传页面")
-                        await browser.goto(uploader.upload_url)
-                        await browser.wait_for_load_state()
-                        page_wait_ms = config_manager.get('upload.page_load_wait_ms', 5000)
-                        append_upload_log(f"等待页面稳定 ({page_wait_ms}ms)")
-
-                    json_path = os.path.join(folder_path, 'info.json')
-                    result = await uploader.upload_single_product(json_path, browser)
-
-                    try:
-                        browser = await handle_browser_after_upload_result(
-                            browser,
-                            result,
-                            auto_publish=current_auto_publish,
-                            headless=current_headless,
-                            cookie_str=current_cookie_str,
-                            log_prefix='[Upload Worker] ',
-                            recreate_after_close=False,
-                        )
-                        if browser is not None:
-                            browser.logger = append_upload_log
-                        else:
-                            browser_headless = None
-                    except Exception as e:
-                        append_upload_log(f"发布后浏览器处理失败: {e}")
-                    return result
-
-                result = asyncio.run(do_upload())
-
-                if result.get('success'):
-                    if result.get('pending'):
-                        manager.mark_completed(task_id)
-                        append_upload_log(f"商品处于待手动发布状态: {folder_path}")
-                        append_upload_log(f"已标记完成: {folder_path}")
+                task = manager.get_next_task()
+                if task is None:
+                    if idle_since is None:
+                        idle_since = time.time()
+                        append_upload_log("当前没有待上传任务，继续轮询队列...")
+                    idle_seconds = time.time() - idle_since
+                    if idle_seconds >= AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS:
+                        timeout_minutes = AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS // 60
+                        append_upload_log(f"队列已连续 {timeout_minutes} 分钟没有新任务，自动停止上传")
+                        manager.set_auto_upload(False)
                         if browser is not None:
                             try:
                                 asyncio.run(browser.__aexit__(None, None, None))
@@ -2147,14 +2129,116 @@ def run_upload_worker():
                                 pass
                             browser = None
                             browser_headless = None
+                        break
+                    time.sleep(2)
+                    continue
+
+                idle_since = None
+                folder_path = task['folder_path']
+                task_id = task['task_id']
+                append_upload_log(f"开始上传: {folder_path}")
+
+                try:
+                    async def do_upload():
+                        nonlocal browser
+                        nonlocal browser_headless
+                        current_cookie_str = config_manager.get('cookies', '') or ''
+                        current_headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
+                        current_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+                        uploader.auto_publish = current_auto_publish
+    
+                        if browser is not None and browser_headless is not None and browser_headless != current_headless:
+                            append_upload_log(f"检测到无头配置变更，重建浏览器: {browser_headless} -> {current_headless}")
+                            try:
+                                await browser.__aexit__(None, None, None)
+                            except Exception:
+                                pass
+                            browser = None
+                            browser_headless = None
+    
+                        if browser is not None:
+                            browser.logger = append_upload_log
+                            try:
+                                await browser.page.evaluate('1')
+                            except Exception as health_err:
+                                append_upload_log(f"浏览器健康检查失败: {health_err}")
+                                old_browser = browser
+                                browser = None
+                                browser_headless = None
+                                try:
+                                    await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
+                                except Exception as close_err:
+                                    append_upload_log(f"关闭异常浏览器失败: {close_err}")
+    
+                        if browser is None:
+                            browser = DouyinBrowser(headless=current_headless, logger=append_upload_log)
+                            await browser.__aenter__()
+                            browser_headless = current_headless
+                            append_upload_log(f"浏览器已重建，无头模式={current_headless}")
+                            await asyncio.sleep(3)
+                            await browser.set_cookies(current_cookie_str)
+                            append_upload_log("Cookie 已恢复")
+                            await asyncio.sleep(2)
+                            append_upload_log("正在打开上传页面")
+                            await browser.goto(uploader.upload_url)
+                            await browser.wait_for_load_state()
+                            page_wait_ms = config_manager.get('upload.page_load_wait_ms', 5000)
+                            append_upload_log(f"等待页面稳定 ({page_wait_ms}ms)")
+    
+                        json_path = os.path.join(folder_path, 'info.json')
+                        result = await uploader.upload_single_product(json_path, browser)
+    
+                        try:
+                            browser = await handle_browser_after_upload_result(
+                                browser,
+                                result,
+                                auto_publish=current_auto_publish,
+                                headless=current_headless,
+                                cookie_str=current_cookie_str,
+                                log_prefix='[Upload Worker] ',
+                                recreate_after_close=False,
+                            )
+                            if browser is not None:
+                                browser.logger = append_upload_log
+                            else:
+                                browser_headless = None
+                        except Exception as e:
+                            append_upload_log(f"发布后浏览器处理失败: {e}")
+                        return result
+    
+                    result = asyncio.run(do_upload())
+    
+                    if result.get('success'):
+                        if result.get('pending'):
+                            manager.mark_completed(task_id)
+                            append_upload_log(f"商品处于待手动发布状态: {folder_path}")
+                            append_upload_log(f"已标记完成: {folder_path}")
+                            if browser is not None:
+                                try:
+                                    asyncio.run(browser.__aexit__(None, None, None))
+                                except Exception:
+                                    pass
+                                browser = None
+                                browser_headless = None
+                        else:
+                            manager.mark_completed(task_id)
+                            append_upload_log(f"上传成功: {folder_path}")
+                            append_upload_log(f"已完成任务: {folder_path}")
                     else:
-                        manager.mark_completed(task_id)
-                        append_upload_log(f"上传成功: {folder_path}")
-                        append_upload_log(f"已完成任务: {folder_path}")
-                else:
-                    error_msg = result.get('error', 'Unknown error')
-                    manager.mark_failed(task_id, error_msg)
-                    append_upload_log(f"上传失败: {folder_path}, error: {error_msg}")
+                        error_msg = result.get('error', 'Unknown error')
+                        manager.mark_failed(task_id, error_msg)
+                        append_upload_log(f"上传失败: {folder_path}, error: {error_msg}")
+                        if browser is not None:
+                            try:
+                                asyncio.run(browser.__aexit__(None, None, None))
+                            except Exception:
+                                pass
+                            browser = None
+                            browser_headless = None
+
+                except Exception as e:
+                    manager.mark_failed(task_id, str(e))
+                    append_upload_log(f"上传失败: {folder_path}, error: {e}")
                     if browser is not None:
                         try:
                             asyncio.run(browser.__aexit__(None, None, None))
@@ -2163,9 +2247,9 @@ def run_upload_worker():
                         browser = None
                         browser_headless = None
 
-            except Exception as e:
-                manager.mark_failed(task_id, str(e))
-                append_upload_log(f"上传失败: {folder_path}, error: {e}")
+                time.sleep(2)
+            except Exception as loop_error:
+                append_upload_log(f"Upload Worker 循环异常，已跳过当前错误并继续: {loop_error}")
                 if browser is not None:
                     try:
                         asyncio.run(browser.__aexit__(None, None, None))
@@ -2173,8 +2257,8 @@ def run_upload_worker():
                         pass
                     browser = None
                     browser_headless = None
-
-            time.sleep(2)
+                time.sleep(2)
+                continue
 
         if browser is not None:
             try:
@@ -2185,7 +2269,7 @@ def run_upload_worker():
     except Exception as e:
         upload_status["logs"].append({
             "time": time.strftime("%H:%M:%S"),
-            "message": f"Upload Worker 异常: {e}"
+            "message": f"Upload Worker 致命异常: {e}"
         })
 
 @app.post("/api/task-queue/start-worker")

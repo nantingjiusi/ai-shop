@@ -9,6 +9,7 @@ import ShopManagerPanel from './components/ShopManagerPanel.vue'
 import ProductManagerPanel from './components/ProductManagerPanel.vue'
 import DailyLogPanel from './components/DailyLogPanel.vue'
 import ReportRepairPanel from './components/ReportRepairPanel.vue'
+import ScrapeWarningPanel from './components/ScrapeWarningPanel.vue'
 
 const store = useAppStore()
 const activeTab = ref('scrape')
@@ -20,6 +21,7 @@ const tabs = [
   { id: 'config', name: '配置管理', icon: '⚙️' },
   { id: 'products', name: '商品管理', icon: '🧾' },
   { id: 'report-repair', name: '报表修复', icon: '🩹' },
+  { id: 'scrape-warnings', name: '材质告警', icon: '⚠️' },
   { id: 'tasks', name: '任务队列', icon: '📋' },
   { id: 'color-options', name: '颜色图补全', icon: '🎨' }
 ]
@@ -58,8 +60,8 @@ onUnmounted(() => {
                   <p class="text-primary-100 text-sm">基于 17 网数据完成采集、整理和自动上传</p>
                 </div>
               </div>
-              <div v-if="store.uploadStatus.running" class="flex items-center space-x-2 bg-white/20 px-4 py-2 rounded-full">
-                <div class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></div>
+              <div v-if="store.uploadStatus.running" class="flex items-center space-x-2 rounded-full bg-white/20 px-4 py-2">
+                <div class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
                 <span class="text-sm">上传中 {{ store.uploadStatus.current }}/{{ store.uploadStatus.total }}</span>
               </div>
             </div>
@@ -69,19 +71,19 @@ onUnmounted(() => {
         <div class="container mx-auto px-4 py-6">
           <div class="flex gap-6">
             <aside class="w-64 flex-shrink-0">
-              <nav class="bg-white rounded-xl shadow-sm p-2">
+              <nav class="rounded-xl bg-white p-2 shadow-sm">
                 <button
                   v-for="tab in tabs"
                   :key="tab.id"
-                  @click="activeTab = tab.id"
                   :class="[
-                    'w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-200',
+                    'w-full flex items-center space-x-3 rounded-lg px-4 py-3 transition-all duration-200',
                     activeTab === tab.id
-                      ? 'bg-primary-50 text-primary-600 font-medium'
+                      ? 'bg-primary-50 font-medium text-primary-600'
                       : 'text-gray-600 hover:bg-gray-50'
                   ]"
+                  @click="activeTab = tab.id"
                 >
-                  <span class="w-7 h-7 flex items-center justify-center text-lg">
+                  <span class="flex h-7 w-7 items-center justify-center text-lg">
                     {{ tab.icon }}
                   </span>
                   <span>{{ tab.name }}</span>
@@ -96,6 +98,7 @@ onUnmounted(() => {
               <ConfigPanel v-else-if="activeTab === 'config'" />
               <ProductManagerPanel v-else-if="activeTab === 'products'" />
               <ReportRepairPanel v-else-if="activeTab === 'report-repair'" />
+              <ScrapeWarningPanel v-else-if="activeTab === 'scrape-warnings'" />
               <TaskManager v-else-if="activeTab === 'tasks'" />
               <ColorOptionsPanel v-else-if="activeTab === 'color-options'" />
             </main>

@@ -38,6 +38,7 @@ export const useAppStore = defineStore('app', () => {
   })
   const taskQueueTasks = ref([])
   const dailyLogs = ref([])
+  const scrapeWarnings = ref([])
   const ws = ref(null)
   const scraperWs = ref(null)
 
@@ -227,6 +228,10 @@ export const useAppStore = defineStore('app', () => {
     console.log('[DEBUG] Calling API: /api/scrape/stop')
     const res = await api.post('/scrape/stop')
     console.log('[DEBUG] API response:', res)
+    scraperStatus.value = {
+      ...scraperStatus.value,
+      running: false
+    }
     return res.data
   }
 
@@ -437,6 +442,12 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function fetchScrapeWarnings(params = {}) {
+    const res = await api.get('/scrape/warnings', { params })
+    scrapeWarnings.value = res.data.items || []
+    return res.data
+  }
+
   async function testTitleSourceExtraction(jsonPath, titleSourceConfigs) {
     const res = await api.post('/title-source/test', {
       json_path: jsonPath,
@@ -455,6 +466,7 @@ export const useAppStore = defineStore('app', () => {
     taskQueueStatus,
     taskQueueTasks,
     dailyLogs,
+    scrapeWarnings,
     fetchConfig,
     updateConfig,
     fetchPriceStrategy,
@@ -516,6 +528,7 @@ export const useAppStore = defineStore('app', () => {
     fetchDailyLogDetail,
     saveDailyLog,
     deleteDailyLog,
+    fetchScrapeWarnings,
     testTitleSourceExtraction
   }
 })

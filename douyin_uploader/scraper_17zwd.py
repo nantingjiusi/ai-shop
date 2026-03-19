@@ -157,6 +157,14 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
             "parsed": cleaned_entries,
         }
     elif len(missing_indexes) == 1:
+        if explicit_total >= 100:
+            warning = {
+                "code": "fabric_percent_full_with_missing",
+                "message": "材质成分已出现 100% 占比，未对其他无占比材质自动补 0，请人工检查。",
+                "raw_text": text,
+                "parsed": cleaned_entries,
+            }
+            return cleaned_entries, warning
         remaining = round(100 - explicit_total, 2)
         if remaining < 0:
             warning = {
@@ -760,7 +768,7 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
                     const meta2 = document.querySelector('meta[name="description"]');
                     if (meta2) {
                         const desc2 = clean(meta2.getAttribute('content') || '');
-                        const m2 = desc2.match(/货号[:：]?\s*([^，,\s]+)/);
+                        const m2 = desc2.match(/货号[:：]?\\s*([^，,\\s]+)/);
                         if (m2) sku = clean(m2[1]);
                     }
                 }
@@ -862,6 +870,14 @@ def extract_name_from_url(url: str) -> str:
         return path.replace("/", "_") or "item"
     except Exception:
         return "item"
+
+
+def extract_numeric_item_id_from_url(url: str) -> str:
+    try:
+        match = re.search(r"/item/(\\d+)", url or "")
+        return match.group(1) if match else ""
+    except Exception:
+        return ""
 
 
 
@@ -1517,12 +1533,17 @@ class Scraper17zwd:
             if not fabric_parts:
                 fabric_parts = dom_data.get("fabric", []) or []
             if fabric_warning:
+                current_sku = product_info.get("sku", "") or dom_data.get("sku", "")
+                current_title = product_info.get("title", "") or dom_data.get("title", "")
                 self._emit_warning(
                     fabric_warning.get("code", "fabric_parse_warning"),
                     fabric_warning.get("message", "材质成分解析告警"),
                     {
+                        "item_id": extract_numeric_item_id_from_url(url),
+                        "sku": current_sku,
                         "url": url,
-                        "title": product_info.get("title", "") or dom_data.get("title", ""),
+                        "title": current_title,
+                        "folder_path": folder_path,
                         "raw_text": fabric_warning.get("raw_text", fabric_raw_text),
                         "parsed": fabric_warning.get("parsed", fabric_parts),
                     },
