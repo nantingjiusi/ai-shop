@@ -1312,5 +1312,23 @@
     "title": "男装 无束缚宽松休闲裤 舒适面料修饰腿型多色可选",
     "price": 121.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 13:58:33",
+    "product_name": "1_item_161642699",
+    "json_path": "F:\\Uku\\艾度\\1_item_161642699\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-19 14:03:47",
+    "product_name": "1_item_161642699",
+    "json_path": "F:\\Uku\\艾度\\1_item_161642699\\info.json",
+    "success": true,
+    "title": "男装 春季新款复古宽松直筒牛仔裤男 修饰腿型百搭",
+    "price": 166.0,
+    "error": ""
   }
 ]

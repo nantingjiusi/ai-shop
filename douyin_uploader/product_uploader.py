@@ -648,7 +648,7 @@ class ProductUploader:
     async def _fill_title_with_cache(self, browser: DouyinBrowser, product: Dict, cached_title: str = None) -> str:
         """填写标题，支持缓存，返回实际使用的标题"""
         ocr_texts = get_ocr_texts_from_json(product)
-        print(f"从JSON中提取了 {len(ocr_texts)} 条OCR文本")
+        print(f"从JSON中提取了 {len(ocr_texts)} 条标题来源文本")
         
         # 如果有缓存的标题，直接使用
         if cached_title:
@@ -1046,7 +1046,7 @@ class ProductUploader:
     async def _fill_title_with_cache(self, browser: DouyinBrowser, product: Dict, cached_title: str = None) -> str:
         """填写标题，支持缓存，返回实际使用的标题"""
         ocr_texts = get_ocr_texts_from_json(product)
-        print(f"从JSON中提取了 {len(ocr_texts)} 条OCR文本")
+        print(f"从JSON中提取了 {len(ocr_texts)} 条标题来源文本")
         
         # 如果有缓存的标题，直接使用
         if cached_title:

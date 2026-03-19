@@ -75,8 +75,8 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function updateDoubanConfig(apiKey, model) {
-    await api.post('/config/douban', { api_key: apiKey, model })
+  async function updateDoubanConfig(payload) {
+    await api.post('/config/douban', payload)
   }
 
   async function fetchShops() {
@@ -272,6 +272,11 @@ export const useAppStore = defineStore('app', () => {
     return res.data.file_path || ''
   }
 
+  async function selectInfoJson() {
+    const res = await api.get('/select-info-json')
+    return res.data.file_path || ''
+  }
+
   async function selectFolder() {
     const res = await api.get('/scrape/select-folder')
     return res.data.folder || ''
@@ -427,6 +432,14 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function testTitleSourceExtraction(jsonPath, titleSourceConfigs) {
+    const res = await api.post('/title-source/test', {
+      json_path: jsonPath,
+      title_source_configs: titleSourceConfigs
+    })
+    return res.data
+  }
+
   return {
     config,
     priceStrategy,
@@ -473,6 +486,7 @@ export const useAppStore = defineStore('app', () => {
     saveScraperConfig,
     updateScraperConfig,
     selectFile,
+    selectInfoJson,
     selectFolder,
     resetScraper,
     resetFileOffset,
@@ -496,7 +510,8 @@ export const useAppStore = defineStore('app', () => {
     fetchDailyLogs,
     fetchDailyLogDetail,
     saveDailyLog,
-    deleteDailyLog
+    deleteDailyLog,
+    testTitleSourceExtraction
   }
 })
 

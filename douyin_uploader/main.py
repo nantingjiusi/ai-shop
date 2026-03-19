@@ -68,11 +68,24 @@ class ShopProfileRequest(BaseModel):
     shop_id: Optional[str] = None
     shop_name: str
     extra_prompt: str = ""
+    title_prompt: str = ""
     require_menswear: bool = False
     required_keywords: List[str] = []
     attributes: List[Dict[str, Any]] = []
     remove_attribute_keys: List[str] = []
     attribute_key_mappings: List[Dict[str, str]] = []
+    title_source_configs: List[Dict[str, Any]] = []
+
+
+class DoubanConfigRequest(BaseModel):
+    api_key: str = ""
+    model: str = ""
+    prompt_template: str = ""
+
+
+class TitleSourceTestRequest(BaseModel):
+    json_path: str
+    title_source_configs: List[Dict[str, Any]] = []
 
 
 class DailyLogSaveRequest(BaseModel):
@@ -90,6 +103,22 @@ upload_status = {
 
 SCRAPER_IDLE_TIMEOUT_SECONDS = 30 * 60
 AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS = 30 * 60
+DEFAULT_DOUBAN_PROMPT_TEMPLATE = """你是一个电商标题优化专家。请根据以下商品信息，为商品生成一个30字以内的吸引人的抖音商品标题。
+
+要求：
+1. 标题不超过30个字
+2. 必须包含商品类型（如：{product_types}等）
+3. 包含商品核心卖点（面料、款式、功能等）
+4. 语言简洁有力，适合抖音风格
+5. 不要出现品牌名、旗舰店等违规词
+6. 直接输出标题，不要有任何解释
+
+商品信息来源：
+{source_text}
+
+商品价格：{price}
+可选尺码：{sizes}
+商家补充要求：{shop_prompt}"""
 
 
 async def handle_browser_after_upload_result(browser, result, *, auto_publish, headless, cookie_str, log_prefix, recreate_after_close):
@@ -214,11 +243,13 @@ async def upsert_shop(profile: ShopProfileRequest):
     from shop_manager import shop_manager
     data = {
         "extra_prompt": profile.extra_prompt or "",
+        "title_prompt": profile.title_prompt or profile.extra_prompt or "",
         "require_menswear": bool(profile.require_menswear),
         "required_keywords": profile.required_keywords or [],
         "attributes": profile.attributes or [],
         "remove_attribute_keys": profile.remove_attribute_keys or [],
-        "attribute_key_mappings": profile.attribute_key_mappings or []
+        "attribute_key_mappings": profile.attribute_key_mappings or [],
+        "title_source_configs": profile.title_source_configs or []
     }
     shops = shop_manager.upsert_profile(profile.shop_name, data, profile.shop_id)
     return {"success": True, "shops": shops}
@@ -247,19 +278,25 @@ async def update_price_strategy(strategy: PriceStrategy):
 @app.get("/api/config/douban")
 async def get_douban_config():
     from config_manager import config_manager
+    if config_manager.get('douban.prompt_template') is None:
+        config_manager.set('douban.prompt_template', DEFAULT_DOUBAN_PROMPT_TEMPLATE)
     return {
         "api_key": "*****" if config_manager.get('douban.api_key') else "",
         "model": config_manager.get('douban.model', ''),
+        "prompt_template": config_manager.get('douban.prompt_template', DEFAULT_DOUBAN_PROMPT_TEMPLATE),
         "has_key": bool(config_manager.get('douban.api_key') and config_manager.get('douban.model'))
     }
 
 @app.post("/api/config/douban")
-async def update_douban_config(api_key: str = None, model: str = None):
+async def update_douban_config(request: DoubanConfigRequest):
     from config_manager import config_manager
-    if api_key:
-        config_manager.set('douban.api_key', api_key)
-    if model:
-        config_manager.set('douban.model', model)
+    existing_api_key = config_manager.get('douban.api_key', '') or ''
+    incoming_api_key = (request.api_key or '').strip()
+    if not incoming_api_key or incoming_api_key == '*****':
+        incoming_api_key = existing_api_key
+    config_manager.set('douban.api_key', incoming_api_key)
+    config_manager.set('douban.model', request.model or '')
+    config_manager.set('douban.prompt_template', request.prompt_template or DEFAULT_DOUBAN_PROMPT_TEMPLATE)
     return {"success": True}
 
 @app.post("/api/login")
@@ -680,6 +717,37 @@ async def delete_daily_log(date: str):
     if path.exists():
         path.unlink()
     return {"success": True, "date": path.stem}
+
+
+@app.post("/api/title-source/test")
+async def test_title_source_extraction(request: TitleSourceTestRequest):
+    json_path = (request.json_path or "").strip()
+    if not json_path:
+        raise HTTPException(status_code=400, detail="json_path required")
+
+    path = Path(json_path)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail="json file not found")
+
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            product_data = json.load(f)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"failed to read json: {exc}") from exc
+
+    from title_generator import DoubanTitleGenerator
+
+    generator = DoubanTitleGenerator()
+    details = generator.extract_title_source_details(product_data, request.title_source_configs or [])
+    normalized = generator.normalize_title_source_configs(request.title_source_configs or [])
+
+    return {
+        "success": True,
+        "json_path": str(path),
+        "normalized_configs": normalized,
+        "items": details["items"],
+        "combined": details["combined"]
+    }
 
 class ScrapeRequest(BaseModel):
     links: Optional[List[str]] = []
@@ -1519,6 +1587,18 @@ def select_file_gui():
     root.destroy()
     return file_path
 
+
+def select_info_json_gui():
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes('-topmost', True)
+    file_path = filedialog.askopenfilename(
+        title="选择 info.json",
+        filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
+    )
+    root.destroy()
+    return file_path
+
 @app.get("/api/scrape/select-folder")
 async def select_folder():
     import threading
@@ -1566,6 +1646,20 @@ async def select_file():
     result = {}
     def run():
         result['file_path'] = select_file_gui()
+    t = threading.Thread(target=run)
+    t.start()
+    t.join()
+    return {"file_path": result.get('file_path', '')}
+
+
+@app.get("/api/select-info-json")
+async def select_info_json():
+    import threading
+    result = {}
+
+    def run():
+        result['file_path'] = select_info_json_gui()
+
     t = threading.Thread(target=run)
     t.start()
     t.join()
@@ -1962,4 +2056,3 @@ if __name__ == "__main__":
     print(f"SERVER STARTING - {server_host}:{server_port}")
     print("="*60)
     uvicorn.run(app, host=server_host, port=server_port, access_log=False)
-

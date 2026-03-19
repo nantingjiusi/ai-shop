@@ -13,6 +13,7 @@ const saving = ref(false)
 const doubanApiKey = ref('')
 const doubanModel = ref('')
 const doubanHasKey = ref(false)
+const doubanPromptTemplate = ref('')
 const doubanExtraPrompt = ref('')
 const doubanRequiredKeywords = ref('')
 
@@ -38,6 +39,8 @@ const t = {
   requiredKeywordsPlaceholder: '例如：男装，春季，新款',
   extraPrompt: '补充提示词',
   extraPromptPlaceholder: '例如：强调宽松版型、春季新款',
+  promptTemplate: '全局提示词模板',
+  promptTemplatePlaceholder: '支持占位符：{product_types}、{source_text}、{price}、{sizes}、{shop_prompt}',
   configured: '已配置',
   notConfigured: '未配置',
   saveConfig: '保存配置',
@@ -122,8 +125,9 @@ onMounted(async () => {
 
   try {
     const doubanConfig = await store.fetchDoubanConfig()
-    doubanApiKey.value = doubanConfig.api_key || ''
+    doubanApiKey.value = doubanConfig.api_key === '*****' ? '' : (doubanConfig.api_key || '')
     doubanModel.value = doubanConfig.model || ''
+    doubanPromptTemplate.value = doubanConfig.prompt_template || ''
     doubanHasKey.value = doubanConfig.has_key || false
   } catch (e) {
     console.error('获取豆包配置失败:', e)
@@ -232,7 +236,11 @@ async function saveDoubanConfig() {
 
   saving.value = true
   try {
-    await store.updateDoubanConfig(doubanApiKey.value, doubanModel.value)
+    await store.updateDoubanConfig({
+      api_key: doubanApiKey.value,
+      model: doubanModel.value,
+      prompt_template: doubanPromptTemplate.value || ''
+    })
     await store.updateConfig('douban.extra_prompt', doubanExtraPrompt.value || '')
     const keywords = (doubanRequiredKeywords.value || '')
       .split(/[，,\s]+/)
@@ -307,6 +315,10 @@ async function saveUploadConfig() {
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">{{ t.modelId }}</label>
           <input v-model="doubanModel" type="text" :placeholder="t.modelPlaceholder" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">{{ t.promptTemplate }}</label>
+          <textarea v-model="doubanPromptTemplate" :placeholder="t.promptTemplatePlaceholder" class="w-full min-h-[180px] px-4 py-2 border border-gray-300 rounded-lg" />
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">{{ t.requiredKeywords }}</label>
