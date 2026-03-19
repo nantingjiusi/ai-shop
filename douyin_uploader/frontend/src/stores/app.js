@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import axios from 'axios'
 
 const api = axios.create({
@@ -40,16 +40,6 @@ export const useAppStore = defineStore('app', () => {
   const dailyLogs = ref([])
   const ws = ref(null)
   const scraperWs = ref(null)
-
-  const progress = computed(() => {
-    if (uploadStatus.value.total === 0) return 0
-    return Math.round((uploadStatus.value.current / uploadStatus.value.total) * 100)
-  })
-
-  const scraperProgress = computed(() => {
-    if (scraperStatus.value.total === 0) return 0
-    return Math.round((scraperStatus.value.current / scraperStatus.value.total) * 100)
-  })
 
   async function fetchConfig() {
     const res = await api.get('/config')
@@ -123,9 +113,19 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function updateProductFields(jsonPath, title, douyinTitle, douyinUrl) {
+  async function openProductFolder(folderPath) {
+    const res = await api.post('/products/open-folder', null, { params: { folder_path: folderPath } })
+    return res.data
+  }
+
+  async function repairDouyinIds(reportPath) {
+    const res = await api.post('/products/repair-douyin-ids', null, { params: { report_path: reportPath } })
+    return res.data
+  }
+
+  async function updateProductFields(jsonPath, title, douyinTitle, douyinUrl, douyinItemId) {
     const res = await api.post('/products/update', null, {
-      params: { json_path: jsonPath, title, douyin_title: douyinTitle, douyin_url: douyinUrl }
+      params: { json_path: jsonPath, title, douyin_title: douyinTitle, douyin_url: douyinUrl, douyin_item_id: douyinItemId }
     })
     return res.data
   }
@@ -455,8 +455,6 @@ export const useAppStore = defineStore('app', () => {
     taskQueueStatus,
     taskQueueTasks,
     dailyLogs,
-    scraperProgress,
-    progress,
     fetchConfig,
     updateConfig,
     fetchPriceStrategy,
@@ -471,6 +469,8 @@ export const useAppStore = defineStore('app', () => {
     fetchProducts,
     fetchProductSummary,
     fetchProductDetail,
+    openProductFolder,
+    repairDouyinIds,
     updateProductFields,
     importProductsFromFolder,
     createProductRecord,

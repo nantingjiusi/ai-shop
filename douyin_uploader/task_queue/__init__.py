@@ -179,10 +179,18 @@ class TaskQueueManager:
 
         retry_count = task.get('retry_count', 0) + 1
         if retry_count >= 3:
-            TaskDAO.remove_task(task_id)
-            print(f"任务失败超过重试次数，已移出队列: {task_id}")
+            TaskDAO.update_status(task_id, 'failed', error)
+            db.execute(
+                "UPDATE tasks SET retry_count = ?, error = ? WHERE task_id = ?",
+                (retry_count, error, task_id)
+            )
+            print(f"任务失败超过重试次数，已标记为失败: {task_id}")
         else:
             TaskDAO.update_status(task_id, 'failed', error)
+            db.execute(
+                "UPDATE tasks SET retry_count = ?, error = ? WHERE task_id = ?",
+                (retry_count, error, task_id)
+            )
             print(f"任务失败，等待重试: {task_id}")
 
     def get_queue_status(self) -> Dict:

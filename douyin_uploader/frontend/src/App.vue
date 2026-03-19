@@ -8,6 +8,7 @@ import ColorOptionsPanel from './components/ColorOptionsPanel.vue'
 import ShopManagerPanel from './components/ShopManagerPanel.vue'
 import ProductManagerPanel from './components/ProductManagerPanel.vue'
 import DailyLogPanel from './components/DailyLogPanel.vue'
+import ReportRepairPanel from './components/ReportRepairPanel.vue'
 
 const store = useAppStore()
 const activeTab = ref('scrape')
@@ -18,6 +19,7 @@ const tabs = [
   { id: 'logs', name: '日志管理', icon: '📝' },
   { id: 'config', name: '配置管理', icon: '⚙️' },
   { id: 'products', name: '商品管理', icon: '🧾' },
+  { id: 'report-repair', name: '报表修复', icon: '🩹' },
   { id: 'tasks', name: '任务队列', icon: '📋' },
   { id: 'color-options', name: '颜色图补全', icon: '🎨' }
 ]
@@ -93,6 +95,7 @@ onUnmounted(() => {
               <DailyLogPanel v-else-if="activeTab === 'logs'" />
               <ConfigPanel v-else-if="activeTab === 'config'" />
               <ProductManagerPanel v-else-if="activeTab === 'products'" />
+              <ReportRepairPanel v-else-if="activeTab === 'report-repair'" />
               <TaskManager v-else-if="activeTab === 'tasks'" />
               <ColorOptionsPanel v-else-if="activeTab === 'color-options'" />
             </main>

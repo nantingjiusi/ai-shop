@@ -125,7 +125,7 @@ onMounted(async () => {
 
   try {
     const doubanConfig = await store.fetchDoubanConfig()
-    doubanApiKey.value = doubanConfig.api_key === '*****' ? '' : (doubanConfig.api_key || '')
+    doubanApiKey.value = doubanConfig.api_key || ''
     doubanModel.value = doubanConfig.model || ''
     doubanPromptTemplate.value = doubanConfig.prompt_template || ''
     doubanHasKey.value = doubanConfig.has_key || false

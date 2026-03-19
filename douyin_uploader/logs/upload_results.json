@@ -1429,5 +1429,203 @@
     "title": "男装 春夏新款美式复古宽松阔腿牛仔裤痞帅百搭修饰腿型",
     "price": 175.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:03:01",
+    "product_name": "804_item_161401427",
+    "json_path": "F:\\Uku\\艾度\\804_item_161401427\\info.json",
+    "success": true,
+    "title": "男装春夏新款宽松百搭舒适直筒牛仔裤",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:05:32",
+    "product_name": "919_item_161401133",
+    "json_path": "F:\\Uku\\艾度\\919_item_161401133\\info.json",
+    "success": true,
+    "title": "男装春夏新款迷彩宽松直筒舒适百搭工装裤",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:11:22",
+    "product_name": "1034_item_161386924",
+    "json_path": "F:\\Uku\\艾度\\1034_item_161386924\\info.json",
+    "success": true,
+    "title": "美式复古水洗牛仔裤男宽松直筒修饰腿型舒适百搭春季新款",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:13:49",
+    "product_name": "1150_item_161386744",
+    "json_path": "F:\\Uku\\艾度\\1150_item_161386744\\info.json",
+    "success": true,
+    "title": "美式复古水洗做旧牛仔裤男宽松直筒百搭修饰腿型春季新款",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:20:56",
+    "product_name": "1266_item_161384392",
+    "json_path": "F:\\Uku\\艾度\\1266_item_161384392\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "ProductUploader._emit_runtime_log() takes 2 positional arguments but 3 were given"
+  },
+  {
+    "timestamp": "2026-03-19 16:24:15",
+    "product_name": "1382_item_161384282",
+    "json_path": "F:\\Uku\\艾度\\1382_item_161384282\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "ProductUploader._emit_runtime_log() takes 2 positional arguments but 3 were given"
+  },
+  {
+    "timestamp": "2026-03-19 16:25:30",
+    "product_name": "1498_item_161384034",
+    "json_path": "F:\\Uku\\艾度\\1498_item_161384034\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-19 16:30:47",
+    "product_name": "1266_item_161384392",
+    "json_path": "F:\\Uku\\艾度\\1266_item_161384392\\info.json",
+    "success": true,
+    "title": "美式复古重磅水洗做旧宽松阔腿弯刀牛仔裤男百搭修饰腿型",
+    "price": 178.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:34:22",
+    "product_name": "1382_item_161384282",
+    "json_path": "F:\\Uku\\艾度\\1382_item_161384282\\info.json",
+    "success": true,
+    "title": "美式复古重磅水洗做旧牛仔裤男宽松阔腿百搭修饰各种腿型",
+    "price": 178.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:36:52",
+    "product_name": "1498_item_161384034",
+    "json_path": "F:\\Uku\\艾度\\1498_item_161384034\\info.json",
+    "success": true,
+    "title": "春季新款美式复古白色牛仔裤男宽松水洗舒适阔腿显大长腿",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:39:51",
+    "product_name": "1614_item_161380567",
+    "json_path": "F:\\Uku\\艾度\\1614_item_161380567\\info.json",
+    "success": true,
+    "title": "美式复古宽松弯刀廓形牛仔裤男春夏显瘦简约百搭适合各种腿型",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:42:28",
+    "product_name": "1730_item_161380488",
+    "json_path": "F:\\Uku\\艾度\\1730_item_161380488\\info.json",
+    "success": true,
+    "title": "美式复古宽松阔腿弯刀牛仔裤男春夏新款显瘦百搭修饰腿型",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:48:54",
+    "product_name": "1846_item_161380188",
+    "json_path": "F:\\Uku\\艾度\\1846_item_161380188\\info.json",
+    "success": true,
+    "title": "美式cleanfit做旧水洗牛仔裤男宽松修饰腿型百搭春季新款",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:51:30",
+    "product_name": "1962_item_161352590",
+    "json_path": "F:\\Uku\\艾度\\1962_item_161352590\\info.json",
+    "success": true,
+    "title": "春季新款美式排扣牛仔裤男宽松垂感舒适直筒阔腿百搭潮流",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:54:08",
+    "product_name": "2078_item_161350446",
+    "json_path": "F:\\Uku\\艾度\\2078_item_161350446\\info.json",
+    "success": true,
+    "title": "2026春季美式街头垂感牛仔裤男宽松舒适修饰腿型阔腿裤",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:57:09",
+    "product_name": "2194_item_161350023",
+    "json_path": "F:\\Uku\\艾度\\2194_item_161350023\\info.json",
+    "success": true,
+    "title": "2026春季新款美式复古牛仔裤男宽松弯刀版型百搭显大长腿",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 16:59:49",
+    "product_name": "2310_item_161349713",
+    "json_path": "F:\\Uku\\艾度\\2310_item_161349713\\info.json",
+    "success": true,
+    "title": "2026春季新款美式复古高街阔腿牛仔裤男宽松百搭修饰各种腿型",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 17:02:34",
+    "product_name": "2426_item_161346501",
+    "json_path": "F:\\Uku\\艾度\\2426_item_161346501\\info.json",
+    "success": true,
+    "title": "2026新款美式复古白色宽松弯刀阔腿牛仔裤男舒适百搭修饰腿型",
+    "price": 175.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 17:05:18",
+    "product_name": "2542_item_161346342",
+    "json_path": "F:\\Uku\\艾度\\2542_item_161346342\\info.json",
+    "success": true,
+    "title": "2026春夏新款美式复古舒适宽松修饰腿型阔腿牛仔裤男",
+    "price": 175.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 17:08:03",
+    "product_name": "2658_item_161296191",
+    "json_path": "F:\\Uku\\艾度\\2658_item_161296191\\info.json",
+    "success": true,
+    "title": "2026新款美式复古水洗做旧宽松弯刀牛仔裤男痞帅修饰腿型",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 17:10:51",
+    "product_name": "2774_item_161294581",
+    "json_path": "F:\\Uku\\艾度\\2774_item_161294581\\info.json",
+    "success": true,
+    "title": "2026春季新款美式复古宽松弯刀阔腿牛仔裤男百搭修饰腿型",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 17:35:20",
+    "product_name": "3122_item_161293230",
+    "json_path": "F:\\Uku\\艾度\\3122_item_161293230\\info.json",
+    "success": true,
+    "title": "春季新款美式复古宽松弯刀牛仔裤男显瘦修饰腿型简约百搭",
+    "price": 184.0,
+    "error": ""
   }
 ]

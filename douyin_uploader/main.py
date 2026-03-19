@@ -5,6 +5,7 @@ import asyncio
 import threading
 import time
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 from fastapi import FastAPI, HTTPException, WebSocket
@@ -37,7 +38,16 @@ print(f"BASE_DIR: {BASE_DIR}")
 print(f"FRONTEND_DIR: {FRONTEND_DIR}")
 print(f"FRONTEND_DIR exists: {FRONTEND_DIR.exists()}")
 
-app = FastAPI(title="Douyin Uploader System")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global app_event_loop, upload_broadcast_lock
+    app_event_loop = asyncio.get_running_loop()
+    if upload_broadcast_lock is None:
+        upload_broadcast_lock = asyncio.Lock()
+    yield
+
+
+app = FastAPI(title="Douyin Uploader System", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -92,6 +102,7 @@ class DailyLogSaveRequest(BaseModel):
     date: str
     content: str = ""
 
+
 upload_status = {
     "running": False,
     "current": 0,
@@ -101,6 +112,11 @@ upload_status = {
     "ws_clients": [],
     "paused": False
 }
+
+app_event_loop = None
+upload_broadcast_pending = False
+upload_broadcast_guard = threading.Lock()
+upload_broadcast_lock = None
 
 SCRAPER_IDLE_TIMEOUT_SECONDS = 30 * 60
 AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS = 30 * 60
@@ -283,11 +299,12 @@ async def get_douban_config():
     from config_manager import config_manager
     if config_manager.get('douban.prompt_template') is None:
         config_manager.set('douban.prompt_template', DEFAULT_DOUBAN_PROMPT_TEMPLATE)
+    stored_api_key = config_manager.get('douban.api_key', '') or ''
     return {
-        "api_key": "*****" if config_manager.get('douban.api_key') else "",
+        "api_key": stored_api_key,
         "model": config_manager.get('douban.model', ''),
         "prompt_template": config_manager.get('douban.prompt_template', DEFAULT_DOUBAN_PROMPT_TEMPLATE),
-        "has_key": bool(config_manager.get('douban.api_key') and config_manager.get('douban.model'))
+        "has_key": bool(stored_api_key and config_manager.get('douban.model'))
     }
 
 @app.post("/api/config/douban")
@@ -352,11 +369,18 @@ async def run_upload_task(json_dir: str, start_index: int):
         headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
 
         def append_upload_log(message: str):
+            message = str(message).rstrip()
+            if not message:
+                return
             upload_status["logs"].append({
                 "time": time.strftime("%H:%M:%S"),
                 "message": message
             })
             upload_status["logs"] = upload_status["logs"][-200:]
+            try:
+                asyncio.get_running_loop().create_task(broadcast_status())
+            except Exception:
+                pass
 
         append_upload_log("开始上传任务")
         append_upload_log(f"上传目录: {json_dir}")
@@ -368,8 +392,9 @@ async def run_upload_task(json_dir: str, start_index: int):
         async def ensure_upload_browser():
             nonlocal browser
             if browser is not None:
+                browser.logger = append_upload_log
                 return browser
-            browser = DouyinBrowser(headless=headless)
+            browser = DouyinBrowser(headless=headless, logger=append_upload_log)
             await browser.__aenter__()
             append_upload_log("浏览器已启动")
             await browser.set_cookies(cookie_str)
@@ -441,19 +466,52 @@ async def run_upload_task(json_dir: str, start_index: int):
         await broadcast_status()
 
 async def broadcast_status():
-    status = {
-        "running": upload_status["running"],
-        "paused": upload_status["paused"],
-        "current": upload_status["current"],
-        "total": upload_status["total"],
-        "logs": upload_status["logs"][-50:],
-        "results": upload_status["results"][-10:]
-    }
-    for client in upload_status["ws_clients"]:
-        try:
-            await client.send_json(status)
-        except:
-            pass
+    global upload_broadcast_lock
+    if upload_broadcast_lock is None:
+        upload_broadcast_lock = asyncio.Lock()
+
+    async with upload_broadcast_lock:
+        status = {
+            "running": upload_status["running"],
+            "paused": upload_status["paused"],
+            "current": upload_status["current"],
+            "total": upload_status["total"],
+            "logs": upload_status["logs"][-50:],
+            "results": upload_status["results"][-10:]
+        }
+        stale_clients = []
+        for client in upload_status["ws_clients"]:
+            try:
+                await client.send_json(status)
+            except Exception:
+                stale_clients.append(client)
+        for client in stale_clients:
+            if client in upload_status["ws_clients"]:
+                upload_status["ws_clients"].remove(client)
+
+
+async def _broadcast_status_safe():
+    global upload_broadcast_pending
+    try:
+        await broadcast_status()
+    finally:
+        with upload_broadcast_guard:
+            upload_broadcast_pending = False
+
+
+def schedule_upload_status_broadcast():
+    global upload_broadcast_pending
+    if app_event_loop is None:
+        return
+    with upload_broadcast_guard:
+        if upload_broadcast_pending:
+            return
+        upload_broadcast_pending = True
+    try:
+        asyncio.run_coroutine_threadsafe(_broadcast_status_safe(), app_event_loop)
+    except Exception:
+        with upload_broadcast_guard:
+            upload_broadcast_pending = False
 
 @app.websocket("/ws/status")
 async def websocket_status(websocket: WebSocket):
@@ -529,14 +587,24 @@ async def list_products(json_dir: str = None):
     return products
 
 @app.get("/api/products/summary")
-async def list_products_summary(page: int = 1, page_size: int = 20, shop_name: str = "", shop_profile_id: str = "", title_keyword: str = ""):
+async def list_products_summary(
+    page: int = 1,
+    page_size: int = 20,
+    shop_name: str = "",
+    shop_profile_id: str = "",
+    title_keyword: str = "",
+    sku_keyword: str = "",
+    douyin_item_id_keyword: str = ""
+):
     from database import ProductDAO
     return ProductDAO.list_page(
         page=page,
         page_size=page_size,
         shop_name=shop_name,
         shop_profile_id=shop_profile_id,
-        title_keyword=title_keyword
+        title_keyword=title_keyword,
+        sku_keyword=sku_keyword,
+        douyin_item_id_keyword=douyin_item_id_keyword
     )
 
 @app.get("/api/products/detail")
@@ -551,8 +619,41 @@ async def get_product_detail(json_path: str):
     except Exception as e:
         return {"success": False, "message": str(e)}
 
+
+@app.post("/api/products/open-folder")
+async def open_product_folder(folder_path: str = ""):
+    if not folder_path:
+        return {"success": False, "message": "folder_path required"}
+    try:
+        target_path = Path(folder_path)
+        if not target_path.exists():
+            return {"success": False, "message": "folder_path not found"}
+        if target_path.is_file():
+            target_path = target_path.parent
+        os.startfile(str(target_path))
+        return {"success": True, "path": str(target_path)}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
+
+@app.post("/api/products/repair-douyin-ids")
+async def repair_douyin_ids(report_path: str = ""):
+    if not report_path:
+        return {"success": False, "message": "report_path required"}
+    try:
+        from douyin_report_repair import repair_douyin_ids_from_report
+        return repair_douyin_ids_from_report(report_path)
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
 @app.post("/api/products/update")
-async def update_product_fields(json_path: str, title: str = None, douyin_title: str = None, douyin_url: str = None):
+async def update_product_fields(
+    json_path: str,
+    title: str = None,
+    douyin_title: str = None,
+    douyin_url: str = None,
+    douyin_item_id: str = None
+):
     if not json_path:
         return {"success": False, "message": "json_path required"}
     try:
@@ -564,6 +665,8 @@ async def update_product_fields(json_path: str, title: str = None, douyin_title:
             data["douyin_title"] = douyin_title
         if douyin_url is not None:
             data["douyin_url"] = douyin_url
+        if douyin_item_id is not None:
+            data["douyin_item_id"] = douyin_item_id
         with open(json_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         try:
@@ -575,6 +678,7 @@ async def update_product_fields(json_path: str, title: str = None, douyin_title:
                 "douyin_title": data.get("douyin_title", ""),
                 "url": data.get("url", ""),
                 "douyin_url": data.get("douyin_url", ""),
+                "douyin_item_id": data.get("douyin_item_id", ""),
                 "folder_path": data.get("folder", "") or data.get("folder_path", ""),
                 "json_path": json_path,
                 "shop_profile_id": data.get("shop_profile_id", ""),
@@ -602,6 +706,7 @@ async def import_products_from_folder(folder_path: str):
                 "douyin_title": data.get("douyin_title", ""),
                 "url": data.get("url", ""),
                 "douyin_url": data.get("douyin_url", ""),
+                "douyin_item_id": data.get("douyin_item_id", ""),
                 "folder_path": str(json_file.parent),
                 "json_path": str(json_file),
                 "shop_profile_id": data.get("shop_profile_id", ""),
@@ -613,7 +718,7 @@ async def import_products_from_folder(folder_path: str):
 
 @app.post("/api/products/create")
 async def create_product_record(shop_name: str = "", sku: str = "", title: str = "", url: str = "",
-                               douyin_title: str = "", douyin_url: str = "", folder_path: str = "", json_path: str = "",
+                               douyin_title: str = "", douyin_url: str = "", douyin_item_id: str = "", folder_path: str = "", json_path: str = "",
                                shop_profile_id: str = ""):
     from database import ProductDAO
     ok = ProductDAO.upsert({
@@ -623,6 +728,7 @@ async def create_product_record(shop_name: str = "", sku: str = "", title: str =
         "douyin_title": douyin_title,
         "url": url,
         "douyin_url": douyin_url,
+        "douyin_item_id": douyin_item_id,
         "folder_path": folder_path,
         "json_path": json_path,
         "shop_profile_id": shop_profile_id,
@@ -1574,7 +1680,8 @@ async def get_scraper_config():
     return {
         "cookie": config.get("cookie", ""),
         "output_folder": output_folder,
-        "headless": config.get("headless", True)
+        "headless": config.get("headless", True),
+        "last_input_file": config.get("last_input_file", "")
     }
 
 @app.post("/api/scrape/config")
@@ -1908,15 +2015,15 @@ def run_upload_worker():
         manager = get_task_queue()
 
         def append_upload_log(message: str):
+            message = str(message).rstrip()
+            if not message:
+                return
             upload_status["logs"].append({
                 "time": time.strftime("%H:%M:%S"),
                 "message": message
             })
             upload_status["logs"] = upload_status["logs"][-200:]
-            try:
-                asyncio.run(broadcast_status())
-            except Exception:
-                pass
+            schedule_upload_status_broadcast()
 
         initial_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
         uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=initial_auto_publish)
@@ -1962,7 +2069,6 @@ def run_upload_worker():
                 async def do_upload():
                     nonlocal browser
                     nonlocal browser_headless
-
                     current_cookie_str = config_manager.get('cookies', '') or ''
                     current_headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
                     current_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
@@ -1978,6 +2084,7 @@ def run_upload_worker():
                         browser_headless = None
 
                     if browser is not None:
+                        browser.logger = append_upload_log
                         try:
                             await browser.page.evaluate('1')
                         except Exception as health_err:
@@ -1991,7 +2098,7 @@ def run_upload_worker():
                                 append_upload_log(f"关闭异常浏览器失败: {close_err}")
 
                     if browser is None:
-                        browser = DouyinBrowser(headless=current_headless)
+                        browser = DouyinBrowser(headless=current_headless, logger=append_upload_log)
                         await browser.__aenter__()
                         browser_headless = current_headless
                         append_upload_log(f"浏览器已重建，无头模式={current_headless}")
@@ -2018,7 +2125,9 @@ def run_upload_worker():
                             log_prefix='[Upload Worker] ',
                             recreate_after_close=False,
                         )
-                        if browser is None:
+                        if browser is not None:
+                            browser.logger = append_upload_log
+                        else:
                             browser_headless = None
                     except Exception as e:
                         append_upload_log(f"发布后浏览器处理失败: {e}")
@@ -2027,16 +2136,10 @@ def run_upload_worker():
                 result = asyncio.run(do_upload())
 
                 if result.get('success'):
-                    manager.mark_completed(task_id)
-                    append_upload_log(f"上传成功: {folder_path}")
-                    append_upload_log(f"已完成任务: {folder_path}")
-                    error_msg = result.get('error', 'Unknown error')
                     if result.get('pending'):
                         manager.mark_completed(task_id)
                         append_upload_log(f"商品处于待手动发布状态: {folder_path}")
                         append_upload_log(f"已标记完成: {folder_path}")
-                        manager.mark_failed(task_id, error_msg)
-                        append_upload_log(f"标记失败: {folder_path}, error: {error_msg}")
                         if browser is not None:
                             try:
                                 asyncio.run(browser.__aexit__(None, None, None))
@@ -2044,6 +2147,21 @@ def run_upload_worker():
                                 pass
                             browser = None
                             browser_headless = None
+                    else:
+                        manager.mark_completed(task_id)
+                        append_upload_log(f"上传成功: {folder_path}")
+                        append_upload_log(f"已完成任务: {folder_path}")
+                else:
+                    error_msg = result.get('error', 'Unknown error')
+                    manager.mark_failed(task_id, error_msg)
+                    append_upload_log(f"上传失败: {folder_path}, error: {error_msg}")
+                    if browser is not None:
+                        try:
+                            asyncio.run(browser.__aexit__(None, None, None))
+                        except Exception:
+                            pass
+                        browser = None
+                        browser_headless = None
 
             except Exception as e:
                 manager.mark_failed(task_id, str(e))

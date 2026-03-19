@@ -120,6 +120,7 @@ class Database:
                 douyin_title TEXT,
                 url TEXT,
                 douyin_url TEXT,
+                douyin_item_id TEXT,
                 folder_path TEXT,
                 json_path TEXT UNIQUE,
                 shop_profile_id TEXT,
@@ -156,6 +157,9 @@ class Database:
             if columns and 'douyin_title' not in columns:
                 cursor.execute('ALTER TABLE products ADD COLUMN douyin_title TEXT')
                 print('[Database] added douyin_title column to products')
+            if columns and 'douyin_item_id' not in columns:
+                cursor.execute('ALTER TABLE products ADD COLUMN douyin_item_id TEXT')
+                print('[Database] added douyin_item_id column to products')
         except Exception as e:
             print(f'[Database] products migration failed: {e}')
 
@@ -476,6 +480,7 @@ class ProductDAO:
                     douyin_title=?,
                     url=?,
                     douyin_url=?,
+                    douyin_item_id=?,
                     folder_path=?,
                     shop_profile_id=?,
                     updated_at=?
@@ -488,6 +493,7 @@ class ProductDAO:
                     item.get("douyin_title", ""),
                     item.get("url", ""),
                     item.get("douyin_url", ""),
+                    item.get("douyin_item_id", ""),
                     item.get("folder_path", ""),
                     item.get("shop_profile_id", ""),
                     now,
@@ -498,8 +504,8 @@ class ProductDAO:
             db.execute(
                 """
                 INSERT INTO products
-                (shop_name, sku, title, douyin_title, url, douyin_url, folder_path, json_path, shop_profile_id, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (shop_name, sku, title, douyin_title, url, douyin_url, douyin_item_id, folder_path, json_path, shop_profile_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.get("shop_name", ""),
@@ -508,6 +514,7 @@ class ProductDAO:
                     item.get("douyin_title", ""),
                     item.get("url", ""),
                     item.get("douyin_url", ""),
+                    item.get("douyin_item_id", ""),
                     item.get("folder_path", ""),
                     json_path,
                     item.get("shop_profile_id", ""),
@@ -518,11 +525,21 @@ class ProductDAO:
         return True
 
     @staticmethod
-    def list_all(limit: int = 500):
+    def list_all(limit: Optional[int] = 500):
+        if limit is None:
+            return db.fetchall("SELECT * FROM products ORDER BY updated_at DESC")
         return db.fetchall("SELECT * FROM products ORDER BY updated_at DESC LIMIT ?", (limit,))
 
     @staticmethod
-    def list_page(page: int = 1, page_size: int = 20, shop_name: str = "", shop_profile_id: str = "", title_keyword: str = ""):
+    def list_page(
+        page: int = 1,
+        page_size: int = 20,
+        shop_name: str = "",
+        shop_profile_id: str = "",
+        title_keyword: str = "",
+        sku_keyword: str = "",
+        douyin_item_id_keyword: str = ""
+    ):
         page = max(1, int(page or 1))
         page_size = max(1, min(100, int(page_size or 20)))
         offset = (page - 1) * page_size
@@ -540,6 +557,14 @@ class ProductDAO:
         if title_keyword:
             where_clauses.append("douyin_title LIKE ?")
             params.append(f"%{title_keyword}%")
+
+        if sku_keyword:
+            where_clauses.append("sku LIKE ?")
+            params.append(f"%{sku_keyword}%")
+
+        if douyin_item_id_keyword:
+            where_clauses.append("douyin_item_id LIKE ?")
+            params.append(f"%{douyin_item_id_keyword}%")
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 
@@ -563,7 +588,13 @@ class ProductDAO:
         }
 
     @staticmethod
-    def update_fields(json_path: str, title: Optional[str] = None, douyin_title: Optional[str] = None, douyin_url: Optional[str] = None):
+    def update_fields(
+        json_path: str,
+        title: Optional[str] = None,
+        douyin_title: Optional[str] = None,
+        douyin_url: Optional[str] = None,
+        douyin_item_id: Optional[str] = None
+    ):
         row = db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
         if not row:
             return None
@@ -574,10 +605,12 @@ class ProductDAO:
             data["douyin_title"] = douyin_title
         if douyin_url is not None:
             data["douyin_url"] = douyin_url
+        if douyin_item_id is not None:
+            data["douyin_item_id"] = douyin_item_id
         data["updated_at"] = datetime.now().isoformat()
         db.execute(
-            "UPDATE products SET title=?, douyin_title=?, douyin_url=?, updated_at=? WHERE json_path=?",
-            (data["title"], data["douyin_title"], data["douyin_url"], data["updated_at"], json_path)
+            "UPDATE products SET title=?, douyin_title=?, douyin_url=?, douyin_item_id=?, updated_at=? WHERE json_path=?",
+            (data["title"], data["douyin_title"], data["douyin_url"], data.get("douyin_item_id", ""), data["updated_at"], json_path)
         )
         return data
 

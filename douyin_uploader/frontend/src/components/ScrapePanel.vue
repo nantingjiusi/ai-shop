@@ -16,14 +16,8 @@ const inputFile = ref('')
 const fileOffset = ref(0)
 const scrapeMode = ref('links')
 const isRunning = computed(() => store.scraperStatus.running)
-const current = computed(() => store.scraperStatus.current)
-const total = computed(() => store.scraperStatus.total)
 const logs = computed(() => store.scraperStatus.logs || [])
 const uploadLogs = computed(() => store.uploadStatus.logs || [])
-const progress = computed(() => {
-  if (total.value === 0) return 0
-  return Math.round((current.value / total.value * 100))
-})
 const fileState = ref({})
 const autoUploadEnabled = ref(false)
 const queueStatus = ref({})
@@ -51,6 +45,10 @@ watch(
 )
 
 onMounted(async () => {
+  const cachedInputFile = localStorage.getItem('scrape.last_input_file') || ''
+  if (cachedInputFile) {
+    inputFile.value = cachedInputFile
+  }
   store.connectScraperWs()
   store.connectWs()
   await loadFileState()
@@ -143,7 +141,10 @@ async function loadConfig() {
     cookieInput.value = config.cookie || ''
     outputFolder.value = config.output_folder || '17zwd_output'
     headless.value = config.headless !== false
-    inputFile.value = config.last_input_file || ''
+    inputFile.value = config.last_input_file || inputFile.value || ''
+    if (inputFile.value) {
+      localStorage.setItem('scrape.last_input_file', inputFile.value)
+    }
     if (inputFile.value && fileState.value[inputFile.value] !== undefined) {
       fileOffset.value = fileState.value[inputFile.value]
     }
@@ -194,6 +195,7 @@ async function selectTaskFile() {
   const file = await store.selectFile()
   if (file) {
     inputFile.value = file
+    localStorage.setItem('scrape.last_input_file', file)
     await store.updateScraperConfig(cookieInput.value, outputFolder.value, file, headless.value)
     if (fileState.value[file] !== undefined) {
       fileOffset.value = fileState.value[file]
@@ -231,6 +233,8 @@ async function startScrape() {
       message.warning('请选择任务文件')
       return
     }
+
+    localStorage.setItem('scrape.last_input_file', inputFile.value)
 
     const cookie = cookieInput.value.trim()
 
@@ -303,7 +307,7 @@ async function resetOffset() {
         <div v-if="isRunning" class="flex items-center space-x-2 bg-green-100 px-3 py-1 rounded-full">
           <div class="animate-spin w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full"></div>
           <span class="text-sm text-green-700">
-            {{ scrapeMode === 'file' ? '轮询中' : '采集中' }} {{ current }}/{{ total }}
+            {{ scrapeMode === 'file' ? '轮询中' : '采集中' }}
             <span v-if="scrapeMode === 'file' && fileState[inputFile] !== undefined" class="text-green-600">
               (偏移量：{{ fileState[inputFile] }})
             </span>
@@ -488,19 +492,6 @@ async function resetOffset() {
         >
           {{ store.scraperStatus.idle_message }}
         </div>
-      </div>
-    </div>
-
-      <div v-if="progress > 0 && scrapeMode === 'links'" class="bg-white rounded-xl shadow-sm p-4">
-        <div class="flex items-center justify-between mb-2">
-        <span class="text-sm font-medium text-gray-700">采集进度</span>
-        <span class="text-sm text-gray-500">{{ progress }}%</span>
-        </div>
-      <div class="w-full bg-gray-200 rounded-full h-2">
-        <div
-          class="bg-orange-500 h-2 rounded-full transition-all duration-300"
-          :style="{ width: progress + '%' }"
-        ></div>
       </div>
     </div>
 
