@@ -24,7 +24,9 @@ class ShopManager:
                 "extra_prompt": val.get("extra_prompt", ""),
                 "require_menswear": bool(val.get("require_menswear", False)),
                 "required_keywords": val.get("required_keywords", []) or [],
-                "attributes": val.get("attributes", []) or []
+                "attributes": val.get("attributes", []) or [],
+                "remove_attribute_keys": val.get("remove_attribute_keys", []) or [],
+                "attribute_key_mappings": val.get("attribute_key_mappings", []) or []
             }
             normalized[shop_id] = item
             if key != shop_id:
@@ -52,7 +54,9 @@ class ShopManager:
             "extra_prompt": data.get("extra_prompt", ""),
             "require_menswear": bool(data.get("require_menswear", False)),
             "required_keywords": data.get("required_keywords", []) or [],
-            "attributes": data.get("attributes", []) or []
+            "attributes": data.get("attributes", []) or [],
+            "remove_attribute_keys": data.get("remove_attribute_keys", []) or [],
+            "attribute_key_mappings": data.get("attribute_key_mappings", []) or []
         }
         self.save_profiles(profiles)
         return profiles

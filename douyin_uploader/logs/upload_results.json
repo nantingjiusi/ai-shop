@@ -835,5 +835,482 @@
     "title": "男装 高密面料宽松休闲裤 显高舒适百搭多色可选",
     "price": 121.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:05:34",
+    "product_name": "1498_item_161373129",
+    "json_path": "F:\\Uku\\潮男普\\1498_item_161373129\\info.json",
+    "success": true,
+    "title": "男装 宽松显高休闲裤 高密面料舒适百搭易打理",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:11:22",
+    "product_name": "1614_item_161373127",
+    "json_path": "F:\\Uku\\潮男普\\1614_item_161373127\\info.json",
+    "success": true,
+    "title": "男装 宽松显高百搭休闲裤 舒适高密面料易打理",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:13:58",
+    "product_name": "1730_item_161342761",
+    "json_path": "F:\\Uku\\潮男普\\1730_item_161342761\\info.json",
+    "success": true,
+    "title": "男装 宽松显高休闲裤 舒适修饰腿型多色可选百搭",
+    "price": 112.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:16:30",
+    "product_name": "1846_item_161342698",
+    "json_path": "F:\\Uku\\潮男普\\1846_item_161342698\\info.json",
+    "success": true,
+    "title": "男装 宽松休闲裤显高舒适修饰腿型多色可选不挑身材",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:19:03",
+    "product_name": "1962_item_161342658",
+    "json_path": "F:\\Uku\\潮男普\\1962_item_161342658\\info.json",
+    "success": true,
+    "title": "男装 美式百搭休闲裤 不挑腿型身材 舒适亲肤好穿",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:21:41",
+    "product_name": "2078_item_161342625",
+    "json_path": "F:\\Uku\\潮男普\\2078_item_161342625\\info.json",
+    "success": true,
+    "title": "男装 春夏新款宽松休闲裤 舒适显高修饰腿型多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:24:29",
+    "product_name": "2194_item_161342567",
+    "json_path": "F:\\Uku\\潮男普\\2194_item_161342567\\info.json",
+    "success": true,
+    "title": "男装 百搭休闲裤 高密舒适面料 不挑身材显瘦好穿",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:27:12",
+    "product_name": "2310_item_161316244",
+    "json_path": "F:\\Uku\\潮男普\\2310_item_161316244\\info.json",
+    "success": true,
+    "title": "男装 美式百搭休闲裤 包容各种腿型 舒适显好身形",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:32:42",
+    "product_name": "2426_item_161316228",
+    "json_path": "F:\\Uku\\潮男普\\2426_item_161316228\\info.json",
+    "success": true,
+    "title": "男装 遮肉显瘦微宽松休闲裤 不挑身材亲肤舒适通勤百搭",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:35:13",
+    "product_name": "2542_item_161316213",
+    "json_path": "F:\\Uku\\潮男普\\2542_item_161316213\\info.json",
+    "success": true,
+    "title": "男装 微宽松休闲裤 遮肉显瘦不挑身材亲肤舒适百搭",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:41:51",
+    "product_name": "2658_item_161316200",
+    "json_path": "F:\\Uku\\潮男普\\2658_item_161316200\\info.json",
+    "success": true,
+    "title": "男装 遮肉显瘦微宽松休闲裤 不挑身材亲肤舒适百搭",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:44:24",
+    "product_name": "2774_item_161316187",
+    "json_path": "F:\\Uku\\潮男普\\2774_item_161316187\\info.json",
+    "success": true,
+    "title": "男装 遮肉显瘦不挑身材 挺括舒适微宽松休闲裤",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:46:58",
+    "product_name": "2890_item_161284829",
+    "json_path": "F:\\Uku\\潮男普\\2890_item_161284829\\info.json",
+    "success": true,
+    "title": "男装 遮肉显瘦微宽松休闲裤 不挑身材亲肤挺括舒适",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:50:04",
+    "product_name": "3006_item_161284684",
+    "json_path": "F:\\Uku\\潮男普\\3006_item_161284684\\info.json",
+    "success": true,
+    "title": "男装 新款莱赛尔休闲裤 藏肉显瘦不挑身材多色可选",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:53:03",
+    "product_name": "3122_item_161284612",
+    "json_path": "F:\\Uku\\潮男普\\3122_item_161284612\\info.json",
+    "success": true,
+    "title": "男装 亲肤莱赛尔休闲裤 显高显瘦不挑身材多色可选",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-18 23:56:07",
+    "product_name": "3238_item_161284662",
+    "json_path": "F:\\Uku\\潮男普\\3238_item_161284662\\info.json",
+    "success": true,
+    "title": "男装 新款舒适挺括莱赛尔休闲裤 不挑身材多色百搭",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:02:48",
+    "product_name": "3354_item_161284587",
+    "json_path": "F:\\Uku\\潮男普\\3354_item_161284587\\info.json",
+    "success": true,
+    "title": "男装 亲肤挺括休闲裤 不挑身材显瘦百搭多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:13:21",
+    "product_name": "3470_item_161254253",
+    "json_path": "F:\\Uku\\潮男普\\3470_item_161254253\\info.json",
+    "success": true,
+    "title": "男装 弹力锦纶氨纶休闲裤 显瘦百搭不挑身材多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:15:52",
+    "product_name": "3586_item_161254077",
+    "json_path": "F:\\Uku\\潮男普\\3586_item_161254077\\info.json",
+    "success": true,
+    "title": "男装 宽松大码休闲裤 潮流百搭多色可选",
+    "price": 112.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:18:23",
+    "product_name": "3702_item_161254000",
+    "json_path": "F:\\Uku\\潮男普\\3702_item_161254000\\info.json",
+    "success": true,
+    "title": "男装 锦纶面料显高舒适 宽松百搭多色休闲裤",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:21:00",
+    "product_name": "3818_item_161253809",
+    "json_path": "F:\\Uku\\潮男普\\3818_item_161253809\\info.json",
+    "success": true,
+    "title": "男装 春夏新款宽松显高休闲裤 舒适百搭易打理多码可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:23:42",
+    "product_name": "3934_item_161253675",
+    "json_path": "F:\\Uku\\潮男普\\3934_item_161253675\\info.json",
+    "success": true,
+    "title": "男装 潮流宽松休闲裤 莱赛尔混纺多色多码可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:26:35",
+    "product_name": "4050_item_161228871",
+    "json_path": "F:\\Uku\\潮男普\\4050_item_161228871\\info.json",
+    "success": true,
+    "title": "男装 新款宽松休闲裤 精选面料舒适多色易打理",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:29:15",
+    "product_name": "4166_item_161228833",
+    "json_path": "F:\\Uku\\潮男普\\4166_item_161228833\\info.json",
+    "success": true,
+    "title": "男装 显高舒适潮流百搭莱赛尔休闲裤多码多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:31:48",
+    "product_name": "4282_item_161228773",
+    "json_path": "F:\\Uku\\潮男普\\4282_item_161228773\\info.json",
+    "success": true,
+    "title": "男装 莱赛尔百搭休闲裤 修饰O/X型腿舒适显瘦",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:34:20",
+    "product_name": "4398_item_161228696",
+    "json_path": "F:\\Uku\\潮男普\\4398_item_161228696\\info.json",
+    "success": true,
+    "title": "男装 秋冬莱赛尔休闲裤 遮肉显瘦潮流百搭多色可选",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:36:46",
+    "product_name": "4514_item_161228367",
+    "json_path": "F:\\Uku\\潮男普\\4514_item_161228367\\info.json",
+    "success": true,
+    "title": "男装 莱赛尔面料休闲裤 修饰腿型潮流百搭多色可选",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:39:16",
+    "product_name": "4630_item_161090604",
+    "json_path": "F:\\Uku\\潮男普\\4630_item_161090604\\info.json",
+    "success": true,
+    "title": "男装 潮流百搭休闲裤 修饰各种腿型多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:41:44",
+    "product_name": "4746_item_161090563",
+    "json_path": "F:\\Uku\\潮男普\\4746_item_161090563\\info.json",
+    "success": true,
+    "title": "男装 秋冬潮流百搭休闲裤 遮肉显瘦多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:44:19",
+    "product_name": "4862_item_161088593",
+    "json_path": "F:\\Uku\\潮男普\\4862_item_161088593\\info.json",
+    "success": true,
+    "title": "男装 修饰O/X型腿秋冬百搭休闲裤多色可选",
+    "price": 118.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:47:01",
+    "product_name": "4978_item_161077692",
+    "json_path": "F:\\Uku\\潮男普\\4978_item_161077692\\info.json",
+    "success": true,
+    "title": "男装 秋冬潮流百搭休闲裤 修饰X/O型腿显瘦不挑身材",
+    "price": 118.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:50:10",
+    "product_name": "5094_item_161077651",
+    "json_path": "F:\\Uku\\潮男普\\5094_item_161077651\\info.json",
+    "success": true,
+    "title": "男装 修饰腿型遮肉显瘦 秋冬潮流百搭休闲裤",
+    "price": 118.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:52:32",
+    "product_name": "5210_item_161077622",
+    "json_path": "F:\\Uku\\潮男普\\5210_item_161077622\\info.json",
+    "success": true,
+    "title": "男装 秋冬遮肉显瘦休闲裤 潮流百搭多尺码可选",
+    "price": 100.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:55:48",
+    "product_name": "5326_item_161077562",
+    "json_path": "F:\\Uku\\潮男普\\5326_item_161077562\\info.json",
+    "success": true,
+    "title": "男装 潮流百搭休闲裤 修饰XO型腿秋冬多色多码可选",
+    "price": 118.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 00:58:41",
+    "product_name": "5442_item_161077529",
+    "json_path": "F:\\Uku\\潮男普\\5442_item_161077529\\info.json",
+    "success": true,
+    "title": "男装 秋冬潮流百搭休闲裤 遮肉显瘦适配各种腿型",
+    "price": 118.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:02:19",
+    "product_name": "5558_item_161063165",
+    "json_path": "F:\\Uku\\潮男普\\5558_item_161063165\\info.json",
+    "success": true,
+    "title": "男装 遮肉显瘦休闲裤 修饰O型腿潮流百搭多色可选",
+    "price": 115.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:06:11",
+    "product_name": "5674_item_161063161",
+    "json_path": "F:\\Uku\\潮男普\\5674_item_161063161\\info.json",
+    "success": true,
+    "title": "男装 适合X/O/XO型腿 弹力百搭秋冬休闲裤",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:09:34",
+    "product_name": "5790_item_161063130",
+    "json_path": "F:\\Uku\\潮男普\\5790_item_161063130\\info.json",
+    "success": true,
+    "title": "男装 秋冬潮流百搭休闲裤 弹力舒适多尺码多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:12:40",
+    "product_name": "5906_item_161063125",
+    "json_path": "F:\\Uku\\潮男普\\5906_item_161063125\\info.json",
+    "success": true,
+    "title": "男装 100%纯棉休闲裤 遮肉显瘦百搭修饰各种腿型",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:16:06",
+    "product_name": "6022_item_161063122",
+    "json_path": "F:\\Uku\\潮男普\\6022_item_161063122\\info.json",
+    "success": true,
+    "title": "男装 100%纯棉休闲裤 遮肉显瘦潮流百搭多码可选",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:18:45",
+    "product_name": "6138_item_161048726",
+    "json_path": "F:\\Uku\\潮男普\\6138_item_161048726\\info.json",
+    "success": true,
+    "title": "男装 天丝麻休闲裤 拉伸腿长百搭 包容各种身材",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:21:24",
+    "product_name": "6254_item_161048713",
+    "json_path": "F:\\Uku\\潮男普\\6254_item_161048713\\info.json",
+    "success": true,
+    "title": "男装 高品质亲肤休闲裤 不易起球不挑身材多场景百搭",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:24:04",
+    "product_name": "6370_item_161048677",
+    "json_path": "F:\\Uku\\潮男普\\6370_item_161048677\\info.json",
+    "success": true,
+    "title": "男装 亲肤挺括休闲裤 修饰各种腿型拉伸显腿长",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:26:38",
+    "product_name": "6486_item_161048638",
+    "json_path": "F:\\Uku\\潮男普\\6486_item_161048638\\info.json",
+    "success": true,
+    "title": "男装 舒适休闲裤修饰腿型显腿长不挑身材多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:29:11",
+    "product_name": "6602_item_161048632",
+    "json_path": "F:\\Uku\\潮男普\\6602_item_161048632\\info.json",
+    "success": true,
+    "title": "男装 舒适休闲裤 修饰腿型显腿长 不挑身材多色可选",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:32:37",
+    "product_name": "6718_item_161033608",
+    "json_path": "F:\\Uku\\潮男普\\6718_item_161033608\\info.json",
+    "success": true,
+    "title": "男装 显腿长修饰腿型休闲裤 舒适不挑身材多色可选",
+    "price": 124.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:35:50",
+    "product_name": "6834_item_161033503",
+    "json_path": "F:\\Uku\\潮男普\\6834_item_161033503\\info.json",
+    "success": true,
+    "title": "男装 显腿长休闲裤修饰腿型 不挑身材舒适多色可选",
+    "price": 124.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:39:00",
+    "product_name": "6950_item_161033379",
+    "json_path": "F:\\Uku\\潮男普\\6950_item_161033379\\info.json",
+    "success": true,
+    "title": "男装 显腿长休闲裤修饰腿型 不挑身材舒适百搭",
+    "price": 139.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:41:24",
+    "product_name": "7066_item_161033336",
+    "json_path": "F:\\Uku\\潮男普\\7066_item_161033336\\info.json",
+    "success": true,
+    "title": "男装 百搭休闲裤 包容各种身材 舒适好穿不挑人",
+    "price": 112.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:43:53",
+    "product_name": "7182_item_161033313",
+    "json_path": "F:\\Uku\\潮男普\\7182_item_161033313\\info.json",
+    "success": true,
+    "title": "男装 美式百搭休闲裤 高密面料不挑身材舒适好穿",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:46:21",
+    "product_name": "7298_item_160988877",
+    "json_path": "F:\\Uku\\潮男普\\7298_item_160988877\\info.json",
+    "success": true,
+    "title": "男装 百搭舒适休闲裤 显高修饰腿型多色可选不挑身材",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:49:00",
+    "product_name": "7414_item_160988804",
+    "json_path": "F:\\Uku\\潮男普\\7414_item_160988804\\info.json",
+    "success": true,
+    "title": "男装 美式百搭休闲裤 包容各种身材舒适修饰身形",
+    "price": 121.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 01:51:40",
+    "product_name": "7530_item_160988739",
+    "json_path": "F:\\Uku\\潮男普\\7530_item_160988739\\info.json",
+    "success": true,
+    "title": "男装 无束缚宽松休闲裤 舒适面料修饰腿型多色可选",
+    "price": 121.0,
+    "error": ""
   }
 ]

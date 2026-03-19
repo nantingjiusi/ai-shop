@@ -22,7 +22,9 @@ export const useAppStore = defineStore('app', () => {
     running: false,
     current: 0,
     total: 0,
-    logs: []
+    logs: [],
+    idle_timed_out: false,
+    idle_message: ''
   })
   const taskQueueStatus = ref({
     pending: 0,
@@ -32,6 +34,7 @@ export const useAppStore = defineStore('app', () => {
     auto_upload_enabled: false
   })
   const taskQueueTasks = ref([])
+  const dailyLogs = ref([])
   const ws = ref(null)
   const scraperWs = ref(null)
 
@@ -280,7 +283,9 @@ export const useAppStore = defineStore('app', () => {
       running: false,
       current: 0,
       total: 0,
-      logs: []
+      logs: [],
+      idle_timed_out: false,
+      idle_message: ''
     }
     return res.data
   }
@@ -399,6 +404,29 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function fetchDailyLogs() {
+    const res = await api.get('/daily-logs')
+    dailyLogs.value = res.data.items || []
+    return dailyLogs.value
+  }
+
+  async function fetchDailyLogDetail(date) {
+    const res = await api.get('/daily-logs/detail', { params: { date } })
+    return res.data
+  }
+
+  async function saveDailyLog(date, content) {
+    const res = await api.post('/daily-logs/save', { date, content })
+    await fetchDailyLogs()
+    return res.data
+  }
+
+  async function deleteDailyLog(date) {
+    const res = await api.delete('/daily-logs', { params: { date } })
+    await fetchDailyLogs()
+    return res.data
+  }
+
   return {
     config,
     priceStrategy,
@@ -408,6 +436,7 @@ export const useAppStore = defineStore('app', () => {
     scraperStatus,
     taskQueueStatus,
     taskQueueTasks,
+    dailyLogs,
     scraperProgress,
     progress,
     fetchConfig,
@@ -463,7 +492,11 @@ export const useAppStore = defineStore('app', () => {
     repairProcessedTaskIds,
     fetchFailedTasks,
     retryFailedTask,
-    selectFoldersBatch
+    selectFoldersBatch,
+    fetchDailyLogs,
+    fetchDailyLogDetail,
+    saveDailyLog,
+    deleteDailyLog
   }
 })
 

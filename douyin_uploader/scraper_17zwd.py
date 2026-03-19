@@ -879,6 +879,82 @@ class Scraper17zwd:
         
         return attributes
 
+    def _normalize_attr_key(self, key: str) -> str:
+        return str(key or "").strip()
+
+    def _merge_profile_attributes(self, scraped_attrs: List[Dict], extra_attrs: List[Dict], remove_keys: List[str], key_mappings: List[Dict]) -> List[Dict]:
+        remove_key_set = {
+            self._normalize_attr_key(key)
+            for key in (remove_keys or [])
+            if self._normalize_attr_key(key)
+        }
+        mapping_dict = self._build_attr_key_mapping_dict(key_mappings)
+
+        merged = []
+        existing_keys = set()
+        renamed_keys = set()
+        mapped_target_keys_present = set()
+
+        for attr in scraped_attrs or []:
+            key = self._normalize_attr_key(attr.get("key"))
+            if not key or key in remove_key_set:
+                continue
+            merged.append(attr)
+            existing_keys.add(key)
+            mapped_key = mapping_dict.get(key)
+            if mapped_key:
+                mapped_target_keys_present.add(mapped_key)
+
+        for attr in extra_attrs or []:
+            key = self._normalize_attr_key(attr.get("key"))
+            value = str(attr.get("value", "")).strip()
+            if not key or not value:
+                continue
+            if key in remove_key_set:
+                continue
+            if key in mapped_target_keys_present:
+                continue
+            if key in existing_keys:
+                prefixed_key = f"17网{key}"
+                if prefixed_key not in renamed_keys:
+                    for item in merged:
+                        item_key = self._normalize_attr_key(item.get("key"))
+                        if item_key == key:
+                            item["key"] = prefixed_key
+                    renamed_keys.add(prefixed_key)
+                    existing_keys.discard(key)
+                    existing_keys.add(prefixed_key)
+            merged.append({"key": key, "value": value})
+            existing_keys.add(key)
+
+        return merged
+
+    def _build_attr_key_mapping_dict(self, mappings: List[Dict]) -> Dict[str, str]:
+        mapping_dict = {}
+        for item in mappings or []:
+            source_key = self._normalize_attr_key(item.get("source_key"))
+            target_key = self._normalize_attr_key(item.get("target_key"))
+            if source_key and target_key:
+                mapping_dict[source_key] = target_key
+        return mapping_dict
+
+    def _apply_attr_key_mappings(self, attributes: List[Dict], mappings: List[Dict]) -> List[Dict]:
+        mapping_dict = self._build_attr_key_mapping_dict(mappings)
+        if not mapping_dict:
+            return attributes or []
+
+        mapped = []
+        for attr in attributes or []:
+            key = self._normalize_attr_key(attr.get("key"))
+            if not key:
+                continue
+            new_key = mapping_dict.get(key, key)
+            mapped.append({
+                "key": new_key,
+                "value": attr.get("value", "")
+            })
+        return mapped
+
     def scrape_product(self, page, url: str, index: int) -> dict:
         self.logger(f"\n[{index + 1}] 正在处理: {url}")
 
@@ -1261,8 +1337,12 @@ class Scraper17zwd:
                 shop_name = product_info.get("shop_name", "") or dom_data.get("shop_name", "")
                 profile = shop_manager.match_profile_by_id(self.shop_profile_id) or shop_manager.match_profile(shop_name)
                 extra_attrs = profile.get("attributes", []) if isinstance(profile, dict) else []
+                remove_attr_keys = profile.get("remove_attribute_keys", []) if isinstance(profile, dict) else []
+                attr_key_mappings = profile.get("attribute_key_mappings", []) if isinstance(profile, dict) else []
             except Exception:
                 extra_attrs = []
+                remove_attr_keys = []
+                attr_key_mappings = []
 
             self.logger("start OCR extraction for main images")
             ocr_text_map = {}
@@ -1314,7 +1394,17 @@ class Scraper17zwd:
                     for vf in video_files
                 ],
                 "dom": {
-                    "attributes": self._add_target_audience((dom_data.get("attributes", []) or []) + (extra_attrs or [])),
+                    "attributes": self._add_target_audience(
+                        self._apply_attr_key_mappings(
+                            self._merge_profile_attributes(
+                                dom_data.get("attributes", []) or [],
+                                extra_attrs or [],
+                                remove_attr_keys or [],
+                                attr_key_mappings or [],
+                            ),
+                            attr_key_mappings or [],
+                        )
+                    ),
                     "size_options": dom_data.get("size_options", []),
                     "color_options": color_options,
                     "fabric": dom_data.get("fabric", []),

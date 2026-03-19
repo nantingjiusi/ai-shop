@@ -1,5 +1,6 @@
 import json
 import asyncio
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Dict, List, Optional
 from browser_client import DouyinBrowser
@@ -207,9 +208,59 @@ class ProductUploader:
             return ""
         name = name.split('(')[0].strip()
         for alias, standard in self.FABRIC_ALIASES.items():
-            if alias in name:
+            if alias == name:
                 return standard
         return name
+
+    def _fabric_compare_text(self, name: str) -> str:
+        if not name:
+            return ""
+        text = str(name).strip().replace(" ", "")
+        text = text.replace("（", "(").replace("）", ")")
+        text = text.split("(")[0].strip()
+        return text
+
+    def _canonical_fabric_name(self, name: str) -> str:
+        text = self._fabric_compare_text(name)
+        if not text:
+            return ""
+        return self.FABRIC_ALIASES.get(text, text)
+
+    def _pick_best_fabric_option(self, target_name: str, option_texts: List[str]) -> Optional[str]:
+        cleaned_options = []
+        for option_text in option_texts:
+            text = option_text.strip() if option_text else ""
+            if text:
+                cleaned_options.append(text)
+        if not cleaned_options:
+            return None
+
+        target_text = self._fabric_compare_text(target_name)
+        target_canonical = self._canonical_fabric_name(target_name)
+
+        for option_text in cleaned_options:
+            if self._fabric_compare_text(option_text) == target_text:
+                return option_text
+
+        for option_text in cleaned_options:
+            if self._canonical_fabric_name(option_text) == target_canonical:
+                return option_text
+
+        best_option = None
+        best_score = -1.0
+        for option_text in cleaned_options:
+            option_compare = self._fabric_compare_text(option_text)
+            ratio = SequenceMatcher(None, target_text, option_compare).ratio()
+            if target_text in option_compare or option_compare in target_text:
+                ratio += 0.15
+            ratio -= min(abs(len(option_compare) - len(target_text)) * 0.02, 0.2)
+            if ratio > best_score:
+                best_score = ratio
+                best_option = option_text
+
+        if best_score >= 0.45:
+            return best_option
+        return None
 
     async def _fill_fabric_composition(self, browser, fabric_list: list):
         if not fabric_list or len(fabric_list) == 0:
@@ -309,29 +360,24 @@ class ProductUploader:
                     print(f"  找到 {len(options)} 个下拉选项")
 
                     selected = False
+                    option_pairs = []
                     for option in options:
                         option_text = await option.text_content()
                         option_text = option_text.strip() if option_text else ""
                         print(f"    选项: {option_text}")
-                        if normalized_name in option_text:
-                            await option.click()
-                            selected = True
-                            await asyncio.sleep(0.3)
-                            print(f"<<< 已选择: 面料 -> {normalized_name}")
-                            break
+                        option_pairs.append((option_text, option))
 
-                    if not selected:
-                        for option in options:
-                            option_text = await option.text_content()
-                            option_text = option_text.strip() if option_text else ""
-                            for alias, standard in self.FABRIC_ALIASES.items():
-                                if alias in option_text and standard == normalized_name:
-                                    await option.click()
-                                    selected = True
-                                    await asyncio.sleep(0.3)
-                                    print(f"<<< 已选择: 面料 -> {option_text}")
-                                    break
-                            if selected:
+                    best_option_text = self._pick_best_fabric_option(normalized_name, [text for text, _ in option_pairs])
+                    if best_option_text:
+                        for option_text, option in option_pairs:
+                            if option_text == best_option_text:
+                                await option.click()
+                                selected = True
+                                await asyncio.sleep(0.3)
+                                if self._fabric_compare_text(best_option_text) == self._fabric_compare_text(normalized_name):
+                                    print(f"<<< 已选择: 面料 -> {best_option_text}（完整匹配）")
+                                else:
+                                    print(f"<<< 已选择: 面料 -> {best_option_text}（最近匹配）")
                                 break
 
                     if not selected:
@@ -522,6 +568,7 @@ class ProductUploader:
         
         print(f"\n[4] 点击下一步（系统自动选择分类）...")
         await self._select_category(browser, product)
+        await self.wait_for_user("分类选择完成")
         
         print(f"\n[5] 填写属性...")
         await self._fill_attributes(browser, product)
@@ -554,6 +601,7 @@ class ProductUploader:
                 await asyncio.sleep(wait_ms / 1000)
 
         print(f"\n[8] 发布商品...")
+        await self.wait_for_user("准备发布商品")
         await self._submit_product(browser)
         return {"success": True, "douyin_title": product.get("douyin_title", "")}
         
@@ -771,6 +819,9 @@ class ProductUploader:
                     for attr in attributes:
                         key = attr.get('key', '')
                         value = attr.get('value', '')
+                        if key.startswith('17网'):
+                            print(f"跳过来源属性: {key} -> {value}")
+                            continue
                         print(f"\n>>> 属性: {key} -> {value}")
 
                         if '品牌' in key and value:

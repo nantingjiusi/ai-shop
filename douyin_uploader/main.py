@@ -31,6 +31,7 @@ logging.getLogger("fastapi").setLevel(logging.WARNING)
 
 BASE_DIR = Path(__file__).parent.resolve()
 FRONTEND_DIR = BASE_DIR / "frontend" / "dist"
+DAILY_LOG_DIR = BASE_DIR / "daily_logs"
 
 print(f"BASE_DIR: {BASE_DIR}")
 print(f"FRONTEND_DIR: {FRONTEND_DIR}")
@@ -70,6 +71,13 @@ class ShopProfileRequest(BaseModel):
     require_menswear: bool = False
     required_keywords: List[str] = []
     attributes: List[Dict[str, Any]] = []
+    remove_attribute_keys: List[str] = []
+    attribute_key_mappings: List[Dict[str, str]] = []
+
+
+class DailyLogSaveRequest(BaseModel):
+    date: str
+    content: str = ""
 
 upload_status = {
     "running": False,
@@ -79,6 +87,9 @@ upload_status = {
     "ws_clients": [],
     "paused": False
 }
+
+SCRAPER_IDLE_TIMEOUT_SECONDS = 30 * 60
+AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS = 30 * 60
 
 
 async def handle_browser_after_upload_result(browser, result, *, auto_publish, headless, cookie_str, log_prefix, recreate_after_close):
@@ -132,7 +143,9 @@ scraper_status = {
     "ws_clients": [],
     "file_offset": 0,
     "mode": "links",
-    "current_file": ""
+    "current_file": "",
+    "idle_timed_out": False,
+    "idle_message": ""
 }
 
 scraper_stop_event = None
@@ -203,7 +216,9 @@ async def upsert_shop(profile: ShopProfileRequest):
         "extra_prompt": profile.extra_prompt or "",
         "require_menswear": bool(profile.require_menswear),
         "required_keywords": profile.required_keywords or [],
-        "attributes": profile.attributes or []
+        "attributes": profile.attributes or [],
+        "remove_attribute_keys": profile.remove_attribute_keys or [],
+        "attribute_key_mappings": profile.attribute_key_mappings or []
     }
     shops = shop_manager.upsert_profile(profile.shop_name, data, profile.shop_id)
     return {"success": True, "shops": shops}
@@ -594,6 +609,78 @@ async def get_today_results():
     from logger import upload_logger
     return upload_logger.get_today_results()
 
+
+def _ensure_daily_log_dir() -> Path:
+    DAILY_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    return DAILY_LOG_DIR
+
+
+def _normalize_daily_log_date(date_text: str) -> str:
+    normalized = (date_text or "").strip()
+    if not normalized:
+        raise HTTPException(status_code=400, detail="date required")
+    try:
+        return time.strftime("%Y-%m-%d", time.strptime(normalized, "%Y-%m-%d"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD") from exc
+
+
+def _daily_log_path(date_text: str) -> Path:
+    return _ensure_daily_log_dir() / f"{_normalize_daily_log_date(date_text)}.md"
+
+
+@app.get("/api/daily-logs")
+async def list_daily_logs():
+    log_dir = _ensure_daily_log_dir()
+    items = []
+    for file_path in sorted(log_dir.glob("*.md"), reverse=True):
+        try:
+            content = file_path.read_text(encoding="utf-8")
+        except Exception:
+            content = ""
+        preview_lines = [line.strip() for line in content.splitlines() if line.strip()]
+        preview = preview_lines[0][:120] if preview_lines else ""
+        stat = file_path.stat()
+        items.append({
+            "date": file_path.stem,
+            "path": str(file_path),
+            "preview": preview,
+            "updated_at": stat.st_mtime,
+            "size": stat.st_size
+        })
+    return {"success": True, "items": items}
+
+
+@app.get("/api/daily-logs/detail")
+async def get_daily_log_detail(date: str):
+    path = _daily_log_path(date)
+    content = ""
+    if path.exists():
+        content = path.read_text(encoding="utf-8")
+    return {"success": True, "date": path.stem, "content": content}
+
+
+@app.post("/api/daily-logs/save")
+async def save_daily_log(request: DailyLogSaveRequest):
+    path = _daily_log_path(request.date)
+    path.write_text(request.content or "", encoding="utf-8")
+    stat = path.stat()
+    return {
+        "success": True,
+        "date": path.stem,
+        "path": str(path),
+        "updated_at": stat.st_mtime,
+        "size": stat.st_size
+    }
+
+
+@app.delete("/api/daily-logs")
+async def delete_daily_log(date: str):
+    path = _daily_log_path(date)
+    if path.exists():
+        path.unlink()
+    return {"success": True, "date": path.stem}
+
 class ScrapeRequest(BaseModel):
     links: Optional[List[str]] = []
     input_file: Optional[str] = ""
@@ -649,7 +736,9 @@ async def broadcast_scraper_status():
         "logs": scraper_status["logs"][-20:],
         "file_offset": scraper_status.get("file_offset", 0),
         "mode": scraper_status.get("mode", "links"),
-        "current_file": scraper_status.get("current_file", "")
+        "current_file": scraper_status.get("current_file", ""),
+        "idle_timed_out": scraper_status.get("idle_timed_out", False),
+        "idle_message": scraper_status.get("idle_message", "")
     }
     for client in scraper_status["ws_clients"]:
         try:
@@ -686,6 +775,8 @@ async def start_scrape(request: ScrapeRequest):
     scraper_status["logs"] = []
     scraper_status["current_file"] = request.input_file if request.input_file else ""
     scraper_status["file_offset"] = 0
+    scraper_status["idle_timed_out"] = False
+    scraper_status["idle_message"] = ""
     scraper_stop_event = threading.Event()
 
     asyncio.create_task(run_scraper_task(
@@ -1094,6 +1185,7 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                         log_msg(f"开始读取任务文件: {input_file}")
                         log_msg(f"正在读取任务文件: {input_file}")
                         last_offset = -1
+                        idle_since = None
                         file_state = saved_config.get("file_state", {})
                         if input_file in file_state:
                             last_offset = file_state[input_file]
@@ -1114,18 +1206,22 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             
                             tasks = load_tasks_from_file(input_file, last_offset)
                             if not tasks:
-                                log_msg("采集线程检测到停止信号，结束当前文件读取")
-                                should_break = False
-                                for _ in range(30):
-                                    if (scraper_stop_event and scraper_stop_event.is_set()) or (not scraper_status["running"]):
-                                        should_break = True
-                                        break
-                                    time.sleep(0.1)
-                                if should_break:
-                                    log_msg("已成功将商品加入待上传列表")
+                                if idle_since is None:
+                                    idle_since = time.time()
+                                    log_msg("当前没有新记录，继续轮询文件追加内容...")
+                                idle_seconds = time.time() - idle_since
+                                if idle_seconds >= SCRAPER_IDLE_TIMEOUT_SECONDS:
+                                    timeout_minutes = SCRAPER_IDLE_TIMEOUT_SECONDS // 60
+                                    timeout_message = f"文件已连续 {timeout_minutes} 分钟没有新记录，停止轮询并释放前端按钮"
+                                    scraper_status["idle_timed_out"] = True
+                                    scraper_status["idle_message"] = timeout_message
+                                    scraper_status["running"] = False
+                                    log_msg(timeout_message)
                                     break
+                                time.sleep(1)
                                 continue
 
+                            idle_since = None
                             scraper_status["total"] = len(tasks)
                             log_msg(f"从文件读取到 {len(tasks)} 个候选任务")
                             log_msg(f"待处理任务数: {len(tasks)}")
@@ -1266,7 +1362,17 @@ async def websocket_scraper(websocket: WebSocket):
     await websocket.accept()
     scraper_status["ws_clients"].append(websocket)
     try:
-        await websocket.send_json({"running": scraper_status["running"], "current": scraper_status["current"], "total": scraper_status["total"], "logs": scraper_status["logs"][-20:], "file_offset": scraper_status.get("file_offset", 0), "mode": scraper_status.get("mode", "links"), "current_file": scraper_status.get("current_file", "")})
+        await websocket.send_json({
+            "running": scraper_status["running"],
+            "current": scraper_status["current"],
+            "total": scraper_status["total"],
+            "logs": scraper_status["logs"][-20:],
+            "file_offset": scraper_status.get("file_offset", 0),
+            "mode": scraper_status.get("mode", "links"),
+            "current_file": scraper_status.get("current_file", ""),
+            "idle_timed_out": scraper_status.get("idle_timed_out", False),
+            "idle_message": scraper_status.get("idle_message", "")
+        })
 
         while True:
             data = await websocket.receive()
@@ -1287,7 +1393,9 @@ async def get_scraper_status():
         "logs": scraper_status["logs"][-20:],
         "file_offset": scraper_status.get("file_offset", 0),
         "mode": scraper_status.get("mode", "links"),
-        "current_file": scraper_status.get("current_file", "")
+        "current_file": scraper_status.get("current_file", ""),
+        "idle_timed_out": scraper_status.get("idle_timed_out", False),
+        "idle_message": scraper_status.get("idle_message", "")
     }
 
 @app.post("/api/scrape/stop")
@@ -1316,6 +1424,8 @@ async def reset_scraper():
     scraper_status["logs"] = []
     scraper_status["file_offset"] = 0
     scraper_status["current_file"] = ""
+    scraper_status["idle_timed_out"] = False
+    scraper_status["idle_message"] = ""
     scraper_stop_event = None
     return {"success": True}
 
@@ -1653,17 +1763,35 @@ def run_upload_worker():
         
         # helper
         browser = None
+        idle_since = None
 
         while upload_worker_stop_event is None or not upload_worker_stop_event.is_set():
             if not manager.is_auto_upload_enabled():
+                idle_since = None
                 time.sleep(1)
                 continue
 
             task = manager.get_next_task()
             if task is None:
+                if idle_since is None:
+                    idle_since = time.time()
+                    print("[Upload Worker] 当前没有待上传任务，继续轮询队列...")
+                idle_seconds = time.time() - idle_since
+                if idle_seconds >= AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS:
+                    timeout_minutes = AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS // 60
+                    print(f"[Upload Worker] 队列已连续 {timeout_minutes} 分钟没有新任务，自动停止上传")
+                    manager.set_auto_upload(False)
+                    if browser is not None:
+                        try:
+                            asyncio.run(browser.__aexit__(None, None, None))
+                        except:
+                            pass
+                        browser = None
+                    break
                 time.sleep(2)
                 continue
 
+            idle_since = None
             folder_path = task['folder_path']
             task_id = task['task_id']
 
@@ -1834,15 +1962,4 @@ if __name__ == "__main__":
     print(f"SERVER STARTING - {server_host}:{server_port}")
     print("="*60)
     uvicorn.run(app, host=server_host, port=server_port, access_log=False)
-
-
-
-
-
-
-
-
-
-
-
 

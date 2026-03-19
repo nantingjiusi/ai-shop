@@ -459,6 +459,13 @@ async function resetOffset() {
             清空日志
           </button>
         </div>
+
+        <div
+          v-if="store.scraperStatus.idle_timed_out && store.scraperStatus.idle_message"
+          class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700"
+        >
+          {{ store.scraperStatus.idle_message }}
+        </div>
       </div>
     </div>
 

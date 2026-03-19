@@ -13,7 +13,9 @@ const form = ref({
   extra_prompt: '',
   require_menswear: false,
   required_keywords_text: '',
-  attributes: []
+  attributes: [],
+  remove_attribute_keys_text: '',
+  attribute_key_mappings: []
 })
 
 function parseKeywords(text) {
@@ -35,8 +37,20 @@ function removeAttrRow(index) {
   form.value.attributes.splice(index, 1)
 }
 
+function addMappingRow() {
+  form.value.attribute_key_mappings.push({ source_key: '', target_key: '' })
+}
+
+function removeMappingRow(index) {
+  form.value.attribute_key_mappings.splice(index, 1)
+}
+
 function cleanAttributes(attrs) {
   return (attrs || []).filter(a => a.key && a.value)
+}
+
+function cleanMappings(mappings) {
+  return (mappings || []).filter(row => row.source_key && row.target_key)
 }
 
 async function loadShops() {
@@ -56,10 +70,12 @@ function selectShop(name) {
   form.value.require_menswear = !!p.require_menswear
   form.value.required_keywords_text = formatKeywords(p.required_keywords || [])
   form.value.attributes = Array.isArray(p.attributes) ? p.attributes.map(a => ({ key: a.key || '', value: a.value || '' })) : []
+  form.value.remove_attribute_keys_text = formatKeywords(p.remove_attribute_keys || [])
+  form.value.attribute_key_mappings = Array.isArray(p.attribute_key_mappings) ? p.attribute_key_mappings.map(row => ({ source_key: row.source_key || '', target_key: row.target_key || '' })) : []
 }
 
 function resetForm() {
-  form.value = { shop_id: '', shop_name: '', extra_prompt: '', require_menswear: false, required_keywords_text: '', attributes: [] }
+  form.value = { shop_id: '', shop_name: '', extra_prompt: '', require_menswear: false, required_keywords_text: '', attributes: [], remove_attribute_keys_text: '', attribute_key_mappings: [] }
 }
 
 async function saveShop() {
@@ -69,13 +85,16 @@ async function saveShop() {
   }
   try {
     const attrs = cleanAttributes(form.value.attributes)
+    const mappings = cleanMappings(form.value.attribute_key_mappings)
     shops.value = await store.upsertShop({
       shop_id: form.value.shop_id || undefined,
       shop_name: form.value.shop_name.trim(),
       extra_prompt: form.value.extra_prompt || '',
       require_menswear: !!form.value.require_menswear,
       required_keywords: parseKeywords(form.value.required_keywords_text),
-      attributes: attrs
+      attributes: attrs,
+      remove_attribute_keys: parseKeywords(form.value.remove_attribute_keys_text),
+      attribute_key_mappings: mappings
     })
     message.success('已保存')
     resetForm()
@@ -167,6 +186,43 @@ onMounted(() => {
         </div>
       </div>
 
+      <div class="mt-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">删除属性 Key（逗号分隔）</label>
+        <input
+          v-model="form.remove_attribute_keys_text"
+          type="text"
+          placeholder="例如：厚度, 腰型, 裤门襟"
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+        />
+        <div class="text-xs text-gray-500 mt-1">采集时如果命中这些属性名，会直接从结果里移除；补充属性如果同 key 已存在，也不会重复补。</div>
+      </div>
+
+      <div class="mt-4">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-gray-700">属性名映射</label>
+          <button @click="addMappingRow" class="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200">添加映射</button>
+        </div>
+        <div v-if="form.attribute_key_mappings.length === 0" class="text-sm text-gray-500">暂无映射</div>
+        <div v-else class="space-y-2">
+          <div v-for="(row, idx) in form.attribute_key_mappings" :key="idx" class="grid grid-cols-5 gap-2">
+            <input
+              v-model="row.source_key"
+              type="text"
+              placeholder="17网属性名"
+              class="col-span-2 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+            <input
+              v-model="row.target_key"
+              type="text"
+              placeholder="抖音属性名"
+              class="col-span-2 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+            <button @click="removeMappingRow(idx)" class="px-3 py-2 bg-red-100 text-red-700 rounded-lg text-sm hover:bg-red-200">删除</button>
+          </div>
+        </div>
+        <div class="text-xs text-gray-500 mt-1">上传填写前会按这里的映射替换属性名。只要 key 命中映射，就会替换成目标 key，不看 value 是否为空。</div>
+      </div>
+
       <div class="flex gap-3 mt-4">
         <button @click="saveShop" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm">保存</button>
         <button @click="resetForm" class="px-4 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 text-sm">清空</button>
@@ -187,6 +243,8 @@ onMounted(() => {
             <div class="text-xs text-gray-500">提示词：{{ value.extra_prompt || '-' }}</div>
             <div class="text-xs text-gray-500">必含词：{{ (value.required_keywords || []).join('、') || '-' }}</div>
             <div class="text-xs text-gray-500">男装：{{ value.require_menswear ? '是' : '否' }}</div>
+            <div class="text-xs text-gray-500">删除属性：{{ (value.remove_attribute_keys || []).join('、') || '-' }}</div>
+            <div class="text-xs text-gray-500">属性映射：{{ (value.attribute_key_mappings || []).map(row => `${row.source_key}→${row.target_key}`).join('、') || '-' }}</div>
           </div>
           <div class="flex gap-2">
             <button @click="selectShop(key)" class="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm hover:bg-blue-200">编辑</button>
