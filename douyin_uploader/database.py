@@ -136,6 +136,7 @@ class Database:
                 url TEXT,
                 douyin_url TEXT,
                 douyin_item_id TEXT,
+                status TEXT DEFAULT 'active',
                 folder_path TEXT,
                 json_path TEXT UNIQUE,
                 shop_profile_id TEXT,
@@ -176,6 +177,9 @@ class Database:
             if columns and 'douyin_item_id' not in columns:
                 cursor.execute('ALTER TABLE products ADD COLUMN douyin_item_id TEXT')
                 print('[Database] added douyin_item_id column to products')
+            if columns and 'status' not in columns:
+                cursor.execute("ALTER TABLE products ADD COLUMN status TEXT DEFAULT 'active'")
+                print('[Database] added status column to products')
         except Exception as e:
             print(f'[Database] products migration failed: {e}')
 
@@ -525,8 +529,13 @@ class ProductDAO:
         json_path = item.get("json_path", "")
         if not json_path:
             return False
-        existing = db.fetchone("SELECT id FROM products WHERE json_path = ?", (json_path,))
+        existing = db.fetchone("SELECT id, status FROM products WHERE json_path = ?", (json_path,))
         now = datetime.now().isoformat()
+        status = item.get("status")
+        if existing and status is None:
+            status = existing.get("status") or "active"
+        if not status:
+            status = "active"
         if existing:
             db.execute(
                 """
@@ -538,6 +547,7 @@ class ProductDAO:
                     url=?,
                     douyin_url=?,
                     douyin_item_id=?,
+                    status=?,
                     folder_path=?,
                     shop_profile_id=?,
                     updated_at=?
@@ -551,6 +561,7 @@ class ProductDAO:
                     item.get("url", ""),
                     item.get("douyin_url", ""),
                     item.get("douyin_item_id", ""),
+                    status,
                     item.get("folder_path", ""),
                     item.get("shop_profile_id", ""),
                     now,
@@ -561,8 +572,8 @@ class ProductDAO:
             db.execute(
                 """
                 INSERT INTO products
-                (shop_name, sku, title, douyin_title, url, douyin_url, douyin_item_id, folder_path, json_path, shop_profile_id, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (shop_name, sku, title, douyin_title, url, douyin_url, douyin_item_id, status, folder_path, json_path, shop_profile_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.get("shop_name", ""),
@@ -572,6 +583,7 @@ class ProductDAO:
                     item.get("url", ""),
                     item.get("douyin_url", ""),
                     item.get("douyin_item_id", ""),
+                    status,
                     item.get("folder_path", ""),
                     json_path,
                     item.get("shop_profile_id", ""),
@@ -595,7 +607,8 @@ class ProductDAO:
         shop_profile_id: str = "",
         title_keyword: str = "",
         sku_keyword: str = "",
-        douyin_item_id_keyword: str = ""
+        douyin_item_id_keyword: str = "",
+        status: str = ""
     ):
         page = max(1, int(page or 1))
         page_size = max(1, min(100, int(page_size or 20)))
@@ -622,6 +635,10 @@ class ProductDAO:
         if douyin_item_id_keyword:
             where_clauses.append("douyin_item_id LIKE ?")
             params.append(f"%{douyin_item_id_keyword}%")
+
+        if status:
+            where_clauses.append("IFNULL(status, 'active') = ?")
+            params.append(status)
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 
@@ -650,7 +667,8 @@ class ProductDAO:
         title: Optional[str] = None,
         douyin_title: Optional[str] = None,
         douyin_url: Optional[str] = None,
-        douyin_item_id: Optional[str] = None
+        douyin_item_id: Optional[str] = None,
+        status: Optional[str] = None
     ):
         row = db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
         if not row:
@@ -664,12 +682,23 @@ class ProductDAO:
             data["douyin_url"] = douyin_url
         if douyin_item_id is not None:
             data["douyin_item_id"] = douyin_item_id
+        if status is not None:
+            data["status"] = status
         data["updated_at"] = datetime.now().isoformat()
         db.execute(
-            "UPDATE products SET title=?, douyin_title=?, douyin_url=?, douyin_item_id=?, updated_at=? WHERE json_path=?",
-            (data["title"], data["douyin_title"], data["douyin_url"], data.get("douyin_item_id", ""), data["updated_at"], json_path)
+            "UPDATE products SET title=?, douyin_title=?, douyin_url=?, douyin_item_id=?, status=?, updated_at=? WHERE json_path=?",
+            (data["title"], data["douyin_title"], data["douyin_url"], data.get("douyin_item_id", ""), data.get("status", "active"), data["updated_at"], json_path)
         )
         return data
+
+    @staticmethod
+    def set_status(json_path: str, status: str):
+        normalized_status = (status or "").strip() or "active"
+        db.execute(
+            "UPDATE products SET status = ?, updated_at = ? WHERE json_path = ?",
+            (normalized_status, datetime.now().isoformat(), json_path)
+        )
+        return db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
 
     @staticmethod
     def delete(json_path: str):

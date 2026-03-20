@@ -54,7 +54,14 @@ class DoubanTitleGenerator:
         self.base_url = "https://ark.cn-beijing.volces.com/api/v3"
         self.model = config_manager.get('douban.model', '')
         self._ensure_default_prompt_template()
+        self.client = None
+        self._reload_runtime_config()
 
+    def _ensure_default_prompt_template(self):
+        if config_manager.get('douban.prompt_template') is None:
+            config_manager.set('douban.prompt_template', DEFAULT_PROMPT_TEMPLATE)
+
+    def _build_client(self):
         if SDK_AVAILABLE and self.api_key:
             self.client = Ark(
                 base_url=self.base_url,
@@ -63,9 +70,27 @@ class DoubanTitleGenerator:
         else:
             self.client = None
 
-    def _ensure_default_prompt_template(self):
-        if config_manager.get('douban.prompt_template') is None:
-            config_manager.set('douban.prompt_template', DEFAULT_PROMPT_TEMPLATE)
+    def _reload_runtime_config(self):
+        latest_api_key = config_manager.get('douban.api_key', '') or ''
+        latest_model = config_manager.get('douban.model', '') or ''
+        if latest_api_key != self.api_key or latest_model != self.model or self.client is None:
+            self.api_key = latest_api_key
+            self.model = latest_model
+            self._build_client()
+
+    def get_runtime_config_summary(self) -> Dict[str, str]:
+        self._reload_runtime_config()
+        if not self.api_key:
+            masked_key = ''
+        elif len(self.api_key) <= 8:
+            masked_key = self.api_key
+        else:
+            masked_key = f"{self.api_key[:6]}...{self.api_key[-4:]}"
+        return {
+            'api_key': masked_key,
+            'model': self.model or '',
+            'has_client': 'yes' if self.client else 'no'
+        }
 
     def _detect_product_type(self, text: str) -> str:
         text = (text or '').lower()
@@ -275,6 +300,7 @@ class DoubanTitleGenerator:
         }
 
     def generate_title(self, source_texts: List[str], product_info: Dict = None) -> str:
+        self._reload_runtime_config()
         if not self.api_key:
             raise DoubanAPIError("豆包API Key未配置，请先在后台配置")
 

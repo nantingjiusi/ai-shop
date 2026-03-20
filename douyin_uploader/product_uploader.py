@@ -750,6 +750,12 @@ class ProductUploader:
         else:
             # 否则生成新标题
             try:
+                douban_config = self.title_generator.get_runtime_config_summary()
+                self._emit_runtime_log(
+                    f"当前豆包配置: model={douban_config.get('model') or '-'}, "
+                    f"api_key={douban_config.get('api_key') or '-'}, "
+                    f"client={douban_config.get('has_client') or 'no'}"
+                )
                 title = self.title_generator.generate_title(ocr_texts, product)
             except DoubanAPIError as e:
                 raise Exception(f"标题生成失败: {e}")
@@ -1128,6 +1134,12 @@ class ProductUploader:
         else:
             # 否则生成新标题
             try:
+                douban_config = self.title_generator.get_runtime_config_summary()
+                self._emit_runtime_log(
+                    f"当前豆包配置: model={douban_config.get('model') or '-'}, "
+                    f"api_key={douban_config.get('api_key') or '-'}, "
+                    f"client={douban_config.get('has_client') or 'no'}"
+                )
                 title = self.title_generator.generate_title(ocr_texts, product)
             except DoubanAPIError as e:
                 raise Exception(f"标题生成失败: {e}")

@@ -317,7 +317,18 @@ async def update_douban_config(request: DoubanConfigRequest):
     config_manager.set('douban.api_key', incoming_api_key)
     config_manager.set('douban.model', request.model or '')
     config_manager.set('douban.prompt_template', request.prompt_template or DEFAULT_DOUBAN_PROMPT_TEMPLATE)
-    return {"success": True}
+    masked_key = ""
+    if incoming_api_key:
+        masked_key = incoming_api_key if len(incoming_api_key) <= 8 else f"{incoming_api_key[:6]}...{incoming_api_key[-4:]}"
+    print(f"[Douban Config] updated model={request.model or ''}, api_key={masked_key}")
+    return {
+        "success": True,
+        "current_config": {
+            "model": request.model or '',
+            "api_key": masked_key,
+            "has_key": bool(incoming_api_key and (request.model or ''))
+        }
+    }
 
 @app.post("/api/login")
 async def login(request: LoginRequest):
@@ -594,7 +605,8 @@ async def list_products_summary(
     shop_profile_id: str = "",
     title_keyword: str = "",
     sku_keyword: str = "",
-    douyin_item_id_keyword: str = ""
+    douyin_item_id_keyword: str = "",
+    status: str = ""
 ):
     from database import ProductDAO
     return ProductDAO.list_page(
@@ -604,7 +616,8 @@ async def list_products_summary(
         shop_profile_id=shop_profile_id,
         title_keyword=title_keyword,
         sku_keyword=sku_keyword,
-        douyin_item_id_keyword=douyin_item_id_keyword
+        douyin_item_id_keyword=douyin_item_id_keyword,
+        status=status
     )
 
 @app.get("/api/products/detail")
@@ -652,7 +665,8 @@ async def update_product_fields(
     title: str = None,
     douyin_title: str = None,
     douyin_url: str = None,
-    douyin_item_id: str = None
+    douyin_item_id: str = None,
+    status: str = None
 ):
     if not json_path:
         return {"success": False, "message": "json_path required"}
@@ -667,6 +681,9 @@ async def update_product_fields(
             data["douyin_url"] = douyin_url
         if douyin_item_id is not None:
             data["douyin_item_id"] = douyin_item_id
+        if status is not None:
+            data["status"] = status
+            data["local_status"] = status
         with open(json_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         try:
@@ -679,6 +696,7 @@ async def update_product_fields(
                 "url": data.get("url", ""),
                 "douyin_url": data.get("douyin_url", ""),
                 "douyin_item_id": data.get("douyin_item_id", ""),
+                "status": data.get("status", data.get("local_status", "active")),
                 "folder_path": data.get("folder", "") or data.get("folder_path", ""),
                 "json_path": json_path,
                 "shop_profile_id": data.get("shop_profile_id", ""),
@@ -718,7 +736,7 @@ async def import_products_from_folder(folder_path: str):
 
 @app.post("/api/products/create")
 async def create_product_record(shop_name: str = "", sku: str = "", title: str = "", url: str = "",
-                               douyin_title: str = "", douyin_url: str = "", douyin_item_id: str = "", folder_path: str = "", json_path: str = "",
+                               douyin_title: str = "", douyin_url: str = "", douyin_item_id: str = "", status: str = "active", folder_path: str = "", json_path: str = "",
                                shop_profile_id: str = ""):
     from database import ProductDAO
     ok = ProductDAO.upsert({
@@ -729,11 +747,35 @@ async def create_product_record(shop_name: str = "", sku: str = "", title: str =
         "url": url,
         "douyin_url": douyin_url,
         "douyin_item_id": douyin_item_id,
+        "status": status or "active",
         "folder_path": folder_path,
         "json_path": json_path,
         "shop_profile_id": shop_profile_id,
     })
     return {"success": ok}
+
+
+@app.post("/api/products/set-status")
+async def set_product_status(json_path: str, status: str):
+    if not json_path:
+        return {"success": False, "message": "json_path required"}
+    normalized_status = (status or "").strip() or "active"
+    if normalized_status not in {"active", "off_shelf"}:
+        return {"success": False, "message": "invalid status"}
+    try:
+        data = {}
+        if os.path.exists(json_path):
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            data["status"] = normalized_status
+            data["local_status"] = normalized_status
+            with open(json_path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        from database import ProductDAO
+        row = ProductDAO.set_status(json_path, normalized_status)
+        return {"success": True, "data": row or data, "status": normalized_status}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
 
 @app.post("/api/products/delete")
 async def delete_product_record(json_path: str):

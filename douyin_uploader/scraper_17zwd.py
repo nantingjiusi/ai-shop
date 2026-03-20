@@ -137,6 +137,7 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
         return [], None
 
     explicit_total = 0.0
+    percent_tolerance = 0.01
     missing_indexes: List[int] = []
     for index, entry in enumerate(cleaned_entries):
         percent = entry.get("percent", "")
@@ -149,7 +150,8 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
             missing_indexes.append(index)
 
     warning: Optional[Dict[str, Any]] = None
-    if explicit_total > 100:
+    normalized_total = round(explicit_total, 4)
+    if normalized_total > 100 + percent_tolerance:
         warning = {
             "code": "fabric_percent_overflow",
             "message": "材质成分中的百分比总和超过 100%，请人工检查。",
@@ -157,7 +159,7 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
             "parsed": cleaned_entries,
         }
     elif len(missing_indexes) == 1:
-        if explicit_total >= 100:
+        if normalized_total >= 100 - percent_tolerance:
             warning = {
                 "code": "fabric_percent_full_with_missing",
                 "message": "材质成分已出现 100% 占比，未对其他无占比材质自动补 0，请人工检查。",
@@ -165,7 +167,7 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
                 "parsed": cleaned_entries,
             }
             return cleaned_entries, warning
-        remaining = round(100 - explicit_total, 2)
+        remaining = round(100 - normalized_total, 2)
         if remaining < 0:
             warning = {
                 "code": "fabric_percent_negative",

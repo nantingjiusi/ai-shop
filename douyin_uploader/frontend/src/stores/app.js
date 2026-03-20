@@ -124,9 +124,16 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function updateProductFields(jsonPath, title, douyinTitle, douyinUrl, douyinItemId) {
+  async function updateProductFields(jsonPath, title, douyinTitle, douyinUrl, douyinItemId, status) {
     const res = await api.post('/products/update', null, {
-      params: { json_path: jsonPath, title, douyin_title: douyinTitle, douyin_url: douyinUrl, douyin_item_id: douyinItemId }
+      params: { json_path: jsonPath, title, douyin_title: douyinTitle, douyin_url: douyinUrl, douyin_item_id: douyinItemId, status }
+    })
+    return res.data
+  }
+
+  async function setProductStatus(jsonPath, status) {
+    const res = await api.post('/products/set-status', null, {
+      params: { json_path: jsonPath, status }
     })
     return res.data
   }
@@ -484,6 +491,7 @@ export const useAppStore = defineStore('app', () => {
     openProductFolder,
     repairDouyinIds,
     updateProductFields,
+    setProductStatus,
     importProductsFromFolder,
     createProductRecord,
     deleteProductRecord,

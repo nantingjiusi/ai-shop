@@ -1816,5 +1816,194 @@
     "title": "春季新款美式街头牛仔裤男宽松垂感修饰腿型百搭休闲阔腿裤",
     "price": 166.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:35:14",
+    "product_name": "5558_item_161249327",
+    "json_path": "F:\\Uku\\艾度\\5558_item_161249327\\info.json",
+    "success": true,
+    "title": "春季美式排扣弯刀牛仔裤男宽松垂感舒适百搭修饰各种腿型",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:38:01",
+    "product_name": "5674_item_161249322",
+    "json_path": "F:\\Uku\\艾度\\5674_item_161249322\\info.json",
+    "success": true,
+    "title": "2026春季美式弯刀垂感牛仔裤男宽松舒适面料修饰腿型百搭",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:40:16",
+    "product_name": "5790_item_161249286",
+    "json_path": "F:\\Uku\\艾度\\5790_item_161249286\\info.json",
+    "success": true,
+    "title": "春季新款美式排扣牛仔裤男宽松垂感修饰腿型舒适百搭潮流",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:42:29",
+    "product_name": "5906_item_161249239",
+    "json_path": "F:\\Uku\\艾度\\5906_item_161249239\\info.json",
+    "success": true,
+    "title": "春季新款美式排扣弯刀牛仔裤男宽松垂感舒适百搭修饰各种腿型",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:45:05",
+    "product_name": "6022_item_161249133",
+    "json_path": "F:\\Uku\\艾度\\6022_item_161249133\\info.json",
+    "success": true,
+    "title": "2026春季新款美式复古宽松弯刀休闲百搭阔腿牛仔裤男",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:47:38",
+    "product_name": "6138_item_161249115",
+    "json_path": "F:\\Uku\\艾度\\6138_item_161249115\\info.json",
+    "success": true,
+    "title": "2026春季新款美式复古宽松弯刀修饰腿型百搭阔腿牛仔裤男",
+    "price": 166.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:53:09",
+    "product_name": "6254_item_161248425",
+    "json_path": "F:\\Uku\\艾度\\6254_item_161248425\\info.json",
+    "success": true,
+    "title": "2026春季新款水洗复古垂感宽松直筒牛仔裤男百搭显瘦长裤",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:55:39",
+    "product_name": "6370_item_161248412",
+    "json_path": "F:\\Uku\\艾度\\6370_item_161248412\\info.json",
+    "success": true,
+    "title": "春季新款水洗复古垂感阔腿宽松直筒牛仔裤男百搭显大长腿",
+    "price": 184.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 20:57:43",
+    "product_name": "6486_item_161207618",
+    "json_path": "F:\\Uku\\艾度\\6486_item_161207618\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-lite] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217739250644455b683ea6c70a7e1d7277ef2ab8257e0f2246c9', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260319205743DJ3A507S4AeDf6UrZGmi"
+  },
+  {
+    "timestamp": "2026-03-19 20:59:36",
+    "product_name": "6602_item_161207588",
+    "json_path": "F:\\Uku\\艾度\\6602_item_161207588\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-lite] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217739251777125ceb09aad1655e8bebe4fb1da9658e4b59aaa2', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260319205936SSYOnwDHsP1lIADUXKkY"
+  },
+  {
+    "timestamp": "2026-03-19 21:02:21",
+    "product_name": "6718_item_161207263",
+    "json_path": "F:\\Uku\\艾度\\6718_item_161207263\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-lite] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177392534236215aaa5b88a002f341961ec0a179b9cfaf1c770', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260319210221r1jjjLqfWaO9QpSYVxOs"
+  },
+  {
+    "timestamp": "2026-03-19 21:05:05",
+    "product_name": "6718_item_161207263",
+    "json_path": "F:\\Uku\\艾度\\6718_item_161207263\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-lite] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021773925506564ff2da6cb399670ec1db3090ce598335b16080e', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260319210505SwdIHeBSeshkTWal23YC"
+  },
+  {
+    "timestamp": "2026-03-19 21:08:16",
+    "product_name": "6834_item_161207061",
+    "json_path": "F:\\Uku\\艾度\\6834_item_161207061\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-lite] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021773925697358919ad815e17f571de59b303c4259686bccd6ac', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603192108160LAFeqU6GFQMEiMhkN4P"
+  },
+  {
+    "timestamp": "2026-03-19 21:16:14",
+    "product_name": "6486_item_161207618",
+    "json_path": "F:\\Uku\\艾度\\6486_item_161207618\\info.json",
+    "success": true,
+    "title": "美式复古水洗猫须牛仔裤男 宽松直筒cleanfit显瘦百搭休闲长裤",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 21:18:26",
+    "product_name": "6602_item_161207588",
+    "json_path": "F:\\Uku\\艾度\\6602_item_161207588\\info.json",
+    "success": true,
+    "title": "美式复古水洗猫须直筒牛仔裤男 宽松cleanfit百搭环保水洗长裤",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 21:26:45",
+    "product_name": "6718_item_161207263",
+    "json_path": "F:\\Uku\\艾度\\6718_item_161207263\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-19 21:29:22",
+    "product_name": "6834_item_161207061",
+    "json_path": "F:\\Uku\\艾度\\6834_item_161207061\\info.json",
+    "success": true,
+    "title": "美式简约新款赤马原牛牛仔裤男 口袋拼接宽松直筒显腿长",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 21:32:01",
+    "product_name": "6950_item_161207005",
+    "json_path": "F:\\Uku\\艾度\\6950_item_161207005\\info.json",
+    "success": true,
+    "title": "美式赤马原牛水洗牛仔裤男cleanfit口袋拼接百搭宽松直筒修饰腿型",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 21:37:14",
+    "product_name": "7066_item_161206975",
+    "json_path": "F:\\Uku\\艾度\\7066_item_161206975\\info.json",
+    "success": true,
+    "title": "美式新款cleanfit赤马原牛牛仔裤男 口袋拼接宽松直筒百搭显腿长",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 21:39:28",
+    "product_name": "7182_item_161206394",
+    "json_path": "F:\\Uku\\艾度\\7182_item_161206394\\info.json",
+    "success": true,
+    "title": "2026春季新款美式复古环保水洗直筒牛仔裤男 宽松百搭修饰腿型",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-19 21:42:01",
+    "product_name": "6718_item_161207263",
+    "json_path": "F:\\Uku\\艾度\\6718_item_161207263\\info.json",
+    "success": true,
+    "title": "美式复古环保水洗直筒牛仔裤男 宽松百搭cleanfit春夏新款长裤",
+    "price": 160.0,
+    "error": ""
   }
 ]
