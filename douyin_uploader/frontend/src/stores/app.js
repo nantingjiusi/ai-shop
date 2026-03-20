@@ -230,6 +230,17 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function extractListLinks(listUrl, outputFile = '', targetDate = '', cookie = '', headless = true) {
+    const res = await api.post('/scrape/extract-links', {
+      list_url: listUrl,
+      output_file: outputFile,
+      target_date: targetDate,
+      cookie,
+      headless
+    })
+    return res.data
+  }
+
   async function stopScrape() {
     console.log('[DEBUG] store.stopScrape called')
     console.log('[DEBUG] Calling API: /api/scrape/stop')
@@ -284,6 +295,11 @@ export const useAppStore = defineStore('app', () => {
 
   async function selectFile() {
     const res = await api.get('/scrape/select-file')
+    return res.data.file_path || ''
+  }
+
+  async function selectOutputFile() {
+    const res = await api.get('/scrape/select-output-file')
     return res.data.file_path || ''
   }
 
@@ -504,6 +520,7 @@ export const useAppStore = defineStore('app', () => {
     disconnectWs,
     startScrape,
     startScrapeFromFile,
+    extractListLinks,
     stopScrape,
     fetchScraperStatus,
     fetchFileState,
@@ -511,6 +528,7 @@ export const useAppStore = defineStore('app', () => {
     saveScraperConfig,
     updateScraperConfig,
     selectFile,
+    selectOutputFile,
     selectInfoJson,
     selectFolder,
     resetScraper,

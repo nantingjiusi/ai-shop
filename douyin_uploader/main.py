@@ -979,6 +979,15 @@ class ScrapeRequest(BaseModel):
     headless: Optional[bool] = None
     shop_id: Optional[str] = ""
 
+
+class ScrapeLinkExportRequest(BaseModel):
+    list_url: str
+    output_file: Optional[str] = None
+    target_date: str = ""
+    cookie: str = ""
+    headless: Optional[bool] = None
+
+
 class ColorOptionsRequest(BaseModel):
     folder_path: str
     cookie: str = ""
@@ -1085,6 +1094,46 @@ async def start_scrape(request: ScrapeRequest):
     if request.input_file:
         return {"success": True, "mode": "file", "file": request.input_file}
     return {"success": True, "mode": "links", "total": len(request.links)}
+
+
+@app.post("/api/scrape/extract-links")
+async def extract_scrape_links(request: ScrapeLinkExportRequest):
+    from scraper_17zwd import (
+        extract_list_page_links_to_file,
+        load_scraper_config,
+    )
+
+    list_url = (request.list_url or "").strip()
+    if not list_url:
+        return {"success": False, "message": "list_url is required"}
+
+    saved_config = load_scraper_config()
+    cookie = request.cookie or saved_config.get("cookie", "")
+    headless = saved_config.get("headless", True) if request.headless is None else request.headless
+    output_file = (request.output_file or "").strip()
+    target_date = (request.target_date or "").strip()
+
+    if not output_file:
+        output_dir = saved_config.get("output_folder") or str(BASE_DIR.parent / "17zwd_output")
+        os.makedirs(output_dir, exist_ok=True)
+        output_file = os.path.join(
+            output_dir,
+            f"links_{time.strftime('%Y%m%d_%H%M%S')}.txt"
+        )
+
+    try:
+        result = await asyncio.to_thread(
+            extract_list_page_links_to_file,
+            list_url,
+            output_file,
+            cookie,
+            headless,
+            target_date,
+            print,
+        )
+        return result
+    except Exception as e:
+        return {"success": False, "message": str(e)}
 
 @app.post("/api/color-options/scan-folder")
 async def scan_color_folder(folder_path: str):
@@ -1867,6 +1916,19 @@ def select_file_gui():
     return file_path
 
 
+def select_save_file_gui():
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes('-topmost', True)
+    file_path = filedialog.asksaveasfilename(
+        title="保存任务文件",
+        defaultextension=".txt",
+        filetypes=[("Text files", "*.txt"), ("JSONL files", "*.jsonl"), ("All files", "*.*")]
+    )
+    root.destroy()
+    return file_path
+
+
 def select_info_json_gui():
     root = tk.Tk()
     root.withdraw()
@@ -1925,6 +1987,20 @@ async def select_file():
     result = {}
     def run():
         result['file_path'] = select_file_gui()
+    t = threading.Thread(target=run)
+    t.start()
+    t.join()
+    return {"file_path": result.get('file_path', '')}
+
+
+@app.get("/api/scrape/select-output-file")
+async def select_output_file():
+    import threading
+    result = {}
+
+    def run():
+        result['file_path'] = select_save_file_gui()
+
     t = threading.Thread(target=run)
     t.start()
     t.join()

@@ -26,6 +26,24 @@ const scraperHeadless = ref(true)
 const uploadHeadless = ref(true)
 const autoPublish = ref(false)
 const lastWarningId = ref('')
+const listPageUrl = ref('')
+const linkOutputFile = ref('')
+const targetDate = ref('')
+const extractingLinks = ref(false)
+const listExportText = {
+  title: '\u6309\u4e0a\u67b6\u65e5\u671f\u5bfc\u51fa\u5217\u8868\u9875\u5546\u54c1\u94fe\u63a5',
+  listUrlPlaceholder: '\u8bf7\u8f93\u5165\u5217\u8868\u9875\u94fe\u63a5',
+  datePlaceholder: '\u4e0a\u67b6\u65e5\u671f\uff0c\u4f8b\u5982 03-20',
+  outputPlaceholder: '\u8f93\u51fa txt \u6587\u4ef6\u8def\u5f84\uff08UTF-8\uff09',
+  chooseFile: '\u9009\u62e9\u6587\u4ef6',
+  hint: '\u4ec5\u5bfc\u51fa\u6307\u5b9a\u65e5\u671f\u5546\u54c1\uff0c\u6bcf\u884c\u683c\u5f0f\uff1a',
+  exporting: '\u5bfc\u51fa\u4e2d...',
+  export: '\u5bfc\u51fa\u94fe\u63a5',
+  needUrl: '\u8bf7\u8f93\u5165\u5217\u8868\u9875\u94fe\u63a5',
+  needDate: '\u8bf7\u8f93\u5165\u8981\u8fc7\u6ee4\u7684\u4e0a\u67b6\u65e5\u671f\uff0c\u4f8b\u5982 03-20',
+  selectFileFailed: '\u9009\u62e9\u8f93\u51fa\u6587\u4ef6\u5931\u8d25',
+  exportFailed: '\u5bfc\u51fa\u5931\u8d25',
+}
 
 watch(
   () => store.scraperStatus.warning_event,
@@ -254,6 +272,54 @@ async function startScrape() {
   }
 }
 
+async function selectLinkOutputFile() {
+  try {
+    const file = await store.selectOutputFile()
+    if (file) {
+      linkOutputFile.value = file
+    }
+  } catch (e) {
+    message.error(listExportText.selectFileFailed + ': ' + e.message)
+  }
+}
+
+async function extractListLinks() {
+  const listUrl = listPageUrl.value.trim()
+  if (!listUrl) {
+    message.warning(listExportText.needUrl)
+    return
+  }
+
+  if (!targetDate.value.trim()) {
+    message.warning(listExportText.needDate)
+    return
+  }
+
+  extractingLinks.value = true
+  try {
+    const result = await store.extractListLinks(
+      listUrl,
+      linkOutputFile.value.trim(),
+      targetDate.value.trim(),
+      cookieInput.value.trim(),
+      headless.value
+    )
+
+    if (result.success) {
+      if (result.file_path) {
+        linkOutputFile.value = result.file_path
+      }
+      message.success(`\u5df2\u5bfc\u51fa ${result.count || 0} \u6761\u5546\u54c1\u94fe\u63a5`)
+    } else {
+      message.error(result.message || listExportText.exportFailed)
+    }
+  } catch (e) {
+    message.error(listExportText.exportFailed + ': ' + e.message)
+  } finally {
+    extractingLinks.value = false
+  }
+}
+
 async function stopScrape() {
   console.log('[DEBUG] stopScrape clicked!')
   try {
@@ -379,6 +445,51 @@ async function resetOffset() {
             class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 font-mono text-sm"
             :disabled="isRunning"
           ></textarea>
+          <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 space-y-3">
+            <div class="text-sm font-semibold text-blue-900">{{ listExportText.title }}</div>
+            <input
+              v-model="listPageUrl"
+              type="text"
+              :placeholder="listExportText.listUrlPlaceholder"
+              class="w-full px-4 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              :disabled="isRunning || extractingLinks"
+            />
+            <input
+              v-model="targetDate"
+              type="text"
+              :placeholder="listExportText.datePlaceholder"
+              class="w-full px-4 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              :disabled="isRunning || extractingLinks"
+            />
+            <div class="flex gap-2">
+              <input
+                v-model="linkOutputFile"
+                type="text"
+                :placeholder="listExportText.outputPlaceholder"
+                class="flex-1 px-4 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                :disabled="isRunning || extractingLinks"
+              />
+              <button
+                @click="selectLinkOutputFile"
+                :disabled="isRunning || extractingLinks"
+                class="px-4 py-2 bg-white text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100 disabled:opacity-50"
+              >
+                {{ listExportText.chooseFile }}
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <p class="text-xs text-blue-800">
+                {{ listExportText.hint }} <code>{"{\"link\":\"url\",\"offset\":0}"}</code>
+              </p>
+              <button
+                @click="extractListLinks"
+                :disabled="isRunning || extractingLinks"
+                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {{ extractingLinks ? listExportText.exporting : listExportText.export }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div v-else>

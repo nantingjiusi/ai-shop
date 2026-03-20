@@ -339,6 +339,226 @@ def download_file(page, file_url: str, save_path: str, min_size: int = 50 * 1024
     return False
 
 
+def _extract_item_links_from_list_page(page) -> List[Dict[str, str]]:
+    items = page.evaluate(
+        """
+        () => {
+            const itemPathRe = /^\\/item\\/\\d+/;
+            const selectors = [
+                "div[class*='goodsListWrapper']",
+                "div[class*='goodsListWithI10Wrapper']",
+                "div[class*='goodsListSmall']",
+                "div[class*='goodsList']"
+            ];
+
+            const normalizeLink = (href) => {
+                try {
+                    const url = new URL(href, location.href);
+                    if (!itemPathRe.test(url.pathname)) return null;
+                    url.hash = "";
+                    return url.toString();
+                } catch (e) {
+                    return null;
+                }
+            };
+
+            let root = null;
+            for (const selector of selectors) {
+                const candidate = document.querySelector(selector);
+                if (candidate && candidate.querySelector("a[href*='/item/']")) {
+                    root = candidate;
+                    break;
+                }
+            }
+
+            if (!root) {
+                const candidates = Array.from(document.querySelectorAll("div"))
+                    .map((el) => ({
+                        el,
+                        count: el.querySelectorAll("a[href*='/item/']").length
+                    }))
+                    .filter((entry) => entry.count > 0)
+                    .sort((a, b) => b.count - a.count);
+                root = candidates.length ? candidates[0].el : document.body;
+            }
+
+            const results = [];
+            const seen = new Set();
+            for (const goodsItem of root.querySelectorAll("div[class*='goodsItem']")) {
+                const anchor = goodsItem.querySelector("a[href]");
+                if (!anchor) continue;
+                const normalized = normalizeLink(anchor.href);
+                if (!normalized || seen.has(normalized)) continue;
+                seen.add(normalized);
+                const addTimeNode = goodsItem.querySelector("span[class*='addTime']");
+                const addTimeText = addTimeNode ? (addTimeNode.textContent || "").trim() : "";
+                results.push({
+                    link: normalized,
+                    add_time: addTimeText
+                });
+            }
+
+            if (!results.length) {
+                for (const anchor of root.querySelectorAll("a[href]")) {
+                    const normalized = normalizeLink(anchor.href);
+                    if (!normalized || seen.has(normalized)) continue;
+                    seen.add(normalized);
+                    const goodsItem = anchor.closest("div[class*='goodsItem']");
+                    const addTimeNode = goodsItem ? goodsItem.querySelector("span[class*='addTime']") : null;
+                    const addTimeText = addTimeNode ? (addTimeNode.textContent || "").trim() : "";
+                    results.push({
+                        link: normalized,
+                        add_time: addTimeText
+                    });
+                }
+            }
+            return results;
+        }
+        """
+    )
+    results: List[Dict[str, str]] = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        link = str(item.get("link", "")).strip()
+        add_time = str(item.get("add_time", "")).strip()
+        if not link:
+            continue
+        results.append({
+            "link": link,
+            "add_time": add_time,
+        })
+    return results
+
+
+def extract_list_page_links_to_file(
+    list_url: str,
+    output_file: str,
+    cookie_str: str = "",
+    headless: bool = True,
+    target_date: str = "",
+    logger: Optional[Callable[[str], None]] = None,
+    max_pages: int = 200,
+) -> Dict[str, Any]:
+    def log(message: str) -> None:
+        if logger:
+            logger(message)
+
+    _set_playwright_browsers_path()
+    cookies = parse_cookies(cookie_str) if cookie_str else []
+    output_path = Path(output_file).expanduser()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    normalized_target_date = (target_date or "").strip()
+
+    collected_links: List[str] = []
+    seen_links = set()
+    pages_visited = 0
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=headless,
+            args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
+        )
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            viewport={"width": 1920, "height": 1080},
+            locale="zh-CN",
+        )
+        if cookies:
+            context.add_cookies(cookies)
+
+        page = context.new_page()
+        log(f"[17zwd] 打开列表页: {list_url}")
+        if normalized_target_date:
+            log(f"[17zwd] 指定过滤日期: {normalized_target_date}")
+        page.goto(list_url, timeout=60000, wait_until="domcontentloaded")
+        try:
+            page.wait_for_load_state("networkidle", timeout=15000)
+        except Exception:
+            pass
+
+        previous_first_link = ""
+        for page_index in range(1, max_pages + 1):
+            pages_visited = page_index
+            page_items = _extract_item_links_from_list_page(page)
+            page_links = [item["link"] for item in page_items if item.get("link")]
+            matched_items = [
+                item for item in page_items
+                if not normalized_target_date or normalized_target_date in item.get("add_time", "")
+            ]
+            new_count = 0
+            for item in matched_items:
+                link = item["link"]
+                if link in seen_links:
+                    continue
+                seen_links.add(link)
+                collected_links.append(link)
+                new_count += 1
+
+            log(
+                f"[17zwd] 第 {page_index} 页: 页面商品 {len(page_items)} 个, "
+                f"日期匹配 {len(matched_items)} 个, 新增导出 {new_count} 个"
+            )
+            previous_first_link = page_links[0] if page_links else previous_first_link
+
+            next_button = page.locator("li.ant-pagination-next:not(.ant-pagination-disabled) button").last
+            if next_button.count() == 0:
+                break
+
+            try:
+                next_button.click(timeout=5000)
+            except Exception:
+                break
+
+            try:
+                page.wait_for_load_state("networkidle", timeout=15000)
+            except Exception:
+                pass
+
+            if previous_first_link:
+                try:
+                    page.wait_for_function(
+                        """
+                        (prevLink) => {
+                            const itemPathRe = /^\\/item\\/\\d+/;
+                            const first = Array.from(document.querySelectorAll("a[href]"))
+                                .map((anchor) => {
+                                    try {
+                                        const url = new URL(anchor.href, location.href);
+                                        return itemPathRe.test(url.pathname) ? url.toString() : null;
+                                    } catch (e) {
+                                        return null;
+                                    }
+                                })
+                                .find(Boolean);
+                            return !!first && first !== prevLink;
+                        }
+                        """,
+                        previous_first_link,
+                        timeout=15000,
+                    )
+                except Exception:
+                    pass
+
+        browser.close()
+
+    lines = [
+        json.dumps({"link": link, "offset": index}, ensure_ascii=False, separators=(",", ":"))
+        for index, link in enumerate(collected_links)
+    ]
+    output_path.write_text("\n".join(lines), encoding="utf-8")
+    log(f"[17zwd] 已写入 {len(collected_links)} 条链接到: {output_path}")
+
+    return {
+        "success": True,
+        "count": len(collected_links),
+        "pages": pages_visited,
+        "file_path": str(output_path),
+        "links": collected_links,
+        "target_date": normalized_target_date,
+    }
+
+
 def _normalize_image_url(value: str, base_url: str) -> str:
     if not value:
         return ""
