@@ -3,6 +3,7 @@ import os
 import re
 import time
 import asyncio
+from datetime import date
 from pathlib import Path
 from typing import List, Optional, Callable, Dict, Any
 from urllib.parse import urljoin, urlparse
@@ -444,11 +445,49 @@ def extract_list_page_links_to_file(
         if logger:
             logger(message)
 
+    def parse_shop_date(value: str, default_year: int) -> Optional[date]:
+        text = (value or "").strip()
+        if not text:
+            return None
+
+        full_match = re.search(r"(\d{4})-(\d{2})-(\d{2})", text)
+        if full_match:
+            try:
+                return date(
+                    int(full_match.group(1)),
+                    int(full_match.group(2)),
+                    int(full_match.group(3)),
+                )
+            except ValueError:
+                return None
+
+        short_match = re.search(r"(\d{2})-(\d{2})", text)
+        if short_match:
+            try:
+                return date(
+                    default_year,
+                    int(short_match.group(1)),
+                    int(short_match.group(2)),
+                )
+            except ValueError:
+                return None
+
+        return None
+
+    def is_on_or_after_target(add_time_text: str, target: Optional[date], default_year: int) -> bool:
+        if target is None:
+            return True
+        current_date = parse_shop_date(add_time_text, default_year)
+        if current_date is None:
+            return False
+        return current_date >= target
+
     _set_playwright_browsers_path()
     cookies = parse_cookies(cookie_str) if cookie_str else []
     output_path = Path(output_file).expanduser()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    normalized_target_date = (target_date or "").strip()
+    current_year = date.today().year
+    parsed_target_date = parse_shop_date(target_date, current_year)
 
     collected_links: List[str] = []
     seen_links = set()
@@ -469,8 +508,10 @@ def extract_list_page_links_to_file(
 
         page = context.new_page()
         log(f"[17zwd] 打开列表页: {list_url}")
-        if normalized_target_date:
-            log(f"[17zwd] 指定过滤日期: {normalized_target_date}")
+        if parsed_target_date:
+            log(f"[17zwd] 仅导出 {parsed_target_date.isoformat()} 及之后的商品")
+        elif (target_date or "").strip():
+            log(f"[17zwd] 警告: 无法解析目标日期 '{target_date}'，将按不过滤处理")
         page.goto(list_url, timeout=60000, wait_until="domcontentloaded")
         try:
             page.wait_for_load_state("networkidle", timeout=15000)
@@ -484,7 +525,7 @@ def extract_list_page_links_to_file(
             page_links = [item["link"] for item in page_items if item.get("link")]
             matched_items = [
                 item for item in page_items
-                if not normalized_target_date or normalized_target_date in item.get("add_time", "")
+                if is_on_or_after_target(item.get("add_time", ""), parsed_target_date, current_year)
             ]
             new_count = 0
             for item in matched_items:
@@ -495,10 +536,18 @@ def extract_list_page_links_to_file(
                 collected_links.append(link)
                 new_count += 1
 
+            raw_date_samples = [item.get("add_time", "") for item in page_items[:8]]
+            parsed_date_samples = [
+                parse_shop_date(item.get("add_time", ""), current_year).isoformat()
+                if parse_shop_date(item.get("add_time", ""), current_year) else "None"
+                for item in page_items[:8]
+            ]
             log(
                 f"[17zwd] 第 {page_index} 页: 页面商品 {len(page_items)} 个, "
-                f"日期匹配 {len(matched_items)} 个, 新增导出 {new_count} 个"
+                f"符合目标日期及之后 {len(matched_items)} 个, 新增导出 {new_count} 个"
             )
+            log(f"[17zwd] 第 {page_index} 页上架时间样本: {raw_date_samples}")
+            log(f"[17zwd] 第 {page_index} 页解析后日期样本: {parsed_date_samples}")
             previous_first_link = page_links[0] if page_links else previous_first_link
 
             next_button = page.locator("li.ant-pagination-next:not(.ant-pagination-disabled) button").last
@@ -555,7 +604,7 @@ def extract_list_page_links_to_file(
         "pages": pages_visited,
         "file_path": str(output_path),
         "links": collected_links,
-        "target_date": normalized_target_date,
+        "target_date": parsed_target_date.isoformat() if parsed_target_date else "",
     }
 
 

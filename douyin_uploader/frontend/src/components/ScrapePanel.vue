@@ -31,18 +31,18 @@ const linkOutputFile = ref('')
 const targetDate = ref('')
 const extractingLinks = ref(false)
 const listExportText = {
-  title: '\u6309\u4e0a\u67b6\u65e5\u671f\u5bfc\u51fa\u5217\u8868\u9875\u5546\u54c1\u94fe\u63a5',
-  listUrlPlaceholder: '\u8bf7\u8f93\u5165\u5217\u8868\u9875\u94fe\u63a5',
-  datePlaceholder: '\u4e0a\u67b6\u65e5\u671f\uff0c\u4f8b\u5982 03-20',
-  outputPlaceholder: '\u8f93\u51fa txt \u6587\u4ef6\u8def\u5f84\uff08UTF-8\uff09',
-  chooseFile: '\u9009\u62e9\u6587\u4ef6',
-  hint: '\u4ec5\u5bfc\u51fa\u6307\u5b9a\u65e5\u671f\u5546\u54c1\uff0c\u6bcf\u884c\u683c\u5f0f\uff1a',
-  exporting: '\u5bfc\u51fa\u4e2d...',
-  export: '\u5bfc\u51fa\u94fe\u63a5',
-  needUrl: '\u8bf7\u8f93\u5165\u5217\u8868\u9875\u94fe\u63a5',
-  needDate: '\u8bf7\u8f93\u5165\u8981\u8fc7\u6ee4\u7684\u4e0a\u67b6\u65e5\u671f\uff0c\u4f8b\u5982 03-20',
-  selectFileFailed: '\u9009\u62e9\u8f93\u51fa\u6587\u4ef6\u5931\u8d25',
-  exportFailed: '\u5bfc\u51fa\u5931\u8d25',
+  title: '导出指定日期及之后的商品链接',
+  listUrlPlaceholder: '请输入列表页链接',
+  datePlaceholder: '指定日期，例如 03-20',
+  outputPlaceholder: '输出 txt 文件路径（UTF-8）',
+  chooseFile: '选择文件',
+  hint: '仅导出该日期及之后的商品，每行格式：',
+  exporting: '导出中...',
+  export: '导出链接',
+  needUrl: '请输入列表页链接',
+  needDate: '请输入指定日期，例如 03-20',
+  selectFileFailed: '选择输出文件失败',
+  exportFailed: '导出失败',
 }
 
 watch(
@@ -309,7 +309,7 @@ async function extractListLinks() {
       if (result.file_path) {
         linkOutputFile.value = result.file_path
       }
-      message.success(`\u5df2\u5bfc\u51fa ${result.count || 0} \u6761\u5546\u54c1\u94fe\u63a5`)
+      message.success(`已导出 ${result.count || 0} 条商品链接`)
     } else {
       message.error(result.message || listExportText.exportFailed)
     }
