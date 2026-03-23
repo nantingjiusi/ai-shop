@@ -4,42 +4,20 @@
       <div class="mb-4 flex items-center justify-between">
         <h2 class="text-lg font-semibold text-gray-800">商品管理</h2>
         <div class="flex gap-2">
-          <button
-            class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200"
-            @click="importFromFolder"
-          >
+          <button class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200" @click="importFromFolder">
             扫描文件夹导入
           </button>
-          <button
-            class="rounded-lg bg-primary-600 px-4 py-2 text-sm text-white hover:bg-primary-700"
-            :disabled="loading"
-            @click="loadProducts"
-          >
-            {{ loading ? '加载中...' : '刷新列表' }}
+          <button class="rounded-lg bg-amber-500 px-4 py-2 text-sm text-white hover:bg-amber-600" @click="backfillPrices">
+            补全价格字段
           </button>
-        </div>
-      </div>
-
-      <div class="mb-4 rounded-lg bg-gray-50 p-4">
-        <h3 class="mb-2 text-sm font-semibold text-gray-700">手动新增 / 更新</h3>
-        <div class="grid grid-cols-2 gap-3">
-          <input v-model="createForm.shop_name" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="店铺名" />
-          <input v-model="createForm.sku" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="货号 / SKU" />
-          <input v-model="createForm.title" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="标题" />
-          <input v-model="createForm.douyin_title" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="抖音标题" />
-          <input v-model="createForm.url" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="原始 URL" />
-          <input v-model="createForm.douyin_url" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="抖音链接" />
-          <input v-model="createForm.douyin_item_id" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="抖音商品ID" />
-          <select v-model="createForm.status" class="rounded-lg border border-gray-300 bg-white px-3 py-2">
-            <option value="active">正常</option>
-            <option value="off_shelf">已下架</option>
-          </select>
-          <input v-model="createForm.folder_path" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="本地路径" />
-          <input v-model="createForm.json_path" class="col-span-2 rounded-lg border border-gray-300 px-3 py-2" placeholder="json_path（必填）" />
-        </div>
-        <div class="mt-3">
-          <button class="rounded-lg bg-primary-600 px-4 py-2 text-sm text-white hover:bg-primary-700" @click="createRecord">
-            保存到数据库
+          <button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700" @click="exportDouyinIds">
+            导出抖音ID
+          </button>
+          <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-700" @click="exportExcel">
+            导出 Excel
+          </button>
+          <button class="rounded-lg bg-primary-600 px-4 py-2 text-sm text-white hover:bg-primary-700" :disabled="loading" @click="loadProducts">
+            {{ loading ? '加载中...' : '刷新列表' }}
           </button>
         </div>
       </div>
@@ -51,18 +29,8 @@
             {{ shop.shop_name }}
           </option>
         </select>
-        <input
-          v-model="filters.sku_keyword"
-          class="rounded-lg border border-gray-300 px-3 py-2"
-          placeholder="根据货号搜索"
-          @keyup.enter="handleFilterChange"
-        />
-        <input
-          v-model="filters.douyin_item_id_keyword"
-          class="rounded-lg border border-gray-300 px-3 py-2"
-          placeholder="根据抖音商品ID搜索"
-          @keyup.enter="handleFilterChange"
-        />
+        <input v-model="filters.sku_keyword" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="按货号搜索" @keyup.enter="handleFilterChange" />
+        <input v-model="filters.douyin_item_id_keyword" class="rounded-lg border border-gray-300 px-3 py-2" placeholder="按抖音商品ID搜索" @keyup.enter="handleFilterChange" />
         <select v-model="filters.status" class="rounded-lg border border-gray-300 bg-white px-3 py-2" @change="handleFilterChange">
           <option value="">全部状态</option>
           <option value="active">正常</option>
@@ -74,73 +42,63 @@
         <table class="w-full table-fixed text-sm">
           <thead class="text-gray-500">
             <tr>
-              <th class="w-16 py-2 pr-4 text-left">序号</th>
+              <th class="w-20 py-2 pr-4 text-left">id</th>
               <th class="w-40 py-2 pr-4 text-left">店铺</th>
               <th class="w-36 py-2 pr-4 text-left">货号</th>
+              <th class="w-32 py-2 pr-4 text-left">进货价</th>
+              <th class="w-32 py-2 pr-4 text-left">抖音价格</th>
+              <th class="w-32 py-2 pr-4 text-left">抖音商品ID</th>
               <th class="w-28 py-2 pr-4 text-left">状态</th>
-              <th class="py-2 pr-4 text-left">抖音商品ID</th>
+              <th class="py-2 pr-4 text-left">标题</th>
               <th class="w-44 py-2 text-left">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="(item, index) in items"
-              :key="item.json_path"
-              class="cursor-pointer border-t hover:bg-gray-50"
-              @click="showDetail(item)"
-            >
-              <td class="py-2 pr-4 text-gray-500">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
+            <tr v-for="item in items" :key="item.json_path" class="border-t hover:bg-gray-50">
+              <td class="py-2 pr-4 text-gray-500">{{ item.id }}</td>
               <td class="truncate py-2 pr-4 text-gray-700">{{ item.shop_name || '-' }}</td>
               <td class="truncate py-2 pr-4 text-gray-700">{{ item.sku || '-' }}</td>
-              <td class="py-2 pr-4">
-                <span
-                  :class="item.status === 'off_shelf' ? 'bg-gray-200 text-gray-700' : 'bg-emerald-100 text-emerald-700'"
-                  class="inline-flex rounded-full px-2 py-1 text-xs"
+              <td class="py-2 pr-4 text-gray-700">{{ item.source_price ?? '-' }}</td>
+              <td class="py-2 pr-4 text-gray-700">{{ item.douyin_price ?? '-' }}</td>
+              <td class="truncate py-2 pr-4 text-gray-500">
+                <button
+                  class="rounded px-2 py-1 text-left hover:bg-gray-100 hover:text-blue-600"
+                  title="点击复制抖音商品ID"
+                  @click="copyId(item.douyin_item_id)"
                 >
+                  {{ item.douyin_item_id || '-' }}
+                </button>
+              </td>
+              <td class="py-2 pr-4">
+                <span :class="item.status === 'off_shelf' ? 'bg-gray-200 text-gray-700' : 'bg-emerald-100 text-emerald-700'" class="inline-flex rounded-full px-2 py-1 text-xs">
                   {{ item.status === 'off_shelf' ? '已下架' : '正常' }}
                 </span>
               </td>
-              <td class="truncate py-2 pr-4 text-gray-500">
-                <button
-                  v-if="item.douyin_item_id"
-                  class="text-left text-primary-600 underline underline-offset-2 hover:text-primary-700"
-                  @click.stop="copyText(item.douyin_item_id, '抖音商品ID')"
-                >
-                  {{ item.douyin_item_id }}
-                </button>
-                <span v-else>-</span>
-              </td>
+              <td class="truncate py-2 pr-4 text-gray-700">{{ item.title || '-' }}</td>
               <td class="py-2">
                 <div class="flex gap-2">
-                  <button
-                    class="rounded bg-blue-100 px-2 py-1 text-xs text-blue-700 disabled:opacity-50"
-                    :disabled="!resolveFolderPath(item)"
-                    @click.stop="openFolder(item)"
-                  >
-                    打开路径
-                  </button>
+                  <button class="rounded bg-blue-100 px-2 py-1 text-xs text-blue-700" @click="showDetail(item)">详情</button>
+                  <button class="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700" @click="openFolder(item)">打开路径</button>
+                  <button class="rounded bg-rose-100 px-2 py-1 text-xs text-rose-700" @click="deleteItem(item)">删除</button>
                   <button
                     v-if="item.status === 'off_shelf'"
                     class="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-700"
-                    @click.stop="setStatus(item, 'active')"
+                    @click="setStatus(item, 'active')"
                   >
                     恢复上架
                   </button>
                   <button
                     v-else
                     class="rounded bg-amber-100 px-2 py-1 text-xs text-amber-700"
-                    @click.stop="setStatus(item, 'off_shelf')"
+                    @click="setStatus(item, 'off_shelf')"
                   >
                     本地下架
-                  </button>
-                  <button class="rounded bg-red-100 px-2 py-1 text-xs text-red-700" @click.stop="deleteRecord(item)">
-                    删除
                   </button>
                 </div>
               </td>
             </tr>
             <tr v-if="!items.length">
-              <td colspan="6" class="py-8 text-center text-gray-400">暂无数据</td>
+              <td colspan="9" class="py-8 text-center text-gray-400">暂无数据</td>
             </tr>
           </tbody>
         </table>
@@ -163,70 +121,43 @@
     <div v-if="detail" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div class="relative mx-4 w-full max-w-3xl rounded-xl bg-white p-6 shadow-lg">
         <button class="absolute right-3 top-3 text-gray-500 hover:text-gray-700" @click="detail = null">关闭</button>
-        <h3 class="mb-3 text-md font-semibold text-gray-800">详情</h3>
-        <div class="space-y-2 text-sm text-gray-700">
-          <div class="flex items-center gap-2">
-            <span class="text-gray-500">状态：</span>
-            <span
-              :class="detail.status === 'off_shelf' ? 'bg-gray-200 text-gray-700' : 'bg-emerald-100 text-emerald-700'"
-              class="inline-flex rounded-full px-2 py-1 text-xs"
-            >
-              {{ detail.status === 'off_shelf' ? '已下架' : '正常' }}
-            </span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-gray-500">本地路径：</span>
-            <span class="break-all">{{ getFolderPath() || '-' }}</span>
-            <button
-              class="rounded bg-blue-100 px-2 py-1 text-xs text-blue-700 disabled:opacity-50"
-              :disabled="!getFolderPath()"
-              @click="openFolder(detail)"
-            >
-              打开路径
-            </button>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-gray-500">抖音商品ID：</span>
-            <span class="break-all">{{ detail.douyin_item_id || '-' }}</span>
-            <button
-              class="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 disabled:opacity-50"
-              :disabled="!detail.douyin_item_id"
-              @click="copyText(detail.douyin_item_id, '抖音商品ID')"
-            >
-              复制
-            </button>
-          </div>
-          <div><span class="text-gray-500">原始 URL：</span>{{ detail.url || '-' }}</div>
-          <div class="mt-3">
+        <h3 class="mb-4 text-lg font-semibold text-gray-800">商品详情</h3>
+        <div class="space-y-3 text-sm text-gray-700">
+          <div><span class="text-gray-500">id：</span>{{ detail.id || '-' }}</div>
+          <div><span class="text-gray-500">店铺：</span>{{ detail.shop_name || '-' }}</div>
+          <div><span class="text-gray-500">货号：</span>{{ detail.sku || '-' }}</div>
+          <div><span class="text-gray-500">进货价：</span>{{ detail.source_price ?? '-' }}</div>
+          <div><span class="text-gray-500">抖音价格：</span>{{ detail.douyin_price ?? '-' }}</div>
+          <div><span class="text-gray-500">策略名称：</span>{{ detail.price_strategy_name || '-' }}</div>
+
+          <div>
             <label class="mb-1 block text-sm font-medium text-gray-700">标题</label>
-            <input v-model="editTitle" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-2 focus:ring-primary-500" placeholder="标题" />
+            <input v-model="editTitle" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2" />
           </div>
-          <div class="mt-3">
+          <div>
             <label class="mb-1 block text-sm font-medium text-gray-700">抖音标题</label>
-            <input v-model="editDouyinTitle" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-2 focus:ring-primary-500" placeholder="抖音标题（发布后可保存）" />
+            <input v-model="editDouyinTitle" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2" />
           </div>
-          <div class="mt-3">
+          <div>
             <label class="mb-1 block text-sm font-medium text-gray-700">抖音链接</label>
-            <input v-model="editDouyinUrl" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-2 focus:ring-primary-500" placeholder="发布成功后的抖音链接" />
+            <input v-model="editDouyinUrl" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2" />
           </div>
-          <div class="mt-3">
+          <div>
             <label class="mb-1 block text-sm font-medium text-gray-700">抖音商品ID</label>
-            <input v-model="editDouyinItemId" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary-500 focus:ring-2 focus:ring-primary-500" placeholder="可手动补充或修改抖音商品ID" />
+            <input v-model="editDouyinItemId" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2" />
           </div>
-          <div class="mt-3">
+          <div>
             <label class="mb-1 block text-sm font-medium text-gray-700">状态</label>
-            <select v-model="editStatus" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-500 focus:ring-2 focus:ring-primary-500">
+            <select v-model="editStatus" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2">
               <option value="active">正常</option>
               <option value="off_shelf">已下架</option>
             </select>
           </div>
-          <div class="mt-3 flex gap-3">
+
+          <div class="flex gap-3">
             <button class="rounded-lg bg-primary-600 px-4 py-2 text-sm text-white hover:bg-primary-700" @click="saveFields">保存</button>
             <button class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-600 hover:bg-gray-200" @click="detail = null">关闭</button>
           </div>
-        </div>
-        <div class="mt-3">
-          <pre class="max-h-64 overflow-auto rounded-lg bg-gray-900 p-3 text-xs text-gray-200">{{ detail }}</pre>
         </div>
       </div>
     </div>
@@ -265,19 +196,6 @@ const pagination = ref({
   total: 0
 })
 
-const createForm = ref({
-  shop_name: '',
-  sku: '',
-  title: '',
-  douyin_title: '',
-  url: '',
-  douyin_url: '',
-  douyin_item_id: '',
-  status: 'active',
-  folder_path: '',
-  json_path: ''
-})
-
 const totalPages = computed(() => Math.max(1, Math.ceil((pagination.value.total || 0) / pagination.value.page_size)))
 
 function resolveFolderPath(item) {
@@ -288,35 +206,6 @@ function resolveFolderPath(item) {
   const parts = jsonPath.split(/[/\\]/)
   parts.pop()
   return parts.join('\\')
-}
-
-function getFolderPath() {
-  return resolveFolderPath(detail.value)
-}
-
-async function copyText(text, label = '内容') {
-  if (!text) {
-    message.warning(`没有可复制的${label}`)
-    return
-  }
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-    } else {
-      const textarea = document.createElement('textarea')
-      textarea.value = text
-      textarea.style.position = 'fixed'
-      textarea.style.opacity = '0'
-      document.body.appendChild(textarea)
-      textarea.focus()
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-    }
-    message.success(`已复制${label}`)
-  } catch (e) {
-    message.error(`复制${label}失败: ${e.message}`)
-  }
 }
 
 async function loadShopOptions() {
@@ -346,8 +235,8 @@ async function loadProducts() {
     pagination.value.total = res.total || 0
     pagination.value.page = res.page || pagination.value.page
     pagination.value.page_size = res.page_size || pagination.value.page_size
-  } catch (e) {
-    message.error(`加载失败: ${e.message}`)
+  } catch (error) {
+    message.error(`加载失败: ${error.message}`)
   } finally {
     loading.value = false
   }
@@ -366,22 +255,135 @@ function changePage(page) {
   loadProducts()
 }
 
+async function importFromFolder() {
+  const folder = await store.selectFolder()
+  if (!folder) return
+  try {
+    const res = await store.importProductsFromFolder(folder)
+    if (res.success) {
+      message.success(`已导入 ${res.count} 条`)
+      await loadProducts()
+    } else {
+      message.error(res.message || '导入失败')
+    }
+  } catch (error) {
+    message.error(`导入失败: ${error.message}`)
+  }
+}
+
+async function exportExcel() {
+  try {
+    const filename = await store.exportProductsExcel({
+      shop_name: filters.value.shop_name,
+      shop_profile_id: filters.value.shop_profile_id,
+      sku_keyword: filters.value.sku_keyword.trim(),
+      douyin_item_id_keyword: filters.value.douyin_item_id_keyword.trim(),
+      status: filters.value.status
+    })
+    message.success(`已导出 ${filename}`)
+  } catch (error) {
+    message.error(`导出失败: ${error.message}`)
+  }
+}
+
+async function exportDouyinIds() {
+  try {
+    const res = await store.exportProductsDouyinIds({
+      shop_name: filters.value.shop_name,
+      shop_profile_id: filters.value.shop_profile_id,
+      sku_keyword: filters.value.sku_keyword.trim(),
+      douyin_item_id_keyword: filters.value.douyin_item_id_keyword.trim(),
+      status: filters.value.status
+    })
+    if (!res.success) {
+      message.error('导出抖音ID失败')
+      return
+    }
+    if (!res.content) {
+      message.warning('当前筛选结果没有可导出的抖音商品ID')
+      return
+    }
+    window.prompt(`已生成 ${res.count} 个抖音商品ID，请复制下面内容`, res.content)
+  } catch (error) {
+    message.error(`导出抖音ID失败: ${error.message}`)
+  }
+}
+
+async function copyId(id) {
+  const text = String(id || '').trim()
+  if (!text) {
+    message.warning('没有可复制的抖音商品ID')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    message.success(`已复制抖音商品ID：${text}`)
+  } catch {
+    window.prompt('请复制这个抖音商品ID', text)
+  }
+}
+
+async function backfillPrices() {
+  try {
+    const res = await store.backfillProductPrices({
+      shop_name: filters.value.shop_name,
+      shop_profile_id: filters.value.shop_profile_id,
+      sku_keyword: filters.value.sku_keyword.trim(),
+      douyin_item_id_keyword: filters.value.douyin_item_id_keyword.trim(),
+      status: filters.value.status
+    })
+    if (res.success) {
+      message.success(`补全完成：更新 ${res.updated} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条`)
+      await loadProducts()
+    } else {
+      message.error('补全失败')
+    }
+  } catch (error) {
+    message.error(`补全失败: ${error.message}`)
+  }
+}
+
+async function deleteItem(item) {
+  if (!item?.json_path) {
+    message.warning('缺少 json_path，无法删除')
+    return
+  }
+  const name = item.title || item.sku || item.id || '该商品'
+  if (!window.confirm(`确认删除“${name}”吗？这会删除商品管理里的这条记录。`)) {
+    return
+  }
+  try {
+    const res = await store.deleteProductRecord(item.json_path)
+    if (res?.success) {
+      message.success('删除成功')
+      if (detail.value?.json_path === item.json_path) {
+        detail.value = null
+      }
+      await loadProducts()
+    } else {
+      message.error(res?.message || '删除失败')
+    }
+  } catch (error) {
+    message.error(`删除失败: ${error.message}`)
+  }
+}
+
 async function showDetail(item) {
   if (!item?.json_path) return
   try {
     const res = await store.fetchProductDetail(item.json_path)
     if (res.success) {
       detail.value = { ...item, ...res.data, status: res.data.status || res.data.local_status || item.status || 'active' }
-      editTitle.value = res.data.title || ''
-      editDouyinTitle.value = res.data.douyin_title || ''
-      editDouyinUrl.value = res.data.douyin_url || ''
-      editDouyinItemId.value = res.data.douyin_item_id || ''
-      editStatus.value = res.data.status || res.data.local_status || item.status || 'active'
+      editTitle.value = detail.value.title || ''
+      editDouyinTitle.value = detail.value.douyin_title || ''
+      editDouyinUrl.value = detail.value.douyin_url || ''
+      editDouyinItemId.value = detail.value.douyin_item_id || ''
+      editStatus.value = detail.value.status || 'active'
     } else {
       message.error(res.message || '读取失败')
     }
-  } catch (e) {
-    message.error(`读取失败: ${e.message}`)
+  } catch (error) {
+    message.error(`读取失败: ${error.message}`)
   }
 }
 
@@ -397,79 +399,33 @@ async function saveFields() {
       editStatus.value
     )
     if (res.success) {
-      detail.value = res.data
       message.success('已保存')
+      detail.value = { ...detail.value, ...res.data }
       await loadProducts()
     } else {
       message.error(res.message || '保存失败')
     }
-  } catch (e) {
-    message.error(`保存失败: ${e.message}`)
+  } catch (error) {
+    message.error(`保存失败: ${error.message}`)
   }
 }
 
-async function importFromFolder() {
-  const folder = await store.selectFolder()
-  if (!folder) return
-  try {
-    const res = await store.importProductsFromFolder(folder)
-    if (res.success) {
-      message.success(`已导入 ${res.count} 条`)
-      await loadProducts()
-    } else {
-      message.error(res.message || '导入失败')
-    }
-  } catch (e) {
-    message.error(`导入失败: ${e.message}`)
-  }
-}
-
-async function createRecord() {
-  if (!createForm.value.json_path) {
-    message.warning('请填写 json_path')
-    return
-  }
-  try {
-    const res = await store.createProductRecord(createForm.value)
-    if (res.success) {
-      message.success('已创建 / 更新')
-      await loadProducts()
-      createForm.value = {
-        shop_name: '',
-        sku: '',
-        title: '',
-        douyin_title: '',
-        url: '',
-        douyin_url: '',
-        douyin_item_id: '',
-        status: 'active',
-        folder_path: '',
-        json_path: ''
-      }
-    } else {
-      message.error(res.message || '创建失败')
-    }
-  } catch (e) {
-    message.error(`创建失败: ${e.message}`)
-  }
-}
-
-async function deleteRecord(item) {
+async function setStatus(item, status) {
   if (!item?.json_path) return
-  if (!confirm('确定删除该记录？')) return
   try {
-    const res = await store.deleteProductRecord(item.json_path)
+    const res = await store.setProductStatus(item.json_path, status)
     if (res.success) {
-      message.success('已删除')
-      if (detail.value?.json_path === item.json_path) {
-        detail.value = null
-      }
+      message.success(status === 'off_shelf' ? '已标记下架' : '已恢复上架')
       await loadProducts()
+      if (detail.value?.json_path === item.json_path) {
+        detail.value = { ...detail.value, ...res.data }
+        editStatus.value = status
+      }
     } else {
-      message.error(res.message || '删除失败')
+      message.error(res.message || '操作失败')
     }
-  } catch (e) {
-    message.error(`删除失败: ${e.message}`)
+  } catch (error) {
+    message.error(`操作失败: ${error.message}`)
   }
 }
 
@@ -484,28 +440,8 @@ async function openFolder(item) {
     if (!res.success) {
       message.error(res.message || '打开路径失败')
     }
-  } catch (e) {
-    message.error(`打开路径失败: ${e.message}`)
-  }
-}
-
-async function setStatus(item, status) {
-  if (!item?.json_path) return
-  const label = status === 'off_shelf' ? '本地下架' : '恢复上架'
-  try {
-    const res = await store.setProductStatus(item.json_path, status)
-    if (res.success) {
-      message.success(`${label}成功`)
-      if (detail.value?.json_path === item.json_path) {
-        detail.value = { ...detail.value, ...res.data }
-        editStatus.value = res.status || status
-      }
-      await loadProducts()
-    } else {
-      message.error(res.message || `${label}失败`)
-    }
-  } catch (e) {
-    message.error(`${label}失败: ${e.message}`)
+  } catch (error) {
+    message.error(`打开路径失败: ${error.message}`)
   }
 }
 

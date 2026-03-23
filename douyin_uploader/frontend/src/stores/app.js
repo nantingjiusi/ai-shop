@@ -6,9 +6,39 @@ const api = axios.create({
   baseURL: '/api'
 })
 
+function createDefaultBoardConfig() {
+  return {
+    title: '今日工作看板',
+    subtitle: '把每天必须完成的工作固定展示在顶部。',
+    todoItems: [
+      { id: 'todo-1', text: '检查采集异常和告警', done: false },
+      { id: 'todo-2', text: '处理待上传商品', done: false },
+      { id: 'todo-3', text: '复盘今天的问题和修复项', done: false }
+    ],
+    sections: [
+      {
+        id: 'section-must',
+        title: '必须完成',
+        items: ['修复阻塞问题', '跟进高优先级任务']
+      },
+      {
+        id: 'section-doing',
+        title: '推进中',
+        items: ['整理今天的采集数据', '确认上传结果']
+      },
+      {
+        id: 'section-notes',
+        title: '备注',
+        items: ['记录需要明天继续处理的事项']
+      }
+    ]
+  }
+}
+
 export const useAppStore = defineStore('app', () => {
   const config = ref({})
   const priceStrategy = ref({ percentage: 30, fixed: 0, min_profit: 5 })
+  const pricingStrategies = ref([])
   const products = ref([])
   const jsonDirs = ref([])
   const uploadStatus = ref({
@@ -39,8 +69,39 @@ export const useAppStore = defineStore('app', () => {
   const taskQueueTasks = ref([])
   const dailyLogs = ref([])
   const scrapeWarnings = ref([])
+  const boardConfig = ref(createDefaultBoardConfig())
   const ws = ref(null)
   const scraperWs = ref(null)
+
+  async function fetchBoardConfig() {
+    const res = await api.get('/work-board')
+    boardConfig.value = res.data?.data || createDefaultBoardConfig()
+    return boardConfig.value
+  }
+
+  async function saveBoardConfig(payload) {
+    const res = await api.post('/work-board', payload)
+    boardConfig.value = res.data?.data || payload
+    return boardConfig.value
+  }
+
+  async function updateBoardConfig(payload) {
+    return saveBoardConfig({
+      ...boardConfig.value,
+      ...payload
+    })
+  }
+
+  async function resetBoardConfig() {
+    return saveBoardConfig(createDefaultBoardConfig())
+  }
+
+  async function toggleBoardTodo(todoId) {
+    const nextTodos = boardConfig.value.todoItems.map((item) =>
+      item.id === todoId ? { ...item, done: !item.done } : item
+    )
+    return updateBoardConfig({ todoItems: nextTodos })
+  }
 
   async function fetchConfig() {
     const res = await api.get('/config')
@@ -62,6 +123,30 @@ export const useAppStore = defineStore('app', () => {
   async function updatePriceStrategy(strategy) {
     await api.post('/config/price-strategy', strategy)
     priceStrategy.value = strategy
+  }
+
+  async function fetchPricingStrategies(enabledOnly = false) {
+    const res = await api.get('/pricing-strategies', { params: { enabled_only: enabledOnly } })
+    pricingStrategies.value = res.data.items || []
+    return pricingStrategies.value
+  }
+
+  async function createPricingStrategy(payload) {
+    const res = await api.post('/pricing-strategies', payload)
+    await fetchPricingStrategies()
+    return res.data
+  }
+
+  async function updatePricingStrategyItem(id, payload) {
+    const res = await api.put(`/pricing-strategies/${id}`, payload)
+    await fetchPricingStrategies()
+    return res.data
+  }
+
+  async function deletePricingStrategy(id) {
+    const res = await api.delete(`/pricing-strategies/${id}`)
+    await fetchPricingStrategies()
+    return res.data
   }
 
   async function fetchDoubanConfig() {
@@ -143,6 +228,11 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function backfillProductPrices(params = {}) {
+    const res = await api.post('/products/backfill-prices', null, { params })
+    return res.data
+  }
+
   async function createProductRecord(payload) {
     const res = await api.post('/products/create', null, { params: payload })
     return res.data
@@ -159,8 +249,37 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function startUpload(jsonDir, startIndex = 0) {
-    const res = await api.post('/upload', { json_dir: jsonDir, start_index: startIndex })
+  async function startUpload(jsonDir, startIndex = 0, priceStrategyId) {
+    const res = await api.post('/upload', {
+      json_dir: jsonDir,
+      start_index: startIndex,
+      price_strategy_id: priceStrategyId
+    })
+    return res.data
+  }
+
+  async function exportProductsExcel(params = {}) {
+    const res = await api.get('/products/export-excel', {
+      params,
+      responseType: 'blob'
+    })
+    const blob = new Blob([res.data], { type: res.headers['content-type'] || 'application/octet-stream' })
+    const disposition = res.headers['content-disposition'] || ''
+    const match = disposition.match(/filename=\"?([^\";]+)\"?/)
+    const filename = match?.[1] || 'products.xlsx'
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+    return filename
+  }
+
+  async function exportProductsDouyinIds(params = {}) {
+    const res = await api.get('/products/export-douyin-ids', { params })
     return res.data
   }
 
@@ -415,8 +534,12 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function addToQueue(folderPath) {
-    const res = await api.post('/task-queue/add-to-queue', null, { params: { folder_path: folderPath } })
+  async function addToQueue(folderPath, priceStrategyId = null) {
+    const params = { folder_path: folderPath }
+    if (priceStrategyId !== null && priceStrategyId !== undefined && priceStrategyId !== '') {
+      params.price_strategy_id = priceStrategyId
+    }
+    const res = await api.post('/task-queue/add-to-queue', null, { params })
     await fetchTaskQueueStatus()
     return res.data
   }
@@ -482,6 +605,7 @@ export const useAppStore = defineStore('app', () => {
   return {
     config,
     priceStrategy,
+    pricingStrategies,
     products,
     jsonDirs,
     uploadStatus,
@@ -490,10 +614,16 @@ export const useAppStore = defineStore('app', () => {
     taskQueueTasks,
     dailyLogs,
     scrapeWarnings,
+    boardConfig,
+    fetchBoardConfig,
     fetchConfig,
     updateConfig,
     fetchPriceStrategy,
     updatePriceStrategy,
+    fetchPricingStrategies,
+    createPricingStrategy,
+    updatePricingStrategyItem,
+    deletePricingStrategy,
     fetchDoubanConfig,
     updateDoubanConfig,
     fetchShops,
@@ -509,10 +639,13 @@ export const useAppStore = defineStore('app', () => {
     updateProductFields,
     setProductStatus,
     importProductsFromFolder,
+    backfillProductPrices,
     createProductRecord,
     deleteProductRecord,
     fetchJsonDirs,
     startUpload,
+    exportProductsExcel,
+    exportProductsDouyinIds,
     stopUpload,
     resumeUpload,
     fetchUploadStatus,
@@ -555,7 +688,11 @@ export const useAppStore = defineStore('app', () => {
     saveDailyLog,
     deleteDailyLog,
     fetchScrapeWarnings,
-    testTitleSourceExtraction
+    testTitleSourceExtraction,
+    saveBoardConfig,
+    updateBoardConfig,
+    resetBoardConfig,
+    toggleBoardTodo
   }
 })
 

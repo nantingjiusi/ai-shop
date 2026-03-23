@@ -7,23 +7,18 @@ from datetime import date
 from pathlib import Path
 from typing import List, Optional, Callable, Dict, Any
 from urllib.parse import urljoin, urlparse
-
 from playwright.sync_api import sync_playwright
 from playwright.async_api import async_playwright
-
 try:
     import pytesseract
     from PIL import Image
 except Exception:
     pytesseract = None
     Image = None
-
 from database import ScrapeLogDAO
-
 DEFAULT_OUTPUT_FOLDER = "17zwd_output"
 DEFAULT_HEADLESS = True
 SCRAPER_CONFIG_FILE = "scraper_config.json"
-
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 FABRIC_SPLIT_RE = re.compile(r"[\s/、，,；;｜|]+")
 FABRIC_PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
@@ -58,56 +53,41 @@ KNOWN_FABRIC_NAMES = sorted(
     key=len,
     reverse=True,
 )
-
-
 def _format_percent_value(value: float) -> str:
     if abs(value - round(value)) < 1e-6:
         return str(int(round(value)))
     return f"{value:.2f}".rstrip("0").rstrip(".")
-
-
 def _normalize_fabric_text(raw_text: str) -> str:
     text = str(raw_text or "").strip()
     text = FABRIC_LABEL_RE.sub("", text)
     text = re.sub(r"[（(][^）)]*[）)]", " ", text)
     text = re.sub(r"\s+", " ", text)
     return text.strip()
-
-
 def _split_fabric_tokens(text: str) -> List[str]:
     tokens = [token.strip() for token in FABRIC_SPLIT_RE.split(str(text or "").strip()) if token.strip()]
     return [token for token in tokens if not re.fullmatch(r"\d+(?:\.\d+)?%?", token)]
-
-
 def _extract_fabric_name_and_prefix(text: str) -> tuple[str, List[str]]:
     normalized = str(text or "").strip()
     if not normalized:
         return "", []
-
     tokens = _split_fabric_tokens(normalized)
     if len(tokens) >= 2:
         return tokens[-1], tokens[:-1]
-
     compact = re.sub(r"\s+", "", normalized)
     for fabric_name in KNOWN_FABRIC_NAMES:
         if compact.endswith(fabric_name):
             prefix = compact[: -len(fabric_name)].strip()
             prefix_tokens = _split_fabric_tokens(prefix) if prefix else []
             return fabric_name, prefix_tokens
-
     if tokens:
         return tokens[-1], tokens[:-1]
     return normalized, []
-
-
 def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Optional[Dict[str, Any]]]:
     text = _normalize_fabric_text(raw_text)
     if not text:
         return [], None
-
     matches = list(FABRIC_PERCENT_RE.finditer(text))
     entries: List[Dict[str, str]] = []
-
     if matches:
         cursor = 0
         for match in matches:
@@ -119,13 +99,11 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
             if name:
                 entries.append({"name": name, "percent": percent})
             cursor = match.end()
-
         tail_chunk = text[cursor:].strip()
         for token in _split_fabric_tokens(tail_chunk):
             entries.append({"name": token, "percent": ""})
     else:
         entries = [{"name": token, "percent": ""} for token in _split_fabric_tokens(text)]
-
     cleaned_entries: List[Dict[str, str]] = []
     for entry in entries:
         name = str(entry.get("name", "")).strip()
@@ -133,10 +111,8 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
         if not name:
             continue
         cleaned_entries.append({"name": name, "percent": percent})
-
     if not cleaned_entries:
         return [], None
-
     explicit_total = 0.0
     percent_tolerance = 0.01
     missing_indexes: List[int] = []
@@ -149,7 +125,6 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
                 missing_indexes.append(index)
         else:
             missing_indexes.append(index)
-
     warning: Optional[Dict[str, Any]] = None
     normalized_total = round(explicit_total, 4)
     if normalized_total > 100 + percent_tolerance:
@@ -185,10 +160,7 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
             "raw_text": text,
             "parsed": cleaned_entries,
         }
-
     return cleaned_entries, warning
-
-
 def load_scraper_config() -> dict:
     if not os.path.exists(SCRAPER_CONFIG_FILE):
         return {
@@ -207,30 +179,22 @@ def load_scraper_config() -> dict:
             "headless": DEFAULT_HEADLESS,
             "file_state": {}
         }
-
-
 def save_scraper_config(config: dict) -> None:
     with open(SCRAPER_CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
-
-
 def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
     tasks = []
     if not file_path or not os.path.exists(file_path):
         return tasks
-
     is_json_format = file_path.endswith('.jsonl') or file_path.endswith('.txt')
-
     try:
         with open(file_path, "r", encoding="utf-8") as f:
             for line_index, line in enumerate(f):
                 line = line.strip()
                 if not line:
                     continue
-
                 link = None
                 offset = None
-
                 if is_json_format:
                     try:
                         obj = json.loads(line)
@@ -248,7 +212,6 @@ def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
                         link = line
                     else:
                         continue
-
                 if offset is None:
                     offset = line_index
                 
@@ -261,25 +224,19 @@ def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
     
     return tasks
     
-
-
 def _set_playwright_browsers_path():
     if os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
         return
-
     import sys
     local_appdata = os.environ.get("LOCALAPPDATA", "")
     default_path = os.path.join(local_appdata, "ms-playwright")
     if default_path and os.path.isdir(default_path):
         os.environ["PLAYWRIGHT_BROWSERS_PATH"] = default_path
         return
-
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     sibling_path = os.path.join(exe_dir, "playwright-browsars")
     if os.path.isdir(sibling_path):
         os.environ["PLAYWRIGHT_BROWSERS_PATH"] = sibling_path
-
-
 def parse_cookies(cookie_str: str):
     cookies = []
     for part in cookie_str.split(";"):
@@ -293,8 +250,6 @@ def parse_cookies(cookie_str: str):
                 "path": "/",
             })
     return cookies
-
-
 def get_high_res_url(img_url: str):
     if not img_url:
         return None
@@ -315,8 +270,6 @@ def get_high_res_url(img_url: str):
     elif not img_url.startswith("http"):
         img_url = urljoin("https://xt.17zwd.com/", img_url)
     return img_url
-
-
 def _looks_like_image_url(value: str) -> bool:
     if not value or not isinstance(value, str):
         return False
@@ -326,8 +279,6 @@ def _looks_like_image_url(value: str) -> bool:
     if any(ext in v for ext in IMAGE_EXTS):
         return True
     return False
-
-
 def download_file(page, file_url: str, save_path: str, min_size: int = 50 * 1024) -> bool:
     try:
         response = page.request.get(file_url, timeout=20000)
@@ -338,85 +289,129 @@ def download_file(page, file_url: str, save_path: str, min_size: int = 50 * 1024
     except Exception as e:
         pass
     return False
-
-
 def _extract_item_links_from_list_page(page) -> List[Dict[str, str]]:
-    items = page.evaluate(
-        """
-        () => {
-            const itemPathRe = /^\\/item\\/\\d+/;
-            const selectors = [
-                "div[class*='goodsListWrapper']",
-                "div[class*='goodsListWithI10Wrapper']",
-                "div[class*='goodsListSmall']",
-                "div[class*='goodsList']"
-            ];
+    try:
+        items = page.evaluate(
+            r"""
+            () => {
+                const itemPathRe = /^\/item\/\d+/;
+                const dateTextRe = /(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}(?:\u4e0a\u67b6|\u4e0a\u65b0|\u53d1\u5e03)?|\d{1,2}\u6708\d{1,2}\u65e5(?:\u4e0a\u67b6|\u4e0a\u65b0|\u53d1\u5e03)?)/;
+                const selectors = [
+                    "div[class*='goodsListWrapper']",
+                    "div[class*='goodsListWithI10Wrapper']",
+                    "div[class*='goodsListSmall']",
+                    "div[class*='goodsList']"
+                ];
 
-            const normalizeLink = (href) => {
-                try {
-                    const url = new URL(href, location.href);
-                    if (!itemPathRe.test(url.pathname)) return null;
-                    url.hash = "";
-                    return url.toString();
-                } catch (e) {
-                    return null;
+                const normalizeLink = (href) => {
+                    try {
+                        const url = new URL(href, location.href);
+                        if (!itemPathRe.test(url.pathname)) return null;
+                        url.hash = "";
+                        return url.toString();
+                    } catch (e) {
+                        return null;
+                    }
+                };
+
+                const isVisible = (el) => {
+                    if (!el || !(el instanceof Element)) return false;
+                    const style = window.getComputedStyle(el);
+                    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.height > 0;
+                };
+
+                let root = null;
+                for (const selector of selectors) {
+                    const candidate = document.querySelector(selector);
+                    if (candidate && candidate.querySelector("a[href*='/item/']")) {
+                        root = candidate;
+                        break;
+                    }
                 }
-            };
 
-            let root = null;
-            for (const selector of selectors) {
-                const candidate = document.querySelector(selector);
-                if (candidate && candidate.querySelector("a[href*='/item/']")) {
-                    root = candidate;
-                    break;
+                if (!root) {
+                    const candidates = Array.from(document.querySelectorAll("div"))
+                        .map((el) => ({
+                            el,
+                            count: el.querySelectorAll("a[href*='/item/']").length
+                        }))
+                        .filter((entry) => entry.count > 0)
+                        .sort((a, b) => b.count - a.count);
+                    root = candidates.length ? candidates[0].el : document.body;
                 }
-            }
 
-            if (!root) {
-                const candidates = Array.from(document.querySelectorAll("div"))
-                    .map((el) => ({
-                        el,
-                        count: el.querySelectorAll("a[href*='/item/']").length
-                    }))
-                    .filter((entry) => entry.count > 0)
-                    .sort((a, b) => b.count - a.count);
-                root = candidates.length ? candidates[0].el : document.body;
-            }
+                const extractDateText = (container) => {
+                    if (!container) return "";
 
-            const results = [];
-            const seen = new Set();
-            for (const goodsItem of root.querySelectorAll("div[class*='goodsItem']")) {
-                const anchor = goodsItem.querySelector("a[href]");
-                if (!anchor) continue;
-                const normalized = normalizeLink(anchor.href);
-                if (!normalized || seen.has(normalized)) continue;
-                seen.add(normalized);
-                const addTimeNode = goodsItem.querySelector("span[class*='addTime']");
-                const addTimeText = addTimeNode ? (addTimeNode.textContent || "").trim() : "";
-                results.push({
-                    link: normalized,
-                    add_time: addTimeText
-                });
-            }
+                    const preferredSelectors = [
+                        "span[class*='addTime']",
+                        "div[class*='goodsInfoRow3'] span",
+                        "div[class*='goodsInfoBox'] span",
+                        "span"
+                    ];
 
-            if (!results.length) {
-                for (const anchor of root.querySelectorAll("a[href]")) {
+                    for (const selector of preferredSelectors) {
+                        for (const node of container.querySelectorAll(selector)) {
+                            const text = (node.textContent || "").trim();
+                            if (text && dateTextRe.test(text)) {
+                                return text;
+                            }
+                        }
+                    }
+
+                    const allText = (container.textContent || "").replace(/\s+/g, " ").trim();
+                    const match = allText.match(dateTextRe);
+                    return match ? match[0].trim() : "";
+                };
+
+                const resolveGoodsItem = (anchor) => {
+                    let current = anchor;
+                    while (current && current !== root && current !== document.body) {
+                        if (current.matches && current.matches("div[class*='goodsItem-'], div[class*='goodsItem']")) {
+                            const className = typeof current.className === "string" ? current.className : "";
+                            if (!className.includes("goodsItemOperating")) {
+                                return current;
+                            }
+                        }
+                        current = current.parentElement;
+                    }
+                    return anchor.closest("div");
+                };
+
+                const results = [];
+                const seen = new Set();
+                const anchors = Array.from(root.querySelectorAll("a[href*='/item/']")).filter((anchor) => isVisible(anchor));
+
+                for (const anchor of anchors) {
                     const normalized = normalizeLink(anchor.href);
                     if (!normalized || seen.has(normalized)) continue;
+
+                    const goodsItem = resolveGoodsItem(anchor);
+                    if (!goodsItem || !isVisible(goodsItem)) continue;
+                    const className = typeof goodsItem.className === "string" ? goodsItem.className : "";
+                    if (className.includes("goodsItemOperating")) continue;
+
+                    let addTimeText = extractDateText(goodsItem);
+                    if (!addTimeText && goodsItem.parentElement) {
+                        addTimeText = extractDateText(goodsItem.parentElement);
+                    }
+
                     seen.add(normalized);
-                    const goodsItem = anchor.closest("div[class*='goodsItem']");
-                    const addTimeNode = goodsItem ? goodsItem.querySelector("span[class*='addTime']") : null;
-                    const addTimeText = addTimeNode ? (addTimeNode.textContent || "").trim() : "";
                     results.push({
                         link: normalized,
                         add_time: addTimeText
                     });
                 }
+
+                return results;
             }
-            return results;
-        }
-        """
-    )
+            """
+        )
+    except Exception as exc:
+        raise RuntimeError(f"17zwd 列表页商品提取失败: {exc}") from exc
+
     results: List[Dict[str, str]] = []
     for item in items or []:
         if not isinstance(item, dict):
@@ -430,6 +425,72 @@ def _extract_item_links_from_list_page(page) -> List[Dict[str, str]]:
             "add_time": add_time,
         })
     return results
+
+
+# 每一页先滚动到稳定状态，尽量把懒加载商品补全后再提取。
+def _scroll_list_page_until_stable(page, logger: Optional[Callable[[str], None]] = None, max_rounds: int = 12) -> None:
+    def log(message: str) -> None:
+        if logger:
+            logger(message)
+
+    stable_rounds = 0
+    previous_count = -1
+    previous_height = -1
+
+    for round_index in range(1, max_rounds + 1):
+        metrics = page.evaluate(
+            r"""
+            () => {
+                const visibleAnchors = Array.from(document.querySelectorAll("a[href*='/item/']")).filter((anchor) => {
+                    const style = window.getComputedStyle(anchor);
+                    const rect = anchor.getBoundingClientRect();
+                    return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+                });
+                const scrollHeight = Math.max(
+                    document.body ? document.body.scrollHeight : 0,
+                    document.documentElement ? document.documentElement.scrollHeight : 0,
+                );
+                return { itemCount: visibleAnchors.length, scrollHeight };
+            }
+            """
+        )
+
+        item_count = int(metrics.get("itemCount", 0))
+        scroll_height = int(metrics.get("scrollHeight", 0))
+        log(f"[17zwd] 列表页滚动加载第 {round_index} 轮: 当前可见商品 {item_count} 个, 页面高度 {scroll_height}")
+
+        if item_count == previous_count and scroll_height == previous_height:
+            stable_rounds += 1
+        else:
+            stable_rounds = 0
+
+        if stable_rounds >= 2:
+            break
+
+        previous_count = item_count
+        previous_height = scroll_height
+
+        page.evaluate(
+            """
+            () => {
+                const step = Math.max(window.innerHeight || 800, 800);
+                window.scrollBy(0, step);
+            }
+            """
+        )
+        page.wait_for_timeout(800)
+        try:
+            page.wait_for_load_state("networkidle", timeout=3000)
+        except Exception:
+            pass
+
+    page.evaluate(
+        """
+        () => {
+            window.scrollTo(0, 0);
+        }
+        """
+    )
 
 
 def extract_list_page_links_to_file(
@@ -453,22 +514,21 @@ def extract_list_page_links_to_file(
         full_match = re.search(r"(\d{4})-(\d{2})-(\d{2})", text)
         if full_match:
             try:
-                return date(
-                    int(full_match.group(1)),
-                    int(full_match.group(2)),
-                    int(full_match.group(3)),
-                )
+                return date(int(full_match.group(1)), int(full_match.group(2)), int(full_match.group(3)))
             except ValueError:
                 return None
 
-        short_match = re.search(r"(\d{2})-(\d{2})", text)
+        short_match = re.search(r"(\d{1,2})-(\d{1,2})", text)
         if short_match:
             try:
-                return date(
-                    default_year,
-                    int(short_match.group(1)),
-                    int(short_match.group(2)),
-                )
+                return date(default_year, int(short_match.group(1)), int(short_match.group(2)))
+            except ValueError:
+                return None
+
+        cn_match = re.search(r"(\d{1,2})?(\d{1,2})?", text)
+        if cn_match:
+            try:
+                return date(default_year, int(cn_match.group(1)), int(cn_match.group(2)))
             except ValueError:
                 return None
 
@@ -492,6 +552,8 @@ def extract_list_page_links_to_file(
     collected_links: List[str] = []
     seen_links = set()
     pages_visited = 0
+    previous_page_link_set: Optional[set[str]] = None
+    repeated_page_count = 0
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -512,21 +574,27 @@ def extract_list_page_links_to_file(
             log(f"[17zwd] 仅导出 {parsed_target_date.isoformat()} 及之后的商品")
         elif (target_date or "").strip():
             log(f"[17zwd] 警告: 无法解析目标日期 '{target_date}'，将按不过滤处理")
+
         page.goto(list_url, timeout=60000, wait_until="domcontentloaded")
         try:
             page.wait_for_load_state("networkidle", timeout=15000)
         except Exception:
             pass
 
-        previous_first_link = ""
         for page_index in range(1, max_pages + 1):
             pages_visited = page_index
+            log(f"[17zwd] 开始提取第 {page_index} 页商品: {page.url}")
+
+            _scroll_list_page_until_stable(page, logger=logger)
             page_items = _extract_item_links_from_list_page(page)
             page_links = [item["link"] for item in page_items if item.get("link")]
+            page_link_set = set(page_links)
+            parsed_page_dates = [parse_shop_date(item.get("add_time", ""), current_year) for item in page_items]
             matched_items = [
                 item for item in page_items
                 if is_on_or_after_target(item.get("add_time", ""), parsed_target_date, current_year)
             ]
+
             new_count = 0
             for item in matched_items:
                 link = item["link"]
@@ -538,9 +606,8 @@ def extract_list_page_links_to_file(
 
             raw_date_samples = [item.get("add_time", "") for item in page_items[:8]]
             parsed_date_samples = [
-                parse_shop_date(item.get("add_time", ""), current_year).isoformat()
-                if parse_shop_date(item.get("add_time", ""), current_year) else "None"
-                for item in page_items[:8]
+                parsed_page_dates[idx].isoformat() if parsed_page_dates[idx] else "None"
+                for idx in range(min(8, len(parsed_page_dates)))
             ]
             log(
                 f"[17zwd] 第 {page_index} 页: 页面商品 {len(page_items)} 个, "
@@ -548,11 +615,42 @@ def extract_list_page_links_to_file(
             )
             log(f"[17zwd] 第 {page_index} 页上架时间样本: {raw_date_samples}")
             log(f"[17zwd] 第 {page_index} 页解析后日期样本: {parsed_date_samples}")
-            previous_first_link = page_links[0] if page_links else previous_first_link
+
+            if parsed_target_date:
+                valid_dates = [d for d in parsed_page_dates if d is not None]
+                if valid_dates and max(valid_dates) < parsed_target_date:
+                    log(
+                        f"[17zwd] 第 {page_index} 页最新日期 {max(valid_dates).isoformat()} "
+                        f"早于目标日期 {parsed_target_date.isoformat()}，停止继续翻页"
+                    )
+                    break
+
+            if not page_items:
+                break
+
+            if previous_page_link_set is not None and page_link_set and page_link_set == previous_page_link_set:
+                repeated_page_count += 1
+                log(f"[17zwd] 第 {page_index} 页链接与上一页完全重复，重复次数 {repeated_page_count}")
+            else:
+                repeated_page_count = 0
+            previous_page_link_set = page_link_set
+
+            if repeated_page_count >= 2:
+                log(f"[17zwd] 连续 2 页链接重复，停止继续翻页")
+                break
 
             next_button = page.locator("li.ant-pagination-next:not(.ant-pagination-disabled) button").last
             if next_button.count() == 0:
                 break
+
+            previous_first_link = page_links[0] if page_links else ""
+            previous_active_page = ""
+            active_locator = page.locator("li.ant-pagination-item-active a").last
+            if active_locator.count() > 0:
+                try:
+                    previous_active_page = active_locator.inner_text(timeout=1000).strip()
+                except Exception:
+                    previous_active_page = ""
 
             try:
                 next_button.click(timeout=5000)
@@ -564,30 +662,23 @@ def extract_list_page_links_to_file(
             except Exception:
                 pass
 
-            if previous_first_link:
-                try:
-                    page.wait_for_function(
-                        """
-                        (prevLink) => {
-                            const itemPathRe = /^\\/item\\/\\d+/;
-                            const first = Array.from(document.querySelectorAll("a[href]"))
-                                .map((anchor) => {
-                                    try {
-                                        const url = new URL(anchor.href, location.href);
-                                        return itemPathRe.test(url.pathname) ? url.toString() : null;
-                                    } catch (e) {
-                                        return null;
-                                    }
-                                })
-                                .find(Boolean);
-                            return !!first && first !== prevLink;
-                        }
-                        """,
-                        previous_first_link,
-                        timeout=15000,
-                    )
-                except Exception:
-                    pass
+            try:
+                page.wait_for_function(
+                    r"""
+                    ([prevFirstLink, prevActivePage]) => {
+                        const active = document.querySelector("li.ant-pagination-item-active a");
+                        const activeText = active ? (active.textContent || "").trim() : "";
+                        const firstAnchor = Array.from(document.querySelectorAll("a[href*='/item/']")).find(Boolean);
+                        const firstHref = firstAnchor ? firstAnchor.href : "";
+                        return (prevActivePage && activeText && activeText !== prevActivePage)
+                            || (prevFirstLink && firstHref && firstHref !== prevFirstLink);
+                    }
+                    """,
+                    [previous_first_link, previous_active_page],
+                    timeout=15000,
+                )
+            except Exception:
+                pass
 
         browser.close()
 
@@ -619,8 +710,6 @@ def _normalize_image_url(value: str, base_url: str) -> str:
     elif not v.startswith("http"):
         v = urljoin(base_url, v)
     return get_high_res_url(v) or ""
-
-
 def _ocr_extract_text(image_path: str) -> str:
     if not pytesseract or not Image:
         return ""
@@ -632,13 +721,11 @@ def _ocr_extract_text(image_path: str) -> str:
         img2x = img.resize((max(1, w * 2), max(1, h * 2)))
         gray2x = img2x.convert("L")
         bin2x = gray2x.point(lambda x: 0 if x < 160 else 255, "1")
-
         candidates = []
         candidates.append(pytesseract.image_to_string(img2x, lang="chi_sim+eng", config="--psm 6"))
         candidates.append(pytesseract.image_to_string(gray2x, lang="chi_sim+eng", config="--psm 6"))
         candidates.append(pytesseract.image_to_string(bin2x, lang="chi_sim+eng", config="--psm 6"))
         candidates.append(pytesseract.image_to_string(bin2x, lang="chi_sim+eng", config="--psm 11"))
-
         best = ""
         best_score = 0
         for t in candidates:
@@ -652,16 +739,12 @@ def _ocr_extract_text(image_path: str) -> str:
         return best or ""
     except Exception:
         return ""
-
-
 def _ocr_extract_plain(image_path: str) -> str:
     text = _ocr_extract_text(image_path)
     if not text:
         return ""
     cleaned = re.findall(r"[一-龥A-Za-z0-9.%]+", text)
     return " ".join(cleaned)
-
-
 def _normalize_url(value: str, base_url: str) -> str:
     if not value:
         return ""
@@ -673,8 +756,6 @@ def _normalize_url(value: str, base_url: str) -> str:
     elif not v.startswith("http"):
         v = urljoin(base_url, v)
     return v
-
-
 def _guess_image_ext(url: str) -> str:
     if not url:
         return ".jpg"
@@ -683,8 +764,6 @@ def _guess_image_ext(url: str) -> str:
         if ext in low:
             return ext if ext != ".jpeg" else ".jpg"
     return ".jpg"
-
-
 def _download_color_option_images(page, folder_path: str, color_options: list, base_url: str) -> list:
     out = []
     idx = 1
@@ -728,8 +807,6 @@ def _download_color_option_images(page, folder_path: str, color_options: list, b
         out.append({"name": name, "image": img or "", "path": path})
         idx += 1
     return out
-
-
 def _is_bad_image_url(img_url: str) -> bool:
     if not img_url:
         return True
@@ -743,8 +820,6 @@ def _is_bad_image_url(img_url: str) -> bool:
     if "icon-open-video" in u:
         return True
     return False
-
-
 def _is_video_thumb(img) -> bool:
     try:
         return bool(
@@ -761,8 +836,6 @@ def _is_video_thumb(img) -> bool:
         )
     except Exception:
         return False
-
-
 def _is_in_excluded_module(img) -> bool:
     try:
         return bool(
@@ -777,8 +850,6 @@ def _is_in_excluded_module(img) -> bool:
         )
     except Exception:
         return False
-
-
 def _extract_product_info_via_api(page, url: str) -> dict:
     try:
         m = re.search(r"/item/(\d+)", url)
@@ -792,7 +863,6 @@ def _extract_product_info_via_api(page, url: str) -> dict:
         data = resp.json()
         if not isinstance(data, dict):
             return {}
-
         def pick(d, keys):
             cur = d
             for k in keys:
@@ -801,14 +871,12 @@ def _extract_product_info_via_api(page, url: str) -> dict:
                 else:
                     return ""
             return cur if isinstance(cur, (str, int, float)) else ""
-
         info = {
             "title": pick(data, ["data", "title"]) or pick(data, ["data", "name"]) or pick(data, ["title"]),
             "shop_name": pick(data, ["data", "shopName"]) or pick(data, ["data", "shop", "name"]) or pick(data, ["shopName"]),
             "sku": pick(data, ["data", "sku"]) or pick(data, ["data", "goodsNo"]) or pick(data, ["data", "itemNo"]),
             "price": pick(data, ["data", "price"]) or pick(data, ["data", "priceText"]) or pick(data, ["price"]),
         }
-
         sizes = []
         candidates = [
             ["data", "sizes"],
@@ -838,7 +906,6 @@ def _extract_product_info_via_api(page, url: str) -> dict:
         sizes = [s for i, s in enumerate(sizes) if s and s not in sizes[:i]]
         if sizes:
             info["sizes"] = sizes
-
         def _add_color(out, name, img=""):
             if not name:
                 return
@@ -851,7 +918,6 @@ def _extract_product_info_via_api(page, url: str) -> dict:
                         it["image"] = img
                     return
             out.append({"name": name, "image": img or ""})
-
         def _collect_colors(obj, out):
             if isinstance(obj, list):
                 for it in obj:
@@ -879,7 +945,6 @@ def _extract_product_info_via_api(page, url: str) -> dict:
                     _add_color(out, val, img_val)
             for k in keys:
                 _collect_colors(obj.get(k), out)
-
         color_options = []
         for path in [
             ["data", "colorList"],
@@ -904,8 +969,6 @@ def _extract_product_info_via_api(page, url: str) -> dict:
         return info
     except Exception:
         return {}
-
-
 def _save_raw_html(page, folder_path: str) -> str:
     try:
         html = page.content()
@@ -915,8 +978,6 @@ def _save_raw_html(page, folder_path: str) -> str:
         return raw_path
     except Exception:
         return ""
-
-
 def _save_dom_snapshot(page, folder_path: str) -> str:
     try:
         data = page.evaluate(
@@ -1115,8 +1176,6 @@ def _save_dom_snapshot(page, folder_path: str) -> str:
         return dump_path
     except Exception:
         return ""
-
-
 def download_image(page, img_url: str, save_path: str) -> bool:
     try:
         response = page.request.get(img_url, timeout=10000)
@@ -1127,31 +1186,22 @@ def download_image(page, img_url: str, save_path: str) -> bool:
     except Exception:
         pass
     return False
-
-
 def safe_filename(name: str) -> str:
     name = re.sub(r"[\\/:*?\"<>|]", "_", name)
     name = re.sub(r"\s+", "_", name).strip("_")
     return name[:60] if name else "item"
-
-
 def extract_name_from_url(url: str) -> str:
     try:
         path = urlparse(url).path.strip("/")
         return path.replace("/", "_") or "item"
     except Exception:
         return "item"
-
-
 def extract_numeric_item_id_from_url(url: str) -> str:
     try:
         match = re.search(r"/item/(\\d+)", url or "")
         return match.group(1) if match else ""
     except Exception:
         return ""
-
-
-
 def _extract_color_options_from_panel(page, folder_path: str, base_url: str, logger=None) -> list:
     try:
         log = logger or print
@@ -1168,7 +1218,6 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
                 }""")
             except Exception:
                 return {"src": "", "complete": False, "naturalWidth": 0}
-
         def _wait_big_image_ready(prev_url: str) -> str:
             for _ in range(15):
                 time.sleep(0.2)
@@ -1187,7 +1236,6 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
             if src and not _is_bad_image_url(src):
                 return src
             return ""
-
         panel = page.locator(".index-itemColorsPanel-3YF2r2mPFNpNH7F-DzqOtV")
         if panel.count() == 0:
             return []
@@ -1269,7 +1317,6 @@ def _extract_color_options_from_panel(page, folder_path: str, base_url: str, log
         return uniq
     except Exception:
         return []
-
 class Scraper17zwd:
     def __init__(self, output_folder: str = DEFAULT_OUTPUT_FOLDER, headless: bool = DEFAULT_HEADLESS,
                  logger: Optional[Callable] = None, should_stop: Optional[Callable[[], bool]] = None,
@@ -1280,7 +1327,6 @@ class Scraper17zwd:
         self.should_stop = should_stop
         self.warning_logger = warning_logger
         self.shop_profile_id = ""
-
     def _emit_warning(self, code: str, message: str, detail: Optional[Dict[str, Any]] = None) -> None:
         payload = {
             "code": code,
@@ -1293,7 +1339,6 @@ class Scraper17zwd:
             except Exception:
                 pass
         self.logger(f"[告警] {message}")
-
     def scrape_color_options_only(self, page, url: str, folder_path: str) -> list:
         """Only scrape color options and color images without touching other logic."""
         log = self.logger or print
@@ -1304,16 +1349,13 @@ class Scraper17zwd:
                 page.wait_for_load_state("networkidle", timeout=30000)
             except Exception as e:
                 log(f"等待页面网络空闲超时，继续采集: {e}")
-
             color_options = _extract_color_options_from_panel(page, folder_path, page.url, log)
             if color_options:
                 color_options = _download_color_option_images(page, folder_path, color_options, page.url)
-
             return color_options or []
         except Exception as e:
             log(f"采集颜色图失败: {e}")
             return []
-
     def _add_target_audience(self, attributes: List[Dict]) -> List[Dict]:
         """Insert target audience attribute after brand attribute."""
         # find brand attribute position
@@ -1333,10 +1375,8 @@ class Scraper17zwd:
             attributes.insert(0, target_audience)
         
         return attributes
-
     def _normalize_attr_key(self, key: str) -> str:
         return str(key or "").strip()
-
     def _merge_profile_attributes(self, scraped_attrs: List[Dict], extra_attrs: List[Dict], remove_keys: List[str], key_mappings: List[Dict]) -> List[Dict]:
         remove_key_set = {
             self._normalize_attr_key(key)
@@ -1344,12 +1384,10 @@ class Scraper17zwd:
             if self._normalize_attr_key(key)
         }
         mapping_dict = self._build_attr_key_mapping_dict(key_mappings)
-
         merged = []
         existing_keys = set()
         renamed_keys = set()
         mapped_target_keys_present = set()
-
         for attr in scraped_attrs or []:
             key = self._normalize_attr_key(attr.get("key"))
             if not key or key in remove_key_set:
@@ -1359,7 +1397,6 @@ class Scraper17zwd:
             mapped_key = mapping_dict.get(key)
             if mapped_key:
                 mapped_target_keys_present.add(mapped_key)
-
         for attr in extra_attrs or []:
             key = self._normalize_attr_key(attr.get("key"))
             value = str(attr.get("value", "")).strip()
@@ -1381,9 +1418,7 @@ class Scraper17zwd:
                     existing_keys.add(prefixed_key)
             merged.append({"key": key, "value": value})
             existing_keys.add(key)
-
         return merged
-
     def _build_attr_key_mapping_dict(self, mappings: List[Dict]) -> Dict[str, str]:
         mapping_dict = {}
         for item in mappings or []:
@@ -1392,12 +1427,10 @@ class Scraper17zwd:
             if source_key and target_key:
                 mapping_dict[source_key] = target_key
         return mapping_dict
-
     def _apply_attr_key_mappings(self, attributes: List[Dict], mappings: List[Dict]) -> List[Dict]:
         mapping_dict = self._build_attr_key_mapping_dict(mappings)
         if not mapping_dict:
             return attributes or []
-
         mapped = []
         for attr in attributes or []:
             key = self._normalize_attr_key(attr.get("key"))
@@ -1409,26 +1442,20 @@ class Scraper17zwd:
                 "value": attr.get("value", "")
             })
         return mapped
-
     def scrape_product(self, page, url: str, index: int) -> dict:
         self.logger(f"\n[{index + 1}] 正在处理: {url}")
-
         folder_name = f"{index + 1}_{safe_filename(extract_name_from_url(url))}"
         folder_path = os.path.join(self.output_folder, folder_name)
         os.makedirs(folder_path, exist_ok=True)
-
         result = {
             "success": False,
             "url": url,
             "folder": folder_path,
             "error": None
         }
-
         def _check_stop():
             if self.should_stop and self.should_stop():
                 raise RuntimeError("stopped")
-
-
         try:
             self.logger(f"正在打开页面: {url}")
             _check_stop()
@@ -1440,12 +1467,10 @@ class Scraper17zwd:
                 self.logger(f"等待网络空闲超时，继续: {e}")
             self.logger("开始提取图片...")
             _check_stop()
-
             all_images = set()
             raw_html_path = _save_raw_html(page, folder_path)
             dom_dump_path = _save_dom_snapshot(page, folder_path)
             dom_data = {}
-
             if dom_dump_path and os.path.exists(dom_dump_path):
                 try:
                     with open(dom_dump_path, "r", encoding="utf-8") as f:
@@ -1453,26 +1478,22 @@ class Scraper17zwd:
                     os.remove(dom_dump_path)
                 except Exception:
                     dom_data = {}
-
             try:
                 panel_colors = _extract_color_options_from_panel(page, folder_path, page.url, self.logger)
                 if panel_colors:
                     dom_data["color_options"] = panel_colors
             except Exception:
                 pass
-
             color_image_urls = set()
             for item in dom_data.get("color_options", []) or []:
                 raw_color_url = item.get("image") or ""
                 normalized_color_url = _normalize_image_url(raw_color_url, page.url)
                 if normalized_color_url:
                     color_image_urls.add(normalized_color_url)
-
             main_container = ".index-introSwiper-3pFXE3pVo_UWpFFsRVFhjm"
             main_imgs = page.query_selector_all(f"{main_container} img")
             main_images = []
             main_images_set = set()
-
             def add_main(url: str, w: int = 0, h: int = 0) -> None:
                 if not url:
                     return
@@ -1486,7 +1507,6 @@ class Scraper17zwd:
                 if normalized_url not in main_images_set:
                     main_images_set.add(normalized_url)
                     main_images.append(normalized_url)
-
             def get_main_container_snapshot() -> list:
                 try:
                     data = page.evaluate(
@@ -1511,7 +1531,6 @@ class Scraper17zwd:
                     return data or []
                 except Exception:
                     return []
-
             def snapshot_signature(items: list) -> tuple:
                 signature = []
                 for it in items:
@@ -1520,13 +1539,11 @@ class Scraper17zwd:
                         continue
                     signature.append((src, int(it.get("w", 0) or 0), int(it.get("h", 0) or 0)))
                 return tuple(signature)
-
             def collect_main_from_snapshot(items: list) -> None:
                 for it in items:
                     high_res_url = get_high_res_url(it.get("src"))
                     if high_res_url and not _is_bad_image_url(high_res_url):
                         add_main(high_res_url, int(it.get("w", 0) or 0), int(it.get("h", 0) or 0))
-
             def trigger_main_thumb(img) -> None:
                 try:
                     img.scroll_into_view_if_needed()
@@ -1555,7 +1572,6 @@ class Scraper17zwd:
                         )
                 except Exception:
                     pass
-
             def wait_for_main_snapshot_change(before_signature: tuple, timeout_ms: int = 1800) -> list:
                 deadline = time.time() + (timeout_ms / 1000)
                 latest = []
@@ -1565,7 +1581,6 @@ class Scraper17zwd:
                     if snapshot_signature(latest) != before_signature:
                         return latest
                 return latest
-
             _check_stop()
             for img in main_imgs:
                 if _is_video_thumb(img):
@@ -1585,7 +1600,6 @@ class Scraper17zwd:
                     except Exception:
                         w, h = 0, 0
                     add_main(high_res_url, w, h)
-
             _check_stop()
             for img in main_imgs:
                 try:
@@ -1602,10 +1616,8 @@ class Scraper17zwd:
                         collect_main_from_snapshot(data)
                 except Exception:
                     continue
-
             for url_ in main_images:
                 all_images.add(("main", url_))
-
             video_urls = []
             try:
                 video_urls = page.evaluate(
@@ -1629,11 +1641,9 @@ class Scraper17zwd:
                 )
             except Exception:
                 video_urls = []
-
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             time.sleep(2)
             _check_stop()
-
             detail_imgs = page.query_selector_all(".index-goodsDetailInfoWrapper-2hY1TkV6GOZudNtGJ7lnaJ .index-root-G550RvMLYtbUYLzUbpKE5 img")
             _check_stop()
             for img in detail_imgs:
@@ -1652,7 +1662,6 @@ class Scraper17zwd:
                     except Exception:
                         pass
                     all_images.add(("detail", high_res_url))
-
             try:
                 page.evaluate(
                     """() => {
@@ -1665,7 +1674,6 @@ class Scraper17zwd:
                 time.sleep(1)
             except Exception:
                 pass
-
             detail_imgs = page.query_selector_all(".index-goodsDetailInfoWrapper-2hY1TkV6GOZudNtGJ7lnaJ .index-root-G550RvMLYtbUYLzUbpKE5 img")
             for img in detail_imgs:
                 src = img.get_attribute("data-src") or img.get_attribute("data-original") or img.get_attribute("src")
@@ -1684,7 +1692,6 @@ class Scraper17zwd:
                 except Exception:
                     pass
                 all_images.add(("detail", high_res_url))
-
             if not all_images:
                 self.logger("no images found in target area, fallback to full-page scan")
                 all_imgs = page.query_selector_all("img")
@@ -1703,18 +1710,14 @@ class Scraper17zwd:
                             pass
                         if "logo" not in high_res_url.lower() and "icon" not in high_res_url.lower():
                             all_images.add(("unknown", high_res_url))
-
             if not all_images:
                 self.logger("no downloadable images after filtering")
-
             self.logger(f"candidate images found: {len(all_images)}")
-
             main_count = 0
             detail_count = 0
             video_count = 0
             saved_map = []
             video_files = []
-
             ordered_images = []
             seen_urls = set()
             for url_ in main_images:
@@ -1735,19 +1738,15 @@ class Scraper17zwd:
                 seen_urls.add(high_res_url)
                 detail_ordered_urls.append(high_res_url)
                 ordered_images.append(("detail", high_res_url))
-
             if not ordered_images:
                 ordered_images = list(all_images)
-
             _check_stop()
             for img_type, img_url in ordered_images:
                 ext = img_url.split(".")[-1].lower()
                 if ext not in ["jpg", "jpeg", "png", "webp"]:
                     ext = "jpg"
-
                 if ext == "webp":
                     continue
-
                 if img_type == "main":
                     main_count += 1
                     save_path = os.path.join(folder_path, f"main_{main_count}.{ext}")
@@ -1760,9 +1759,7 @@ class Scraper17zwd:
                     if download_image(page, img_url, save_path):
                         saved_map.append({"file": os.path.basename(save_path), "url": img_url})
                         self.logger(f"已下载详情图: {os.path.basename(save_path)}")
-
                 time.sleep(0.5)
-
             _check_stop()
             for vurl in video_urls:
                 norm = _normalize_url(vurl, url)
@@ -1773,7 +1770,6 @@ class Scraper17zwd:
                 if download_file(page, norm, save_path, min_size=1024):
                     video_files.append({"file": os.path.basename(save_path), "url": norm})
                     self.logger(f"已下载视频: {os.path.basename(save_path)}")
-
             product_info = _extract_product_info_via_api(page, url)
             sizes_from_dom = []
             try:
@@ -1782,11 +1778,9 @@ class Scraper17zwd:
                         sizes_from_dom.append(str(opt.get("size")))
             except Exception:
                 sizes_from_dom = []
-
             color_options = dom_data.get("color_options", []) or product_info.get("color_options", [])
             if color_options:
                 color_options = _download_color_option_images(page, folder_path, color_options, page.url)
-
             try:
                 from shop_manager import shop_manager
                 shop_name = product_info.get("shop_name", "") or dom_data.get("shop_name", "")
@@ -1798,7 +1792,6 @@ class Scraper17zwd:
                 extra_attrs = []
                 remove_attr_keys = []
                 attr_key_mappings = []
-
             fabric_raw_text = dom_data.get("fabric_raw_text", "") or ""
             fabric_parts, fabric_warning = parse_fabric_components(fabric_raw_text)
             if not fabric_parts:
@@ -1819,7 +1812,6 @@ class Scraper17zwd:
                         "parsed": fabric_warning.get("parsed", fabric_parts),
                     },
                 )
-
             self.logger("start OCR extraction for main images")
             ocr_text_map = {}
             if not pytesseract or not Image:
@@ -1832,7 +1824,6 @@ class Scraper17zwd:
                     if plain_text:
                         ocr_text_map[f["file"]] = plain_text
                 self.logger(f"OCR recognized text from {len(ocr_text_map)} images")
-
             info = {
                 "title": product_info.get("title", "") or dom_data.get("title", ""),
                 "shop_name": product_info.get("shop_name", "") or dom_data.get("shop_name", ""),
@@ -1894,10 +1885,8 @@ class Scraper17zwd:
             }
             with open(os.path.join(folder_path, "info.json"), "w", encoding="utf-8") as f:
                 json.dump(info, f, ensure_ascii=False, indent=2)
-
             self.logger(f"completed: main={main_count}, detail={detail_count}")
             self.logger(f"saved product data to: {folder_path}")
-
             result["success"] = True
             result["info"] = info
             
@@ -1912,7 +1901,6 @@ class Scraper17zwd:
                 )
             except Exception as e:
                 self.logger(f"保存采集成功日志失败: {e}")
-
         except Exception as e:
             self.logger(f"采集失败: {str(e)}")
             result["error"] = str(e)
@@ -1929,18 +1917,14 @@ class Scraper17zwd:
                 )
             except Exception as log_err:
                 self.logger(f"保存采集失败日志失败: {log_err}")
-
         return result
-
-
 def run_scraper(links: List[str], cookie: str = "", output_folder: str = DEFAULT_OUTPUT_FOLDER,
                 headless: bool = DEFAULT_HEADLESS, logger: Optional[Callable] = None) -> list:
     _set_playwright_browsers_path()
     os.makedirs(output_folder, exist_ok=True)
     cookies = parse_cookies(cookie) if cookie else []
-
     results = []
-
+    scraper = Scraper17zwd(output_folder=output_folder, headless=headless, logger=logger)
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=headless,
@@ -1954,16 +1938,11 @@ def run_scraper(links: List[str], cookie: str = "", output_folder: str = DEFAULT
         if cookies:
             context.add_cookies(cookies)
         page = context.new_page()
-
-        scraper = Scraper17zwd(output_folder=output_folder, headless=headless, logger=logger)
-
         for i, url in enumerate(links):
             result = scraper.scrape_product(page, url, i)
             results.append(result)
             time.sleep(2)
-
         browser.close()
-
     return results
 
 
@@ -1972,9 +1951,7 @@ async def run_scraper_async(links: List[str], cookie: str = "", output_folder: s
     _set_playwright_browsers_path()
     os.makedirs(output_folder, exist_ok=True)
     cookies = parse_cookies(cookie) if cookie else []
-
     results = []
-
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             headless=headless,
@@ -1988,41 +1965,10 @@ async def run_scraper_async(links: List[str], cookie: str = "", output_folder: s
         if cookies:
             await context.add_cookies(cookies)
         page = await context.new_page()
-
         scraper = Scraper17zwd(output_folder=output_folder, headless=headless, logger=logger)
-
         for i, url in enumerate(links):
             result = scraper.scrape_product(page, url, i)
             results.append(result)
             await asyncio.sleep(2)
-
         await browser.close()
-
     return results
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

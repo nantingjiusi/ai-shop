@@ -1,10 +1,11 @@
-import json
+﻿import json
 import threading
 from pathlib import Path
 from datetime import datetime
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Any
 
-from database import TaskDAO, ProcessedTaskDAO, db
+from config_manager import config_manager
+from database import TaskDAO, ProcessedTaskDAO, PricingStrategyDAO, db, dump_price_strategy_snapshot
 
 BASE_DIR = Path(__file__).parent.resolve()
 QUEUE_DIR = BASE_DIR / "task_queue_data"
@@ -103,7 +104,37 @@ class TaskQueueManager:
         task_id = _get_task_id(folder_path)
         return ProcessedTaskDAO.is_processed(task_id)
 
-    def add_task(self, folder_path: str) -> Optional[str]:
+    def _resolve_strategy_binding(self, strategy_binding: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        if strategy_binding:
+            return {
+                'price_strategy_id': strategy_binding.get('price_strategy_id'),
+                'price_strategy_name': strategy_binding.get('price_strategy_name', ''),
+                'price_strategy_snapshot': strategy_binding.get('price_strategy_snapshot', ''),
+            }
+
+        strategy = None
+        strategies = PricingStrategyDAO.list_all(enabled_only=True)
+        if strategies:
+            strategy = strategies[0]
+        else:
+            legacy = config_manager.normalize_price_strategy(config_manager.get_price_strategy())
+            if legacy.get('percentage') or legacy.get('fixed_fee') or legacy.get('min_profit'):
+                strategy = legacy | {'name': legacy.get('name') or '默认策略'}
+
+        if not strategy:
+            return {
+                'price_strategy_id': None,
+                'price_strategy_name': '',
+                'price_strategy_snapshot': '',
+            }
+
+        return {
+            'price_strategy_id': strategy.get('id'),
+            'price_strategy_name': strategy.get('name', ''),
+            'price_strategy_snapshot': dump_price_strategy_snapshot(strategy),
+        }
+
+    def add_task(self, folder_path: str, strategy_binding: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """添加任务到队列"""
         folder_name = Path(folder_path).name
         task_id = _get_task_id(folder_path)
@@ -118,6 +149,7 @@ class TaskQueueManager:
             return None
 
         product_info = _get_product_info(folder_path)
+        resolved_strategy = self._resolve_strategy_binding(strategy_binding)
         task = {
             'task_id': task_id,
             'folder_path': folder_path,
@@ -126,6 +158,9 @@ class TaskQueueManager:
             'sku': product_info.get('sku', ''),
             'title': product_info.get('title', ''),
             'price': product_info.get('price', ''),
+            'price_strategy_id': resolved_strategy.get('price_strategy_id'),
+            'price_strategy_name': resolved_strategy.get('price_strategy_name', ''),
+            'price_strategy_snapshot': resolved_strategy.get('price_strategy_snapshot', ''),
             'status': 'pending',
             'created_at': datetime.now().isoformat(),
             'retry_count': 0,

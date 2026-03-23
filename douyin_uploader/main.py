@@ -5,13 +5,14 @@ import asyncio
 import threading
 import time
 import logging
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 from fastapi import FastAPI, HTTPException, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 # logging setup
@@ -62,9 +63,18 @@ class PriceStrategy(BaseModel):
     fixed: float
     min_profit: float
 
+
+class PricingStrategyRequest(BaseModel):
+    name: str
+    percentage: float = 0
+    fixed_fee: float = 0
+    min_profit: float = 0
+    enabled: bool = True
+
 class UploadRequest(BaseModel):
     json_dir: str
     start_index: int = 0
+    price_strategy_id: int
 
 class ConfigUpdate(BaseModel):
     key: str
@@ -101,6 +111,75 @@ class TitleSourceTestRequest(BaseModel):
 class DailyLogSaveRequest(BaseModel):
     date: str
     content: str = ""
+
+
+class WorkBoardConfigRequest(BaseModel):
+    title: str = "今日工作看板"
+    subtitle: str = ""
+    todoItems: List[Dict[str, Any]] = []
+    sections: List[Dict[str, Any]] = []
+
+
+def _normalize_price_strategy_payload(strategy: Dict[str, Any]) -> Dict[str, Any]:
+    fixed_fee = strategy.get("fixed_fee", strategy.get("fixed", 0))
+    return {
+        "id": strategy.get("id"),
+        "name": str(strategy.get("name", "") or "").strip(),
+        "percentage": float(strategy.get("percentage", 0) or 0),
+        "fixed_fee": float(fixed_fee or 0),
+        "min_profit": float(strategy.get("min_profit", 0) or 0),
+        "enabled": bool(strategy.get("enabled", True)),
+    }
+
+
+def _resolve_strategy_binding(
+    strategy_id: Optional[int],
+    strategy_snapshot: Optional[str] = None,
+    strategy_name: str = "",
+) -> Dict[str, Any]:
+    from database import PricingStrategyDAO, dump_price_strategy_snapshot, load_price_strategy_snapshot
+
+    if strategy_snapshot:
+        normalized = load_price_strategy_snapshot(strategy_snapshot)
+        return {
+            "price_strategy_id": strategy_id if strategy_id is not None else normalized.get("id"),
+            "price_strategy_name": strategy_name or normalized.get("name", ""),
+            "price_strategy_snapshot": dump_price_strategy_snapshot(normalized),
+        }
+
+    strategy = PricingStrategyDAO.get(strategy_id)
+    if not strategy:
+        raise HTTPException(status_code=404, detail="未找到定价策略")
+    return {
+        "price_strategy_id": strategy["id"],
+        "price_strategy_name": strategy["name"],
+        "price_strategy_snapshot": dump_price_strategy_snapshot(strategy),
+    }
+
+
+def _get_default_pricing_strategy() -> Dict[str, Any]:
+    from database import PricingStrategyDAO
+    from config_manager import config_manager
+
+    enabled_items = PricingStrategyDAO.list_all(enabled_only=True)
+    if enabled_items:
+        return config_manager.normalize_price_strategy(enabled_items[0])
+    return config_manager.normalize_price_strategy(config_manager.get_price_strategy())
+
+
+def _parse_price_value(raw_value: Any) -> Optional[float]:
+    if raw_value in (None, ""):
+        return None
+    if isinstance(raw_value, (int, float)):
+        return float(raw_value)
+    text = str(raw_value).strip()
+    if not text:
+        return None
+    text = text.replace("￥", "").replace(",", "").strip()
+    try:
+        return float(text)
+    except Exception:
+        return None
 
 
 upload_status = {
@@ -252,6 +331,36 @@ async def update_config(update: ConfigUpdate):
     config_manager.set(key, update.value)
     return {"success": True, "key": key, "value": update.value}
 
+
+@app.get("/api/work-board")
+async def get_work_board():
+    from database import ConfigDAO
+
+    default_value = {
+        "title": "今日工作看板",
+        "subtitle": "把每天必须完成的工作固定展示在顶部。",
+        "todoItems": [
+            {"id": "todo-1", "text": "检查采集异常和告警", "done": False},
+            {"id": "todo-2", "text": "处理待上传商品", "done": False},
+            {"id": "todo-3", "text": "复盘今天的问题和修复项", "done": False},
+        ],
+        "sections": [
+            {"id": "section-1", "title": "必须完成", "items": ["修复阻塞问题", "跟进高优先级任务"]},
+            {"id": "section-2", "title": "推进中", "items": ["整理今天的采集数据", "确认上传结果"]},
+            {"id": "section-3", "title": "备注", "items": ["记录需要明天继续处理的事项"]},
+        ],
+    }
+    return {"success": True, "data": ConfigDAO.get("work_board_config", default_value)}
+
+
+@app.post("/api/work-board")
+async def save_work_board(request: WorkBoardConfigRequest):
+    from database import ConfigDAO
+
+    payload = request.model_dump()
+    ConfigDAO.set("work_board_config", payload)
+    return {"success": True, "data": payload}
+
 @app.get("/api/shops")
 async def get_shops():
     from shop_manager import shop_manager
@@ -293,6 +402,35 @@ async def update_price_strategy(strategy: PriceStrategy):
         'min_profit': strategy.min_profit
     })
     return {"success": True, "strategy": strategy}
+
+
+@app.get("/api/pricing-strategies")
+async def list_pricing_strategies(enabled_only: bool = False):
+    from database import PricingStrategyDAO
+    return {"success": True, "items": PricingStrategyDAO.list_all(enabled_only=enabled_only)}
+
+
+@app.post("/api/pricing-strategies")
+async def create_pricing_strategy(request: PricingStrategyRequest):
+    from database import PricingStrategyDAO
+    item = PricingStrategyDAO.create(request.model_dump())
+    return {"success": True, "item": item}
+
+
+@app.put("/api/pricing-strategies/{strategy_id}")
+async def update_pricing_strategy(strategy_id: int, request: PricingStrategyRequest):
+    from database import PricingStrategyDAO
+    item = PricingStrategyDAO.update(strategy_id, request.model_dump())
+    if not item:
+        raise HTTPException(status_code=404, detail="strategy not found")
+    return {"success": True, "item": item}
+
+
+@app.delete("/api/pricing-strategies/{strategy_id}")
+async def delete_pricing_strategy(strategy_id: int):
+    from database import PricingStrategyDAO
+    PricingStrategyDAO.delete(strategy_id)
+    return {"success": True}
 
 @app.get("/api/config/douban")
 async def get_douban_config():
@@ -353,11 +491,17 @@ async def refresh_cookie():
 async def start_upload(request: UploadRequest):
     if upload_status["running"]:
         return {"success": False, "message": "failed"}
-    
+
+    from database import PricingStrategyDAO, dump_price_strategy_snapshot
+
+    strategy = PricingStrategyDAO.get(request.price_strategy_id)
+    if not strategy:
+        return {"success": False, "message": "未找到定价策略"}
+
     json_dir = request.json_dir
     if not json_dir:
         json_dir = str(BASE_DIR.parent / "17zwd_output")
-    
+
     json_files = list(Path(json_dir).glob('*/info.json'))
     upload_status["running"] = True
     upload_status["paused"] = False
@@ -365,19 +509,32 @@ async def start_upload(request: UploadRequest):
     upload_status["total"] = len(json_files)
     upload_status["results"] = []
     upload_status["logs"] = []
-    
-    asyncio.create_task(run_upload_task(json_dir, request.start_index))
-    
+
+    asyncio.create_task(
+        run_upload_task(
+            json_dir,
+            request.start_index,
+            {
+                "price_strategy_id": strategy["id"],
+                "price_strategy_name": strategy["name"],
+                "price_strategy_snapshot": dump_price_strategy_snapshot(strategy),
+            },
+        )
+    )
+
     return {"success": True, "total": len(json_files), "start_index": request.start_index}
 
-async def run_upload_task(json_dir: str, start_index: int):
+
+async def run_upload_task(json_dir: str, start_index: int, strategy_binding: Dict[str, Any]):
     try:
         from config_manager import config_manager
         from product_uploader import ProductUploader
         from browser_client import DouyinBrowser
+        from database import load_price_strategy_snapshot
 
         cookie_str = config_manager.get('cookies', '')
         headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
+        strategy_snapshot = load_price_strategy_snapshot(strategy_binding.get("price_strategy_snapshot"))
 
         def append_upload_log(message: str):
             message = str(message).rstrip()
@@ -396,6 +553,7 @@ async def run_upload_task(json_dir: str, start_index: int):
         append_upload_log("开始上传任务")
         append_upload_log(f"上传目录: {json_dir}")
         append_upload_log(f"无头模式: {headless}")
+        append_upload_log(f"使用定价策略: {strategy_snapshot.get('name') or '未命名策略'}")
         append_upload_log(f"Cookie 长度: {len(cookie_str) if cookie_str else 0}")
 
         browser = None
@@ -412,7 +570,13 @@ async def run_upload_task(json_dir: str, start_index: int):
             return browser
 
         auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
-        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=auto_publish)
+        uploader = ProductUploader(
+            debug_mode=('--debug' in sys.argv),
+            auto_publish=auto_publish,
+            price_strategy=strategy_snapshot,
+            price_strategy_id=strategy_binding.get("price_strategy_id"),
+            price_strategy_name=strategy_binding.get("price_strategy_name", ""),
+        )
         uploader.runtime_logger = append_upload_log
         json_files = sorted(Path(json_dir).glob('*/info.json'))
 
@@ -620,6 +784,95 @@ async def list_products_summary(
         status=status
     )
 
+
+@app.get("/api/products/export-excel")
+async def export_products_excel(
+    shop_name: str = "",
+    shop_profile_id: str = "",
+    title_keyword: str = "",
+    sku_keyword: str = "",
+    douyin_item_id_keyword: str = "",
+    status: str = ""
+):
+    from database import ProductDAO
+    from douyin_report_repair import _write_xlsx
+
+    items = ProductDAO.list_for_export(
+        shop_name=shop_name,
+        shop_profile_id=shop_profile_id,
+        title_keyword=title_keyword,
+        sku_keyword=sku_keyword,
+        douyin_item_id_keyword=douyin_item_id_keyword,
+        status=status,
+    )
+
+    rows = [[
+        "id",
+        "抖音商品ID",
+        "店铺名称",
+        "货号",
+        "进货价",
+        "标题",
+        "抖音价格",
+    ]]
+    for item in items:
+        rows.append([
+            str(item.get("id", "") or ""),
+            str(item.get("douyin_item_id", "") or ""),
+            str(item.get("shop_name", "") or ""),
+            str(item.get("sku", "") or ""),
+            "" if item.get("source_price") in (None, "") else str(item.get("source_price")),
+            str(item.get("title", "") or ""),
+            "" if item.get("douyin_price") in (None, "") else str(item.get("douyin_price")),
+        ])
+
+    export_dir = BASE_DIR / "logs" / "exports"
+    export_dir.mkdir(parents=True, exist_ok=True)
+    file_path = export_dir / f"products_{time.strftime('%Y%m%d_%H%M%S')}.xlsx"
+    _write_xlsx(file_path, [("商品报表", rows)])
+
+    return FileResponse(
+        str(file_path),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=file_path.name,
+    )
+
+
+@app.get("/api/products/export-douyin-ids")
+async def export_products_douyin_ids(
+    shop_name: str = "",
+    shop_profile_id: str = "",
+    title_keyword: str = "",
+    sku_keyword: str = "",
+    douyin_item_id_keyword: str = "",
+    status: str = ""
+):
+    from database import ProductDAO
+
+    items = ProductDAO.list_for_export(
+        shop_name=shop_name,
+        shop_profile_id=shop_profile_id,
+        title_keyword=title_keyword,
+        sku_keyword=sku_keyword,
+        douyin_item_id_keyword=douyin_item_id_keyword,
+        status=status,
+    )
+
+    ids = []
+    seen = set()
+    for item in items:
+        current_id = str(item.get("douyin_item_id", "") or "").strip()
+        if not current_id or current_id in seen:
+            continue
+        seen.add(current_id)
+        ids.append(current_id)
+
+    return {
+        "success": True,
+        "count": len(ids),
+        "content": ",".join(ids),
+    }
+
 @app.get("/api/products/detail")
 async def get_product_detail(json_path: str):
     if not json_path:
@@ -725,6 +978,7 @@ async def import_products_from_folder(folder_path: str):
                 "url": data.get("url", ""),
                 "douyin_url": data.get("douyin_url", ""),
                 "douyin_item_id": data.get("douyin_item_id", ""),
+                "source_price": data.get("price"),
                 "folder_path": str(json_file.parent),
                 "json_path": str(json_file),
                 "shop_profile_id": data.get("shop_profile_id", ""),
@@ -734,10 +988,99 @@ async def import_products_from_folder(folder_path: str):
             pass
     return {"success": True, "count": count}
 
+
+@app.post("/api/products/backfill-prices")
+async def backfill_product_prices(
+    shop_name: str = "",
+    shop_profile_id: str = "",
+    title_keyword: str = "",
+    sku_keyword: str = "",
+    douyin_item_id_keyword: str = "",
+    status: str = ""
+):
+    from database import ProductDAO, dump_price_strategy_snapshot, load_price_strategy_snapshot
+    from config_manager import config_manager
+
+    items = ProductDAO.list_for_export(
+        shop_name=shop_name,
+        shop_profile_id=shop_profile_id,
+        title_keyword=title_keyword,
+        sku_keyword=sku_keyword,
+        douyin_item_id_keyword=douyin_item_id_keyword,
+        status=status,
+    )
+
+    default_strategy = _get_default_pricing_strategy()
+    updated_count = 0
+    skipped_count = 0
+    failed_count = 0
+
+    for item in items:
+        json_path = item.get("json_path", "")
+        if not json_path or not os.path.exists(json_path):
+            skipped_count += 1
+            continue
+
+        try:
+            with open(json_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+
+            source_price = _parse_price_value(item.get("source_price"))
+            if source_price is None:
+                source_price = _parse_price_value(data.get("price"))
+
+            strategy = load_price_strategy_snapshot(item.get("price_strategy_snapshot"))
+            if not strategy or not any([
+                strategy.get("id"),
+                strategy.get("name"),
+                strategy.get("percentage"),
+                strategy.get("fixed_fee"),
+                strategy.get("min_profit"),
+            ]):
+                strategy = default_strategy
+
+            douyin_price = _parse_price_value(item.get("douyin_price"))
+            if douyin_price is None and source_price is not None:
+                douyin_price = config_manager.calculate_price(source_price, strategy)
+
+            if source_price is None and douyin_price is None:
+                skipped_count += 1
+                continue
+
+            ProductDAO.upsert({
+                "shop_name": item.get("shop_name", "") or data.get("shop_name", ""),
+                "sku": item.get("sku", "") or data.get("sku", ""),
+                "title": item.get("title", "") or data.get("title", ""),
+                "douyin_title": item.get("douyin_title", "") or data.get("douyin_title", ""),
+                "url": item.get("url", "") or data.get("url", ""),
+                "douyin_url": item.get("douyin_url", "") or data.get("douyin_url", ""),
+                "douyin_item_id": item.get("douyin_item_id", "") or data.get("douyin_item_id", ""),
+                "source_price": source_price,
+                "douyin_price": douyin_price,
+                "price_strategy_id": item.get("price_strategy_id") or strategy.get("id"),
+                "price_strategy_name": item.get("price_strategy_name", "") or strategy.get("name", ""),
+                "price_strategy_snapshot": item.get("price_strategy_snapshot") or dump_price_strategy_snapshot(strategy),
+                "status": item.get("status", "") or data.get("status", data.get("local_status", "active")),
+                "folder_path": item.get("folder_path", "") or str(Path(json_path).parent),
+                "json_path": json_path,
+                "shop_profile_id": item.get("shop_profile_id", "") or data.get("shop_profile_id", ""),
+            })
+            updated_count += 1
+        except Exception:
+            failed_count += 1
+
+    return {
+        "success": True,
+        "updated": updated_count,
+        "skipped": skipped_count,
+        "failed": failed_count,
+    }
+
 @app.post("/api/products/create")
 async def create_product_record(shop_name: str = "", sku: str = "", title: str = "", url: str = "",
                                douyin_title: str = "", douyin_url: str = "", douyin_item_id: str = "", status: str = "active", folder_path: str = "", json_path: str = "",
-                               shop_profile_id: str = ""):
+                               shop_profile_id: str = "", source_price: float = None, douyin_price: float = None,
+                               price_strategy_id: int = None, price_strategy_name: str = "", price_strategy_snapshot: str = ""):
     from database import ProductDAO
     ok = ProductDAO.upsert({
         "shop_name": shop_name,
@@ -747,6 +1090,11 @@ async def create_product_record(shop_name: str = "", sku: str = "", title: str =
         "url": url,
         "douyin_url": douyin_url,
         "douyin_item_id": douyin_item_id,
+        "source_price": source_price,
+        "douyin_price": douyin_price,
+        "price_strategy_id": price_strategy_id,
+        "price_strategy_name": price_strategy_name,
+        "price_strategy_snapshot": price_strategy_snapshot,
         "status": status or "active",
         "folder_path": folder_path,
         "json_path": json_path,
@@ -2095,11 +2443,12 @@ async def repair_processed_task_ids():
     result = manager.repair_processed_task_ids()
     return {"success": True, **result}
 @app.post("/api/task-queue/add-to-queue")
-async def add_to_queue(folder_path: str):
+async def add_to_queue(folder_path: str, price_strategy_id: Optional[int] = None):
     """Manually add a product folder to the upload queue."""
     manager = get_task_queue()
+    strategy_binding = _resolve_strategy_binding(price_strategy_id) if price_strategy_id else None
     print(f"[API] add folder to upload queue: {folder_path}")
-    task_id = manager.add_task(folder_path)
+    task_id = manager.add_task(folder_path, strategy_binding=strategy_binding)
     print(f"[API] add result: task_id={task_id}, success={task_id is not None}")
     return {"success": task_id is not None, "task_id": task_id}
 @app.get("/api/task-queue/failed-tasks")
@@ -2260,10 +2609,15 @@ def run_upload_worker():
                     async def do_upload():
                         nonlocal browser
                         nonlocal browser_headless
+                        from database import load_price_strategy_snapshot
                         current_cookie_str = config_manager.get('cookies', '') or ''
                         current_headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
                         current_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
+                        current_strategy = load_price_strategy_snapshot(task.get('price_strategy_snapshot'))
                         uploader.auto_publish = current_auto_publish
+                        uploader.price_strategy = current_strategy
+                        uploader.price_strategy_id = task.get('price_strategy_id')
+                        uploader.price_strategy_name = task.get('price_strategy_name', '')
     
                         if browser is not None and browser_headless is not None and browser_headless != current_headless:
                             append_upload_log(f"检测到无头配置变更，重建浏览器: {browser_headless} -> {current_headless}")

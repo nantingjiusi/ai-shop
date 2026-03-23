@@ -65,6 +65,9 @@ class Database:
                 sku TEXT,
                 title TEXT,
                 price TEXT,
+                price_strategy_id INTEGER,
+                price_strategy_name TEXT,
+                price_strategy_snapshot TEXT,
                 status TEXT DEFAULT 'pending',
                 retry_count INTEGER DEFAULT 0,
                 error TEXT,
@@ -127,6 +130,19 @@ class Database:
         ''')
 
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS pricing_strategies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                percentage REAL DEFAULT 0,
+                fixed_fee REAL DEFAULT 0,
+                min_profit REAL DEFAULT 0,
+                enabled INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS products (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 shop_name TEXT,
@@ -136,6 +152,11 @@ class Database:
                 url TEXT,
                 douyin_url TEXT,
                 douyin_item_id TEXT,
+                source_price REAL,
+                douyin_price REAL,
+                price_strategy_id INTEGER,
+                price_strategy_name TEXT,
+                price_strategy_snapshot TEXT,
                 status TEXT DEFAULT 'active',
                 folder_path TEXT,
                 json_path TEXT UNIQUE,
@@ -145,17 +166,22 @@ class Database:
             )
         ''')
 
+        self._migrate_add_columns(cursor)
+        self._create_indexes(cursor)
+
+        conn.commit()
+        print('[Database] database initialized')
+
+    def _create_indexes(self, cursor):
+        """Create indexes after schema migrations are complete."""
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_upload_logs_task ON upload_logs(task_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_logs_item ON scrape_logs(item_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_warnings_item ON scrape_warnings(item_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at)')
-
-        self._migrate_add_columns(cursor)
-
-        conn.commit()
-        print('[Database] database initialized')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_strategy_id ON products(price_strategy_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_pricing_strategies_enabled ON pricing_strategies(enabled)')
 
     def _migrate_add_columns(self, cursor):
         """Add missing columns for old tables."""
@@ -169,6 +195,21 @@ class Database:
             print(f'[Database] processed_tasks migration failed: {e}')
 
         try:
+            cursor.execute('PRAGMA table_info(tasks)')
+            columns = [row[1] for row in cursor.fetchall()]
+            if columns and 'price_strategy_id' not in columns:
+                cursor.execute('ALTER TABLE tasks ADD COLUMN price_strategy_id INTEGER')
+                print('[Database] added price_strategy_id column to tasks')
+            if columns and 'price_strategy_name' not in columns:
+                cursor.execute('ALTER TABLE tasks ADD COLUMN price_strategy_name TEXT')
+                print('[Database] added price_strategy_name column to tasks')
+            if columns and 'price_strategy_snapshot' not in columns:
+                cursor.execute('ALTER TABLE tasks ADD COLUMN price_strategy_snapshot TEXT')
+                print('[Database] added price_strategy_snapshot column to tasks')
+        except Exception as e:
+            print(f'[Database] tasks migration failed: {e}')
+
+        try:
             cursor.execute('PRAGMA table_info(products)')
             columns = [row[1] for row in cursor.fetchall()]
             if columns and 'douyin_title' not in columns:
@@ -180,6 +221,21 @@ class Database:
             if columns and 'status' not in columns:
                 cursor.execute("ALTER TABLE products ADD COLUMN status TEXT DEFAULT 'active'")
                 print('[Database] added status column to products')
+            if columns and 'source_price' not in columns:
+                cursor.execute('ALTER TABLE products ADD COLUMN source_price REAL')
+                print('[Database] added source_price column to products')
+            if columns and 'douyin_price' not in columns:
+                cursor.execute('ALTER TABLE products ADD COLUMN douyin_price REAL')
+                print('[Database] added douyin_price column to products')
+            if columns and 'price_strategy_id' not in columns:
+                cursor.execute('ALTER TABLE products ADD COLUMN price_strategy_id INTEGER')
+                print('[Database] added price_strategy_id column to products')
+            if columns and 'price_strategy_name' not in columns:
+                cursor.execute('ALTER TABLE products ADD COLUMN price_strategy_name TEXT')
+                print('[Database] added price_strategy_name column to products')
+            if columns and 'price_strategy_snapshot' not in columns:
+                cursor.execute('ALTER TABLE products ADD COLUMN price_strategy_snapshot TEXT')
+                print('[Database] added price_strategy_snapshot column to products')
         except Exception as e:
             print(f'[Database] products migration failed: {e}')
 
@@ -206,30 +262,6 @@ class Database:
     def close(self):
         """Close the current thread connection."""
         if hasattr(self._local, 'connection') and self._local.connection is not None:
-            self._local.connection.close()
-            self._local.connection = None
-        row = cursor.fetchone()
-        return dict(row) if row else None
-
-    def fetchall(self, query: str, parameters: tuple = ()) -> List[Dict]:
-        """doc."""
-        conn = self._get_connection()
-        cursor = conn.execute(query, parameters)
-        return [dict(row) for row in cursor.fetchall()]
-        cursor = conn.execute(query, parameters)
-        row = cursor.fetchone()
-        return dict(row) if row else None
-    
-    def fetchall(self, query: str, parameters: tuple = ()) -> List[Dict]:
-        """doc."""
-        conn = self._get_connection()
-        cursor = conn.execute(query, parameters)
-        rows = cursor.fetchall()
-        return [dict(row) for row in rows]
-    
-    def close(self):
-        """doc."""
-        if hasattr(self._local, 'connection') and self._local.connection:
             self._local.connection.close()
             self._local.connection = None
 
@@ -278,6 +310,131 @@ class ConfigDAO:
         return result
 
 
+def normalize_price_strategy(strategy: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Normalize strategy payload for calculation and persistence."""
+    strategy = dict(strategy or {})
+    return {
+        "id": strategy.get("id"),
+        "name": str(strategy.get("name", "") or "").strip(),
+        "percentage": float(strategy.get("percentage", 0) or 0),
+        "fixed_fee": float(
+            strategy.get("fixed_fee", strategy.get("fixed", 0)) or 0
+        ),
+        "min_profit": float(strategy.get("min_profit", 0) or 0),
+        "enabled": bool(strategy.get("enabled", True)),
+    }
+
+
+def dump_price_strategy_snapshot(strategy: Optional[Dict[str, Any]]) -> str:
+    return json.dumps(normalize_price_strategy(strategy), ensure_ascii=False)
+
+
+def load_price_strategy_snapshot(snapshot: Any) -> Dict[str, Any]:
+    if isinstance(snapshot, dict):
+        return normalize_price_strategy(snapshot)
+    if not snapshot:
+        return normalize_price_strategy({})
+    try:
+        return normalize_price_strategy(json.loads(snapshot))
+    except Exception:
+        return normalize_price_strategy({})
+
+
+def parse_price_value(value: Any) -> Optional[float]:
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    if not text:
+        return None
+    text = text.replace("￥", "").replace(",", "").strip()
+    try:
+        return float(text)
+    except Exception:
+        return None
+
+
+class PricingStrategyDAO:
+    """Database access for pricing strategies."""
+
+    @staticmethod
+    def list_all(enabled_only: bool = False) -> List[Dict[str, Any]]:
+        sql = "SELECT * FROM pricing_strategies"
+        params: List[Any] = []
+        if enabled_only:
+            sql += " WHERE enabled = 1"
+        sql += " ORDER BY updated_at DESC, id DESC"
+        rows = db.fetchall(sql, tuple(params))
+        return [normalize_price_strategy(row) | {
+            "created_at": row.get("created_at", ""),
+            "updated_at": row.get("updated_at", "")
+        } for row in rows]
+
+    @staticmethod
+    def get(strategy_id: Any) -> Optional[Dict[str, Any]]:
+        if strategy_id in (None, ""):
+            return None
+        row = db.fetchone("SELECT * FROM pricing_strategies WHERE id = ?", (strategy_id,))
+        if not row:
+            return None
+        return normalize_price_strategy(row) | {
+            "created_at": row.get("created_at", ""),
+            "updated_at": row.get("updated_at", "")
+        }
+
+    @staticmethod
+    def create(strategy: Dict[str, Any]) -> Dict[str, Any]:
+        normalized = normalize_price_strategy(strategy)
+        now = datetime.now().isoformat()
+        cursor = db.execute(
+            """
+            INSERT INTO pricing_strategies
+            (name, percentage, fixed_fee, min_profit, enabled, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                normalized["name"],
+                normalized["percentage"],
+                normalized["fixed_fee"],
+                normalized["min_profit"],
+                1 if normalized["enabled"] else 0,
+                now,
+                now,
+            )
+        )
+        return PricingStrategyDAO.get(cursor.lastrowid)
+
+    @staticmethod
+    def update(strategy_id: Any, strategy: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        existing = PricingStrategyDAO.get(strategy_id)
+        if not existing:
+            return None
+        normalized = normalize_price_strategy({**existing, **strategy, "id": strategy_id})
+        db.execute(
+            """
+            UPDATE pricing_strategies
+            SET name = ?, percentage = ?, fixed_fee = ?, min_profit = ?, enabled = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                normalized["name"],
+                normalized["percentage"],
+                normalized["fixed_fee"],
+                normalized["min_profit"],
+                1 if normalized["enabled"] else 0,
+                datetime.now().isoformat(),
+                strategy_id,
+            )
+        )
+        return PricingStrategyDAO.get(strategy_id)
+
+    @staticmethod
+    def delete(strategy_id: Any) -> bool:
+        db.execute("DELETE FROM pricing_strategies WHERE id = ?", (strategy_id,))
+        return True
+
+
 # ============================================================================
 # cleaned comment
 # ============================================================================
@@ -288,11 +445,18 @@ class TaskDAO:
     @staticmethod
     def add_task(task: Dict) -> bool:
         """doc."""
+        strategy_snapshot = task.get('price_strategy_snapshot')
+        if isinstance(strategy_snapshot, dict):
+            strategy_snapshot = dump_price_strategy_snapshot(strategy_snapshot)
         try:
             db.execute('''
                 INSERT INTO tasks 
-                (task_id, folder_path, folder_name, shop_name, sku, title, price, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (
+                    task_id, folder_path, folder_name, shop_name, sku, title, price,
+                    price_strategy_id, price_strategy_name, price_strategy_snapshot,
+                    status, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 task['task_id'],
                 task['folder_path'],
@@ -301,6 +465,9 @@ class TaskDAO:
                 task.get('sku', ''),
                 task.get('title', ''),
                 task.get('price', ''),
+                task.get('price_strategy_id'),
+                task.get('price_strategy_name', ''),
+                strategy_snapshot,
                 task.get('status', 'pending'),
                 task.get('created_at', datetime.now().isoformat())
             ))
@@ -529,13 +696,18 @@ class ProductDAO:
         json_path = item.get("json_path", "")
         if not json_path:
             return False
-        existing = db.fetchone("SELECT id, status FROM products WHERE json_path = ?", (json_path,))
+        existing = db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
         now = datetime.now().isoformat()
         status = item.get("status")
         if existing and status is None:
             status = existing.get("status") or "active"
         if not status:
             status = "active"
+        source_price = parse_price_value(item.get("source_price", existing.get("source_price") if existing else None))
+        douyin_price = parse_price_value(item.get("douyin_price", existing.get("douyin_price") if existing else None))
+        strategy_snapshot = item.get("price_strategy_snapshot", existing.get("price_strategy_snapshot") if existing else None)
+        if isinstance(strategy_snapshot, dict):
+            strategy_snapshot = dump_price_strategy_snapshot(strategy_snapshot)
         if existing:
             db.execute(
                 """
@@ -547,6 +719,11 @@ class ProductDAO:
                     url=?,
                     douyin_url=?,
                     douyin_item_id=?,
+                    source_price=?,
+                    douyin_price=?,
+                    price_strategy_id=?,
+                    price_strategy_name=?,
+                    price_strategy_snapshot=?,
                     status=?,
                     folder_path=?,
                     shop_profile_id=?,
@@ -561,6 +738,11 @@ class ProductDAO:
                     item.get("url", ""),
                     item.get("douyin_url", ""),
                     item.get("douyin_item_id", ""),
+                    source_price,
+                    douyin_price,
+                    item.get("price_strategy_id", existing.get("price_strategy_id") if existing else None),
+                    item.get("price_strategy_name", existing.get("price_strategy_name", "") if existing else ""),
+                    strategy_snapshot,
                     status,
                     item.get("folder_path", ""),
                     item.get("shop_profile_id", ""),
@@ -572,8 +754,12 @@ class ProductDAO:
             db.execute(
                 """
                 INSERT INTO products
-                (shop_name, sku, title, douyin_title, url, douyin_url, douyin_item_id, status, folder_path, json_path, shop_profile_id, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (
+                    shop_name, sku, title, douyin_title, url, douyin_url, douyin_item_id,
+                    source_price, douyin_price, price_strategy_id, price_strategy_name, price_strategy_snapshot,
+                    status, folder_path, json_path, shop_profile_id, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.get("shop_name", ""),
@@ -583,6 +769,11 @@ class ProductDAO:
                     item.get("url", ""),
                     item.get("douyin_url", ""),
                     item.get("douyin_item_id", ""),
+                    source_price,
+                    douyin_price,
+                    item.get("price_strategy_id"),
+                    item.get("price_strategy_name", ""),
+                    strategy_snapshot,
                     status,
                     item.get("folder_path", ""),
                     json_path,
@@ -592,6 +783,10 @@ class ProductDAO:
                 )
             )
         return True
+
+    @staticmethod
+    def get_by_json_path(json_path: str) -> Optional[Dict[str, Any]]:
+        return db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
 
     @staticmethod
     def list_all(limit: Optional[int] = 500):
@@ -614,8 +809,80 @@ class ProductDAO:
         page_size = max(1, min(100, int(page_size or 20)))
         offset = (page - 1) * page_size
 
+        where_sql, params = ProductDAO._build_where_sql(
+            shop_name=shop_name,
+            shop_profile_id=shop_profile_id,
+            title_keyword=title_keyword,
+            sku_keyword=sku_keyword,
+            douyin_item_id_keyword=douyin_item_id_keyword,
+            status=status,
+        )
+
+        total_row = db.fetchone(
+            f"SELECT COUNT(*) AS total FROM products {where_sql}",
+            params
+        )
+        items = db.fetchall(
+            f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC LIMIT ? OFFSET ?",
+            tuple(list(params) + [page_size, offset])
+        )
+
+        total = int((total_row or {}).get("total", 0))
+        pages = max(1, (total + page_size - 1) // page_size)
+        return {
+            "items": items,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "pages": pages,
+        }
+
+    @staticmethod
+    def list_for_export(
+        shop_name: str = "",
+        shop_profile_id: str = "",
+        title_keyword: str = "",
+        sku_keyword: str = "",
+        douyin_item_id_keyword: str = "",
+        status: str = ""
+    ) -> List[Dict[str, Any]]:
+        result = ProductDAO.list_page(
+            page=1,
+            page_size=100,
+            shop_name=shop_name,
+            shop_profile_id=shop_profile_id,
+            title_keyword=title_keyword,
+            sku_keyword=sku_keyword,
+            douyin_item_id_keyword=douyin_item_id_keyword,
+            status=status,
+        )
+        total = result["total"]
+        if total <= result["page_size"]:
+            return result["items"]
+        where_sql, params = ProductDAO._build_where_sql(
+            shop_name=shop_name,
+            shop_profile_id=shop_profile_id,
+            title_keyword=title_keyword,
+            sku_keyword=sku_keyword,
+            douyin_item_id_keyword=douyin_item_id_keyword,
+            status=status,
+        )
+        return db.fetchall(
+            f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC",
+            params,
+        )
+
+    @staticmethod
+    def _build_where_sql(
+        shop_name: str = "",
+        shop_profile_id: str = "",
+        title_keyword: str = "",
+        sku_keyword: str = "",
+        douyin_item_id_keyword: str = "",
+        status: str = ""
+    ):
         where_clauses = []
-        params = []
+        params: List[Any] = []
 
         if shop_profile_id:
             where_clauses.append("(shop_profile_id = ? OR (IFNULL(shop_profile_id, '') = '' AND shop_name = ?))")
@@ -641,25 +908,7 @@ class ProductDAO:
             params.append(status)
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-
-        total_row = db.fetchone(
-            f"SELECT COUNT(*) AS total FROM products {where_sql}",
-            tuple(params)
-        )
-        items = db.fetchall(
-            f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC LIMIT ? OFFSET ?",
-            tuple(params + [page_size, offset])
-        )
-
-        total = int((total_row or {}).get("total", 0))
-        pages = max(1, (total + page_size - 1) // page_size)
-        return {
-            "items": items,
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "pages": pages,
-        }
+        return where_sql, tuple(params)
 
     @staticmethod
     def update_fields(

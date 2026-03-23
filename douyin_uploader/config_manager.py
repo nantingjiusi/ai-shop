@@ -1,9 +1,10 @@
 import json
-import os
 from pathlib import Path
+
 from database import ConfigDAO
 
 CONFIG_FILE = Path(__file__).parent / "config.json"
+
 
 class ConfigManager:
     def __init__(self):
@@ -16,12 +17,12 @@ class ConfigManager:
         nested_config = {}
 
         for key, value in raw_config.items():
-            if '.' not in key:
+            if "." not in key:
                 nested_config[key] = value
                 continue
 
             current = nested_config
-            parts = key.split('.')
+            parts = key.split(".")
             for part in parts[:-1]:
                 if part not in current or not isinstance(current[part], dict):
                     current[part] = {}
@@ -38,58 +39,61 @@ class ConfigManager:
             self.config = config
 
     def get(self, key, default=None):
-        """获取配置，优先读取数据库，再从内存嵌套配置中兜底。"""
-        keys = key.split('.')
-
+        """优先从数据库读取配置，再从内存兜底。"""
         value = ConfigDAO.get(key)
         if value is not None:
             return value
 
-        value = self.config
-        for k in keys:
-            if isinstance(value, dict):
-                value = value.get(k)
-            else:
+        current = self.config
+        for part in key.split("."):
+            if not isinstance(current, dict):
                 return default
-            if value is None:
+            current = current.get(part)
+            if current is None:
                 return default
-        return value
+        return current
 
     def set(self, key, value):
-        """设置配置，并同步写入数据库。"""
-        keys = key.split('.')
-
-        config = self.config
-        for k in keys[:-1]:
-            if k not in config:
-                config[k] = {}
-            config = config[k]
-        config[keys[-1]] = value
-
+        """设置配置并同步写入数据库。"""
+        current = self.config
+        parts = key.split(".")
+        for part in parts[:-1]:
+            if part not in current or not isinstance(current[part], dict):
+                current[part] = {}
+            current = current[part]
+        current[parts[-1]] = value
         ConfigDAO.set(key, value)
 
     def get_price_strategy(self):
-        """获取价格策略。"""
-        strategy = self.get('price_strategy', {})
+        """兼容旧的单一定价策略配置。"""
+        strategy = self.get("price_strategy", {})
         return {
-            'percentage': strategy.get('percentage', 0),
-            'fixed': strategy.get('fixed', 0),
-            'min_profit': strategy.get('min_profit', 0)
+            "percentage": strategy.get("percentage", 0),
+            "fixed": strategy.get("fixed", 0),
+            "min_profit": strategy.get("min_profit", 0),
         }
 
-    def calculate_price(self, original_price):
-        """根据价格策略计算售价。"""
-        strategy = self.get_price_strategy()
-        percentage = strategy['percentage']
-        fixed = strategy['fixed']
-        min_profit = strategy['min_profit']
+    def normalize_price_strategy(self, strategy=None):
+        """统一定价策略字段。"""
+        raw = strategy or self.get_price_strategy()
+        return {
+            "id": raw.get("id"),
+            "name": raw.get("name", ""),
+            "percentage": float(raw.get("percentage", 0) or 0),
+            "fixed_fee": float(raw.get("fixed_fee", raw.get("fixed", 0)) or 0),
+            "min_profit": float(raw.get("min_profit", 0) or 0),
+        }
 
-        original = float(original_price)
-        new_price = original * (1 + percentage / 100) + fixed
+    def calculate_price(self, original_price, strategy=None):
+        """根据定价策略计算售价。"""
+        normalized = self.normalize_price_strategy(strategy)
+        original = float(original_price or 0)
+        new_price = original * (1 + normalized["percentage"] / 100) + normalized["fixed_fee"]
 
-        if min_profit > 0 and new_price - original < min_profit:
-            new_price = original + min_profit
+        if normalized["min_profit"] > 0 and new_price - original < normalized["min_profit"]:
+            new_price = original + normalized["min_profit"]
 
         return round(new_price, 2)
+
 
 config_manager = ConfigManager()

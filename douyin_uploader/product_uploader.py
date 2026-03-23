@@ -1,15 +1,22 @@
-import json
+﻿import json
 import asyncio
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
 from browser_client import DouyinBrowser
 from config_manager import config_manager
 from title_generator import DoubanTitleGenerator, get_ocr_texts_from_json, DoubanAPIError
 from logger import upload_logger
 class ProductUploader:
-    def __init__(self, debug_mode=False, auto_publish=False):
+    def __init__(
+        self,
+        debug_mode=False,
+        auto_publish=False,
+        price_strategy: Optional[Dict[str, Any]] = None,
+        price_strategy_id: Optional[int] = None,
+        price_strategy_name: str = "",
+    ):
         self.upload_url = "https://fxg.jinritemai.com/ffa/g/create"
         self.login_url = "https://fxg.jinritemai.com/login/common?extra=%7B%22target_url%22%3A%22https%3A%2F%2Ffxg.jinritemai.com%2Fffa%2Fg%2Fcreate%22%7D"
         self.retry_times = config_manager.get('upload.retry_times', 3)
@@ -19,6 +26,10 @@ class ProductUploader:
         self.debug_mode = debug_mode
         self.auto_publish = auto_publish
         self.runtime_logger = None
+        normalized_strategy = config_manager.normalize_price_strategy(price_strategy)
+        self.price_strategy = normalized_strategy
+        self.price_strategy_id = price_strategy_id if price_strategy_id is not None else normalized_strategy.get("id")
+        self.price_strategy_name = price_strategy_name or normalized_strategy.get("name", "")
 
     def _emit_runtime_log(self, *parts):
         message = " ".join("" if part is None else str(part) for part in parts)
@@ -28,6 +39,10 @@ class ProductUploader:
                 self.runtime_logger(message)
             except Exception:
                 pass
+
+    def _get_runtime_price_strategy(self) -> Dict[str, Any]:
+        strategy = self.price_strategy or config_manager.get_price_strategy()
+        return config_manager.normalize_price_strategy(strategy)
 
     async def wait_for_user(self, step_name: str):
         upload_logger.log_operation(f"等待用户操作: {step_name}", level='info')
@@ -40,21 +55,25 @@ class ProductUploader:
         input()
     async def upload_single_product(self, json_path: str, browser: DouyinBrowser) -> Dict:
         product_name = Path(json_path).parent.name
-        
+
         self._emit_runtime_log(f"\n{'='*50}")
         self._emit_runtime_log(f"开始上传商品: {json_path}")
         self._emit_runtime_log(f"调试模式: {'开启' if self.debug_mode else '关闭'}")
         self._emit_runtime_log(f"{'='*50}")
-        
+
         upload_logger.log_upload_start(product_name, json_path)
-        
+
         product_data = self._load_json(json_path)
         if not product_data:
             error_msg = '无法读取JSON文件'
             upload_logger.log_upload_error(product_name, error_msg, json_path)
             upload_logger.save_upload_result(product_name, False, error=error_msg, json_path=json_path)
             return {'success': False, 'error': error_msg}
-        
+
+        source_price = float(product_data.get('price', 0) or 0)
+        runtime_strategy = self._get_runtime_price_strategy()
+        final_price = config_manager.calculate_price(source_price, runtime_strategy)
+
         for attempt in range(self.retry_times):
             try:
                 upload_result = await self._upload_product(browser, product_data)
@@ -64,13 +83,19 @@ class ProductUploader:
                     douyin_title = upload_result.get("douyin_title", "") or product_data.get("douyin_title", "")
                 if isinstance(upload_result, dict) and upload_result.get("pending"):
                     title = product_data.get("title", "")
-                    final_price = config_manager.calculate_price(product_data.get("price", 0))
+                    self._ensure_publish_result_fields(
+                        json_path=json_path,
+                        title=title,
+                        douyin_title=douyin_title,
+                        source_price=source_price,
+                        douyin_price=final_price,
+                        price_strategy=runtime_strategy,
+                    )
                     upload_logger.log_operation("手动发布等待", {"product": title, "price": final_price}, level="info")
                     return {"success": True, "pending": True, "product": title, "price": final_price, "douyin_title": douyin_title}
 
                 title = product_data.get("title", "")
                 douyin_title = douyin_title or product_data.get("douyin_title", "")
-                final_price = config_manager.calculate_price(product_data.get("price", 0))
                 display_title = douyin_title or title
 
                 upload_logger.log_upload_success(product_name, display_title, final_price)
@@ -91,6 +116,9 @@ class ProductUploader:
                     douyin_title=douyin_title,
                     douyin_url=douyin_url,
                     douyin_item_id=douyin_item_id,
+                    source_price=source_price,
+                    douyin_price=final_price,
+                    price_strategy=runtime_strategy,
                 )
                 return {
                     "success": True,
@@ -102,21 +130,20 @@ class ProductUploader:
             except Exception as e:
                 error_msg = f"上传尝试 {attempt + 1} 失败: {e}"
                 self._emit_runtime_log(error_msg)
-                
+
                 if attempt < self.retry_times - 1:
                     await asyncio.sleep(self.retry_delay / 1000)
                 else:
                     screenshot_path = self._save_screenshot(browser, product_name, str(e))
                     upload_logger.log_upload_error(product_name, str(e), json_path)
                     upload_logger.save_upload_result(
-                        product_name, False, 
-                        error=str(e), 
+                        product_name, False,
+                        error=str(e),
                         json_path=json_path
                     )
                     return {'success': False, 'error': str(e), 'screenshot': screenshot_path}
-        
+
         return {'success': False, 'error': '达到最大重试次数'}
-    
     async def _save_screenshot(self, browser: DouyinBrowser, product_name: str, error: str) -> str:
         try:
             from datetime import datetime
@@ -154,6 +181,9 @@ class ProductUploader:
         douyin_title: str = "",
         douyin_url: str = "",
         douyin_item_id: str = "",
+        source_price: Optional[float] = None,
+        douyin_price: Optional[float] = None,
+        price_strategy: Optional[Dict[str, Any]] = None,
     ) -> None:
         try:
             data = self._load_json(json_path) or {}
@@ -161,6 +191,8 @@ class ProductUploader:
                 data["title"] = title
             if douyin_title:
                 data["douyin_title"] = douyin_title
+            if source_price is not None:
+                data["price"] = source_price
             if "douyin_url" not in data or douyin_url:
                 data["douyin_url"] = douyin_url or data.get("douyin_url", "")
             if "douyin_item_id" not in data or douyin_item_id:
@@ -168,7 +200,8 @@ class ProductUploader:
             with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
             try:
-                from database import ProductDAO
+                from database import ProductDAO, dump_price_strategy_snapshot
+                normalized_strategy = self._get_runtime_price_strategy() if price_strategy is None else config_manager.normalize_price_strategy(price_strategy)
                 ProductDAO.upsert({
                     "shop_name": data.get("shop_name", ""),
                     "sku": data.get("sku", ""),
@@ -177,6 +210,11 @@ class ProductUploader:
                     "url": data.get("url", ""),
                     "douyin_url": data.get("douyin_url", ""),
                     "douyin_item_id": data.get("douyin_item_id", ""),
+                    "source_price": source_price if source_price is not None else data.get("price"),
+                    "douyin_price": douyin_price,
+                    "price_strategy_id": self.price_strategy_id,
+                    "price_strategy_name": self.price_strategy_name or normalized_strategy.get("name", ""),
+                    "price_strategy_snapshot": dump_price_strategy_snapshot(normalized_strategy),
                     "folder_path": str(Path(json_path).parent),
                     "json_path": json_path,
                     "shop_profile_id": data.get("shop_profile_id", ""),
@@ -185,7 +223,6 @@ class ProductUploader:
                 pass
         except Exception:
             pass
-
     def _ensure_title_field(self, json_path: str, title: str) -> None:
         try:
             data = self._load_json(json_path) or {}
@@ -1309,13 +1346,13 @@ class ProductUploader:
         dom = product.get('dom', {})
         attributes = dom.get('attributes', [])
         original_price = float(product.get('price', 0))
-        final_price = config_manager.calculate_price(original_price)
+        price_strategy = self._get_runtime_price_strategy()
+        final_price = config_manager.calculate_price(original_price, price_strategy)
 
         try:
-            price_strategy = config_manager.get_price_strategy()
             base_price = float(original_price)
             percentage = float(price_strategy.get("percentage", 0))
-            fixed = float(price_strategy.get("fixed", 0))
+            fixed = float(price_strategy.get("fixed_fee", 0))
             min_profit = float(price_strategy.get("min_profit", 0))
             calc_price = base_price * (1 + percentage / 100.0) + fixed
             min_price = base_price + min_profit

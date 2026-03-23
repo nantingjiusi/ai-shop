@@ -138,6 +138,15 @@
         <h3 class="dialog-title">批量添加任务</h3>
         <div class="dialog-content">
           <p class="mb-2 text-sm text-gray-600">输入商品文件夹路径，每行一个：</p>
+          <div class="mb-3">
+            <label class="block text-sm text-gray-600 mb-2">定价策略</label>
+            <select v-model="selectedStrategyId" class="input">
+              <option value="">请选择定价策略</option>
+              <option v-for="item in pricingStrategies" :key="item.id" :value="String(item.id)">
+                {{ item.name }}（加价 {{ item.percentage }}%，固定 {{ item.fixed_fee }} 元）
+              </option>
+            </select>
+          </div>
           <textarea
             v-model="newTaskPaths"
             rows="8"
@@ -153,7 +162,7 @@
         </div>
         <div class="dialog-actions">
           <button @click="showAddDialog = false" class="btn btn-secondary mr-2">取消</button>
-          <button @click="addNewTasks" class="btn btn-primary" :disabled="parsedPaths.length === 0 || addingTasks">
+          <button @click="addNewTasks" class="btn btn-primary" :disabled="parsedPaths.length === 0 || addingTasks || !selectedStrategyId">
             {{ addingTasks ? '添加中...' : `添加 ${parsedPaths.length} 个任务` }}
           </button>
         </div>
@@ -176,6 +185,8 @@ const processedCount = ref(0)
 const processedTasks = ref({})
 const showAddDialog = ref(false)
 const newTaskPaths = ref('')
+const pricingStrategies = ref([])
+const selectedStrategyId = ref('')
 const failedTasks = ref([])
 const loadingFailed = ref(false)
 const addingTasks = ref(false)
@@ -209,6 +220,7 @@ function formatTime(isoString) {
 async function refreshData() {
   loading.value = true
   try {
+    pricingStrategies.value = await store.fetchPricingStrategies(true)
     await store.fetchTaskQueueStatus()
     processedCount.value = await store.getProcessedCount()
     processedTasks.value = await store.fetchProcessedTasks()
@@ -268,7 +280,7 @@ async function resetProcessedItem(task) {
   try {
     await store.resetProcessedById(task.task_id)
     if (task.folder_path) {
-      const result = await store.addToQueue(task.folder_path)
+      const result = await store.addToQueue(task.folder_path, task.price_strategy_id || null)
       if (result.success) {
         message.success('已重置并重新加入队列')
       } else {
@@ -322,6 +334,10 @@ async function repairProcessedTaskIdsAction() {
 
 async function addNewTasks() {
   if (parsedPaths.value.length === 0) return
+  if (!selectedStrategyId.value) {
+    message.warning('请先选择定价策略')
+    return
+  }
 
   addingTasks.value = true
   let successCount = 0
@@ -331,7 +347,7 @@ async function addNewTasks() {
   try {
     for (const folderPath of parsedPaths.value) {
       try {
-        const result = await store.addToQueue(folderPath)
+        const result = await store.addToQueue(folderPath, Number(selectedStrategyId.value))
         if (result.success) {
           successCount++
         } else {
@@ -356,6 +372,7 @@ async function addNewTasks() {
     if (successCount > 0) {
       showAddDialog.value = false
       newTaskPaths.value = ''
+      selectedStrategyId.value = ''
       await refreshData()
     }
   } catch (e) {

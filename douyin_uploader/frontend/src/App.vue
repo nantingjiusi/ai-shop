@@ -10,26 +10,31 @@ import ProductManagerPanel from './components/ProductManagerPanel.vue'
 import DailyLogPanel from './components/DailyLogPanel.vue'
 import ReportRepairPanel from './components/ReportRepairPanel.vue'
 import ScrapeWarningPanel from './components/ScrapeWarningPanel.vue'
+import WorkBoardPanel from './components/WorkBoardPanel.vue'
+import WorkBoardConfigPanel from './components/WorkBoardConfigPanel.vue'
 
 const store = useAppStore()
-const activeTab = ref('scrape')
+const activeTab = ref('work-board')
 
 const tabs = [
+  { id: 'work-board', name: '工作看板', icon: '📋' },
+  { id: 'work-board-config', name: '看板配置', icon: '🛠️' },
   { id: 'scrape', name: '商品爬取', icon: '🕷️' },
-  { id: 'shops', name: '商家管理', icon: '🏬' },
+  { id: 'products', name: '商品管理', icon: '📦' },
+  { id: 'shops', name: '商家管理', icon: '🏪' },
+  { id: 'tasks', name: '任务队列', icon: '📤' },
   { id: 'logs', name: '日志管理', icon: '📝' },
   { id: 'config', name: '配置管理', icon: '⚙️' },
-  { id: 'products', name: '商品管理', icon: '🧾' },
-  { id: 'report-repair', name: '报表修复', icon: '🩹' },
-  { id: 'scrape-warnings', name: '材质告警', icon: '⚠️' },
-  { id: 'tasks', name: '任务队列', icon: '📋' },
-  { id: 'color-options', name: '颜色图补全', icon: '🎨' }
+  { id: 'report-repair', name: '报表修复', icon: '📊' },
+  { id: 'scrape-warnings', name: '材质告警', icon: '🚨' },
+  { id: 'color-options', name: '颜色图补充', icon: '🎨' }
 ]
 
 onMounted(async () => {
   await store.fetchConfig()
   await store.fetchPriceStrategy()
   await store.fetchJsonDirs()
+  await store.fetchBoardConfig()
   store.connectWs()
   store.connectScraperWs()
 })
@@ -60,7 +65,10 @@ onUnmounted(() => {
                   <p class="text-primary-100 text-sm">基于 17 网数据完成采集、整理和自动上传</p>
                 </div>
               </div>
-              <div v-if="store.uploadStatus.running" class="flex items-center space-x-2 rounded-full bg-white/20 px-4 py-2">
+              <div
+                v-if="store.uploadStatus.running"
+                class="flex items-center space-x-2 rounded-full bg-white/20 px-4 py-2"
+              >
                 <div class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
                 <span class="text-sm">上传中 {{ store.uploadStatus.current }}/{{ store.uploadStatus.total }}</span>
               </div>
@@ -83,7 +91,7 @@ onUnmounted(() => {
                   ]"
                   @click="activeTab = tab.id"
                 >
-                  <span class="flex h-7 w-7 items-center justify-center text-lg">
+                  <span class="flex h-7 w-7 items-center justify-center text-sm font-semibold">
                     {{ tab.icon }}
                   </span>
                   <span>{{ tab.name }}</span>
@@ -92,7 +100,9 @@ onUnmounted(() => {
             </aside>
 
             <main class="flex-1">
-              <ScrapePanel v-if="activeTab === 'scrape'" />
+              <WorkBoardPanel v-if="activeTab === 'work-board'" />
+              <WorkBoardConfigPanel v-else-if="activeTab === 'work-board-config'" />
+              <ScrapePanel v-else-if="activeTab === 'scrape'" />
               <ShopManagerPanel v-else-if="activeTab === 'shops'" />
               <DailyLogPanel v-else-if="activeTab === 'logs'" />
               <ConfigPanel v-else-if="activeTab === 'config'" />
