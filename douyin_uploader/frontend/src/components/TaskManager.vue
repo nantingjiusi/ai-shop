@@ -427,6 +427,7 @@ onMounted(refreshData)
                 round
                 checkable
                 :checked="failedCategoryFilter === item.key"
+                :class="{ 'error-tag': true, 'is-checked': failedCategoryFilter === item.key }"
                 @click="failedCategoryFilter = item.key"
               >
                 {{ item.label }}（{{ item.count }}）
@@ -439,7 +440,7 @@ onMounted(refreshData)
                 <div v-for="task in filteredFailedTasks" :key="task.task_id" class="task-item task-item-error">
                   <div class="task-header">
                     <span class="task-title">{{ taskPrimaryText(task) }}</span>
-                    <NTag size="small" type="error">{{ task.category || '未记录原因' }}</NTag>
+              
                   </div>
                   <div class="task-desc">{{ taskSecondaryText(task) }}</div>
                   <div class="task-meta">任务ID：{{ task.task_id }}</div>
@@ -584,22 +585,14 @@ onMounted(refreshData)
 
 .equal-panel {
   min-height: 0;
-  overflow: hidden;
 }
 
 .equal-panel :deep(.n-card__content) {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
   min-height: 0;
-  overflow: hidden;
 }
 
 .panel-body {
-  flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .summary-value {
@@ -620,24 +613,25 @@ onMounted(refreshData)
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.category-bar .error-tag {
+  --n-color-checked: #fef2f2 !important;
+  --n-color-checked-hover: #fee2e2 !important;
+  --n-text-color-checked: #dc2626 !important;
+  --n-border-checked: 1px solid #f87171 !important;
+  --n-border-checked-hover: 1px solid #ef4444 !important;
 }
 
 .task-list-panel {
-  max-height: none;
-  overflow: visible;
-  padding-right: 4px;
   min-height: 0;
 }
 
 .equal-list-panel {
-  flex: 1;
   height: 420px;
-  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-gutter: stable;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 
 .processed-panel {
@@ -645,7 +639,8 @@ onMounted(refreshData)
 }
 
 .task-list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
@@ -654,9 +649,7 @@ onMounted(refreshData)
   border: 1px solid #e5e7eb;
   border-radius: 16px;
   background: #fff;
-  min-height: 152px;
-  display: flex;
-  flex-direction: column;
+  flex-shrink: 0;
 }
 
 .task-header {
@@ -672,6 +665,7 @@ onMounted(refreshData)
   background: #fff8f8;
 }
 
+
 .task-title {
   font-size: 15px;
   font-weight: 600;
@@ -684,6 +678,7 @@ onMounted(refreshData)
 .task-desc {
   color: #334155;
   word-break: break-all;
+  overflow-wrap: break-word;
 }
 
 .task-meta {
@@ -699,6 +694,9 @@ onMounted(refreshData)
   color: #b91c1c;
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: break-word;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 .task-actions {
