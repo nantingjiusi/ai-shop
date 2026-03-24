@@ -30,6 +30,7 @@ const listPageUrl = ref('')
 const linkOutputFile = ref('')
 const targetDate = ref('')
 const extractingLinks = ref(false)
+const LAST_SELECTED_SHOP_KEY = 'scrape.last_selected_shop_id'
 const listExportText = {
   title: '导出指定日期及之后的商品链接',
   listUrlPlaceholder: '请输入列表页链接',
@@ -70,6 +71,7 @@ onMounted(async () => {
   if (cachedInputFile) {
     inputFile.value = cachedInputFile
   }
+  selectedShopId.value = localStorage.getItem(LAST_SELECTED_SHOP_KEY) || ''
   store.connectScraperWs()
   store.connectWs()
   await loadFileState()
@@ -114,10 +116,23 @@ async function loadQueueStatus() {
 async function loadShops() {
   try {
     shops.value = await store.fetchShops()
+    const shopList = Object.values(shops.value || {})
+    if (selectedShopId.value && !shopList.some(item => item.shop_id === selectedShopId.value)) {
+      selectedShopId.value = ''
+      localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
+    }
   } catch (e) {
     console.error('加载商家失败:', e)
   }
 }
+
+watch(selectedShopId, (value) => {
+  if (value) {
+    localStorage.setItem(LAST_SELECTED_SHOP_KEY, value)
+  } else {
+    localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
+  }
+})
 
 async function toggleAutoUpload() {
   try {

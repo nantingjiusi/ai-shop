@@ -1,4 +1,4 @@
-﻿import json
+import json
 import asyncio
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -624,7 +624,7 @@ class ProductUploader:
 
     async def _upload_product(self, browser: DouyinBrowser, product: Dict):
         # 用于缓存生成的标题，避免重复生成
-        cached_title = None
+        cached_title = product.get("douyin_title") or None
         
         self._emit_runtime_log(f"\n[1] 检查页面状态...")
         

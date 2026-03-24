@@ -44,8 +44,8 @@ async function saveConfig() {
   try {
     await store.saveBoardConfig({
       ...boardConfig.value,
-      title: form.title.trim() || '今日工作看板',
-      subtitle: form.subtitle.trim() || '把每天必须完成的工作固定展示在左侧。',
+      title: form.title.trim() || '森畔货盘中台',
+      subtitle: form.subtitle.trim() || '每日运营看板与待办事项总览。',
       todoItems: nextTodos
     })
     feedbackType.value = 'success'
@@ -91,7 +91,7 @@ async function resetConfig() {
         <section class="editor-card">
           <label class="field">
             <span>看板标题</span>
-            <input v-model="form.title" type="text" placeholder="例如：今日工作看板">
+            <input v-model="form.title" type="text" placeholder="例如：森畔货盘中台">
           </label>
 
           <label class="field">
@@ -99,7 +99,7 @@ async function resetConfig() {
             <textarea
               v-model="form.subtitle"
               rows="3"
-              placeholder="例如：把每天必须完成的工作固定展示在左侧。"
+              placeholder="例如：每日运营看板与待办事项总览。"
             />
           </label>
         </section>

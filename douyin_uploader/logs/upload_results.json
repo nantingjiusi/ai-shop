@@ -2005,5 +2005,1742 @@
     "title": "美式复古环保水洗直筒牛仔裤男 宽松百搭cleanfit春夏新款长裤",
     "price": 160.0,
     "error": ""
+  },
+  {
+    "timestamp": "2026-03-23 23:21:12",
+    "product_name": "1_item_161974580",
+    "json_path": "F:\\Uku\\胜季\\1_item_161974580\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒花色莱赛尔冰丝牛仔裤男春季百搭款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-23 23:23:27",
+    "product_name": "2_item_161974577",
+    "json_path": "F:\\Uku\\胜季\\2_item_161974577\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒花色显瘦百搭莱赛尔冰丝牛仔裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-23 23:25:41",
+    "product_name": "3_item_161974568",
+    "json_path": "F:\\Uku\\胜季\\3_item_161974568\\info.json",
+    "success": true,
+    "title": "美式高街暗黑宽松直筒破洞牛仔裤男 春季新款显瘦百搭潮流",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-23 23:27:53",
+    "product_name": "4_item_161974561",
+    "json_path": "F:\\Uku\\胜季\\4_item_161974561\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒破洞牛仔裤男春季新款百搭帅气",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-23 23:35:24",
+    "product_name": "5_item_161974556",
+    "json_path": "F:\\Uku\\胜季\\5_item_161974556\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-23 23:42:37",
+    "product_name": "6_item_161974555",
+    "json_path": "F:\\Uku\\胜季\\6_item_161974555\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-23 23:47:27",
+    "product_name": "7_item_161974550",
+    "json_path": "F:\\Uku\\胜季\\7_item_161974550\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-23 23:55:44",
+    "product_name": "8_item_161974539",
+    "json_path": "F:\\Uku\\胜季\\8_item_161974539\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 00:03:15",
+    "product_name": "9_item_161974531",
+    "json_path": "F:\\Uku\\胜季\\9_item_161974531\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 00:11:02",
+    "product_name": "10_item_161974516",
+    "json_path": "F:\\Uku\\胜季\\10_item_161974516\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 00:18:09",
+    "product_name": "11_item_161916363",
+    "json_path": "F:\\Uku\\胜季\\11_item_161916363\\info.json",
+    "success": true,
+    "title": "美式ins高街洗褪工装直筒牛仔裤男 春季新款百搭休闲长裤",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:25:11",
+    "product_name": "12_item_161916361",
+    "json_path": "F:\\Uku\\胜季\\12_item_161916361\\info.json",
+    "success": true,
+    "title": "美式ins高街洗褪工装直筒牛仔裤男 春季新款休闲百搭潮流长裤",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:27:19",
+    "product_name": "13_item_161916357",
+    "json_path": "F:\\Uku\\胜季\\13_item_161916357\\info.json",
+    "success": true,
+    "title": "美式ins高街直筒洗褪工装牛仔裤男 春季半松紧腰休闲百搭长裤",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:35:12",
+    "product_name": "14_item_161916344",
+    "json_path": "F:\\Uku\\胜季\\14_item_161916344\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑结构拼接宽松直筒牛仔裤男松紧腰春季新款",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:37:30",
+    "product_name": "15_item_161916327",
+    "json_path": "F:\\Uku\\胜季\\15_item_161916327\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑拼接宽松直筒牛仔裤男 春季新款百搭帅气长裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:39:48",
+    "product_name": "16_item_161916295",
+    "json_path": "F:\\Uku\\胜季\\16_item_161916295\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒铆钉半松紧腰牛仔裤男春季新款",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:42:04",
+    "product_name": "17_item_161916288",
+    "json_path": "F:\\Uku\\胜季\\17_item_161916288\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒铆钉牛仔裤男 春季新款显瘦百搭",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:49:43",
+    "product_name": "18_item_161860236",
+    "json_path": "F:\\Uku\\胜季\\18_item_161860236\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒破洞牛仔裤男 春季蓝色百搭显瘦款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:52:00",
+    "product_name": "19_item_161860224",
+    "json_path": "F:\\Uku\\胜季\\19_item_161860224\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒破洞牛仔裤男春季新款个性百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 00:54:16",
+    "product_name": "21_item_161859945",
+    "json_path": "F:\\Uku\\胜季\\21_item_161859945\\info.json",
+    "success": true,
+    "title": "春季新款美式高街拼接直筒牛仔裤男 半松紧腰多色百搭",
+    "price": 124.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:01:52",
+    "product_name": "22_item_161859916",
+    "json_path": "F:\\Uku\\胜季\\22_item_161859916\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 01:09:41",
+    "product_name": "23_item_161859895",
+    "json_path": "F:\\Uku\\胜季\\23_item_161859895\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 01:11:46",
+    "product_name": "24_item_161859876",
+    "json_path": "F:\\Uku\\胜季\\24_item_161859876\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑修身弹力纯色健身T恤男显瘦百搭春季新款",
+    "price": 65.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:13:53",
+    "product_name": "25_item_161859848",
+    "json_path": "F:\\Uku\\胜季\\25_item_161859848\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑纯色弹力修身健身T恤男 春季新款多码可选",
+    "price": 65.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:16:07",
+    "product_name": "26_item_161859756",
+    "json_path": "F:\\Uku\\胜季\\26_item_161859756\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒印花莱赛尔冰丝牛仔裤男春季百搭新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:18:26",
+    "product_name": "27_item_161859717",
+    "json_path": "F:\\Uku\\胜季\\27_item_161859717\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒印花冰丝莱赛尔牛仔裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:20:43",
+    "product_name": "28_item_161859708",
+    "json_path": "F:\\Uku\\胜季\\28_item_161859708\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒印花莱赛尔冰丝牛仔裤男 凉感透气舒适",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:23:02",
+    "product_name": "29_item_161859687",
+    "json_path": "F:\\Uku\\胜季\\29_item_161859687\\info.json",
+    "success": true,
+    "title": "美式高街冰丝莱赛尔宽松直筒印花牛仔裤男 透气凉感百搭新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:30:50",
+    "product_name": "30_item_161783461",
+    "json_path": "F:\\Uku\\胜季\\30_item_161783461\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 01:33:03",
+    "product_name": "31_item_161783453",
+    "json_path": "F:\\Uku\\胜季\\31_item_161783453\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒花色莱赛尔冰丝牛仔裤男抽绳春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:38:07",
+    "product_name": "32_item_161783439",
+    "json_path": "F:\\Uku\\胜季\\32_item_161783439\\info.json",
+    "success": true,
+    "title": "春季新款美式ins高街花色宽松直筒冰丝牛仔裤男 凉感透气抽绳",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:40:22",
+    "product_name": "33_item_161783395",
+    "json_path": "F:\\Uku\\胜季\\33_item_161783395\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒花色冰丝牛仔裤男 抽绳凉感透气春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 01:48:31",
+    "product_name": "34_item_161783334",
+    "json_path": "F:\\Uku\\胜季\\34_item_161783334\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 01:58:59",
+    "product_name": "35_item_161783332",
+    "json_path": "F:\\Uku\\胜季\\35_item_161783332\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒破洞七分牛仔裤男 春季新款百搭短裤",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:01:21",
+    "product_name": "36_item_161783317",
+    "json_path": "F:\\Uku\\胜季\\36_item_161783317\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松破洞直筒七分牛仔裤男 春季新款微弹短裤",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:03:45",
+    "product_name": "37_item_161783297",
+    "json_path": "F:\\Uku\\胜季\\37_item_161783297\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒破洞七分牛仔裤男 春季潮流百搭款",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:11:59",
+    "product_name": "38_item_161783281",
+    "json_path": "F:\\Uku\\胜季\\38_item_161783281\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 02:14:27",
+    "product_name": "39_item_161783272",
+    "json_path": "F:\\Uku\\胜季\\39_item_161783272\\info.json",
+    "success": true,
+    "title": "牛仔裤 春季新款美式ins高街宽松直筒破洞七分牛仔短裤男潮流百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:16:48",
+    "product_name": "40_item_161783095",
+    "json_path": "F:\\Uku\\胜季\\40_item_161783095\\info.json",
+    "success": true,
+    "title": "春季新款美式ins高街暗黑宽松直筒牛仔裤男 半松紧腰长裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:19:05",
+    "product_name": "41_item_161783049",
+    "json_path": "F:\\Uku\\胜季\\41_item_161783049\\info.json",
+    "success": true,
+    "title": "美式ins暗黑炸街宽松直筒牛仔裤男 半松紧腰春季新款百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:21:24",
+    "product_name": "42_item_161783016",
+    "json_path": "F:\\Uku\\胜季\\42_item_161783016\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒牛仔裤男 春季新款半松紧腰帅气百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:23:38",
+    "product_name": "43_item_161783001",
+    "json_path": "F:\\Uku\\胜季\\43_item_161783001\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒牛仔裤男 春季新款显瘦半松紧腰长裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:26:03",
+    "product_name": "44_item_161782978",
+    "json_path": "F:\\Uku\\胜季\\44_item_161782978\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒牛仔裤男 春季新款半松紧腰百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:28:25",
+    "product_name": "45_item_161782966",
+    "json_path": "F:\\Uku\\胜季\\45_item_161782966\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒牛仔裤男 半松紧腰春季新款显瘦百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:30:39",
+    "product_name": "46_item_161782904",
+    "json_path": "F:\\Uku\\胜季\\46_item_161782904\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒牛仔裤男 春季新款半松紧腰长裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:38:17",
+    "product_name": "47_item_161782886",
+    "json_path": "F:\\Uku\\胜季\\47_item_161782886\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 02:40:39",
+    "product_name": "48_item_161782860",
+    "json_path": "F:\\Uku\\胜季\\48_item_161782860\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒半松紧腰莱赛尔冰丝牛仔裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:48:34",
+    "product_name": "49_item_161782812",
+    "json_path": "F:\\Uku\\胜季\\49_item_161782812\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 02:50:55",
+    "product_name": "50_item_161782788",
+    "json_path": "F:\\Uku\\胜季\\50_item_161782788\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒莱赛尔冰丝牛仔裤男 凉感透气舒适春款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 02:53:06",
+    "product_name": "51_item_161782770",
+    "json_path": "F:\\Uku\\胜季\\51_item_161782770\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒冰丝莱赛尔牛仔裤男 透气舒适百搭春季款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:00:40",
+    "product_name": "52_item_161782744",
+    "json_path": "F:\\Uku\\胜季\\52_item_161782744\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 03:02:56",
+    "product_name": "53_item_161782741",
+    "json_path": "F:\\Uku\\胜季\\53_item_161782741\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒莱赛尔冰丝牛仔裤男 春季新款透气百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:12:47",
+    "product_name": "54_item_161782733",
+    "json_path": "F:\\Uku\\胜季\\54_item_161782733\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "未找到发布商品按钮"
+  },
+  {
+    "timestamp": "2026-03-24 03:15:05",
+    "product_name": "55_item_161782724",
+    "json_path": "F:\\Uku\\胜季\\55_item_161782724\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒莱赛尔冰丝牛仔裤男 多色透气春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:23:06",
+    "product_name": "56_item_161782717",
+    "json_path": "F:\\Uku\\胜季\\56_item_161782717\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 03:25:25",
+    "product_name": "57_item_161782715",
+    "json_path": "F:\\Uku\\胜季\\57_item_161782715\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒莱赛尔冰丝牛仔裤男春季新款舒适百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:27:40",
+    "product_name": "58_item_161782690",
+    "json_path": "F:\\Uku\\胜季\\58_item_161782690\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒冰丝牛仔裤男 春季新款凉感透气百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:29:52",
+    "product_name": "59_item_161782702",
+    "json_path": "F:\\Uku\\胜季\\59_item_161782702\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒冰丝莱赛尔牛仔裤男 春款凉感透气百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:37:40",
+    "product_name": "60_item_161782672",
+    "json_path": "F:\\Uku\\胜季\\60_item_161782672\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 03:42:34",
+    "product_name": "61_item_161782657",
+    "json_path": "F:\\Uku\\胜季\\61_item_161782657\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒小狗刺绣七分牛仔短裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:44:55",
+    "product_name": "62_item_161782654",
+    "json_path": "F:\\Uku\\胜季\\62_item_161782654\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街小狗刺绣宽松直筒七分牛仔短裤男春季超火百搭",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:52:57",
+    "product_name": "63_item_161742048",
+    "json_path": "F:\\Uku\\胜季\\63_item_161742048\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 03:55:15",
+    "product_name": "64_item_161742047",
+    "json_path": "F:\\Uku\\胜季\\64_item_161742047\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒破洞七分牛仔裤男 春季新款青春百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:57:25",
+    "product_name": "65_item_161742044",
+    "json_path": "F:\\Uku\\胜季\\65_item_161742044\\info.json",
+    "success": true,
+    "title": "春季新款美式ins高街宽松直筒破洞七分牛仔裤男百搭短裤",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 03:59:49",
+    "product_name": "66_item_161742041",
+    "json_path": "F:\\Uku\\胜季\\66_item_161742041\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松破洞直筒七分牛仔裤男春季新款超显瘦百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:04:43",
+    "product_name": "67_item_161742031",
+    "json_path": "F:\\Uku\\胜季\\67_item_161742031\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒破洞七分牛仔裤男春季新款潮流短裤",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:07:06",
+    "product_name": "68_item_161742030",
+    "json_path": "F:\\Uku\\胜季\\68_item_161742030\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒破洞七分牛仔短裤男 春季新款帅气",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:14:40",
+    "product_name": "69_item_161741960",
+    "json_path": "F:\\Uku\\胜季\\69_item_161741960\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街花朵刺绣宽松直筒中腰七分牛仔短裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:16:58",
+    "product_name": "70_item_161741956",
+    "json_path": "F:\\Uku\\胜季\\70_item_161741956\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒中腰花朵刺绣七分牛仔短裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:19:15",
+    "product_name": "71_item_161741941",
+    "json_path": "F:\\Uku\\胜季\\71_item_161741941\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街百搭花朵刺绣宽松直筒七分牛仔短裤男春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:27:02",
+    "product_name": "72_item_161741929",
+    "json_path": "F:\\Uku\\胜季\\72_item_161741929\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 04:31:50",
+    "product_name": "73_item_161741913",
+    "json_path": "F:\\Uku\\胜季\\73_item_161741913\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街花朵刺绣直筒七分牛仔短裤男春季宽松中腰新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:34:01",
+    "product_name": "74_item_161705959",
+    "json_path": "F:\\Uku\\胜季\\74_item_161705959\\info.json",
+    "success": true,
+    "title": "美式ins高街洗褪结构工装直筒牛仔裤男春季新款休闲百搭",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:36:08",
+    "product_name": "75_item_161705937",
+    "json_path": "F:\\Uku\\胜季\\75_item_161705937\\info.json",
+    "success": true,
+    "title": "美式ins高街洗褪工装直筒牛仔裤男 纯棉微弹春季新款",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:38:13",
+    "product_name": "76_item_161705921",
+    "json_path": "F:\\Uku\\胜季\\76_item_161705921\\info.json",
+    "success": true,
+    "title": "美式ins高街洗褪工装直筒牛仔裤男 春季新款多色百搭休闲裤",
+    "price": 160.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:45:25",
+    "product_name": "77_item_161705898",
+    "json_path": "F:\\Uku\\胜季\\77_item_161705898\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 04:47:26",
+    "product_name": "78_item_161705889",
+    "json_path": "F:\\Uku\\胜季\\78_item_161705889\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑斜切洗褪直筒牛仔裤男微弹中腰春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:49:44",
+    "product_name": "79_item_161705881",
+    "json_path": "F:\\Uku\\胜季\\79_item_161705881\\info.json",
+    "success": true,
+    "title": "春季新款美式ins高街暗黑个性扣眼修身微喇牛仔裤男显瘦百搭",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:52:16",
+    "product_name": "80_item_161705874",
+    "json_path": "F:\\Uku\\胜季\\80_item_161705874\\info.json",
+    "success": true,
+    "title": "春季新款美式ins高街暗黑个性扣眼直筒牛仔裤男显瘦百搭",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 04:59:54",
+    "product_name": "81_item_161705033",
+    "json_path": "F:\\Uku\\胜季\\81_item_161705033\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 05:07:58",
+    "product_name": "82_item_161705032",
+    "json_path": "F:\\Uku\\胜季\\82_item_161705032\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 05:15:30",
+    "product_name": "83_item_161705028",
+    "json_path": "F:\\Uku\\胜季\\83_item_161705028\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松直筒民族风五分休闲短裤男松紧腰春季新款",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 05:17:52",
+    "product_name": "84_item_161705025",
+    "json_path": "F:\\Uku\\胜季\\84_item_161705025\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松阔腿直筒民族风五分休闲短裤男春季新款",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 05:20:14",
+    "product_name": "85_item_161704914",
+    "json_path": "F:\\Uku\\胜季\\85_item_161704914\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松直筒民族风五分休闲短裤男松紧腰春季新款",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 05:22:29",
+    "product_name": "86_item_161704912",
+    "json_path": "F:\\Uku\\胜季\\86_item_161704912\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松直筒阔腿民族风五分短裤男春季新款松紧腰",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 05:30:54",
+    "product_name": "87_item_161704867",
+    "json_path": "F:\\Uku\\胜季\\87_item_161704867\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 05:39:03",
+    "product_name": "88_item_161704865",
+    "json_path": "F:\\Uku\\胜季\\88_item_161704865\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 05:46:36",
+    "product_name": "89_item_161704791",
+    "json_path": "F:\\Uku\\胜季\\89_item_161704791\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松直筒民族风五分休闲短裤男新款全松紧腰",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 05:54:23",
+    "product_name": "90_item_161704787",
+    "json_path": "F:\\Uku\\胜季\\90_item_161704787\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 06:07:30",
+    "product_name": "91_item_161685363",
+    "json_path": "F:\\Uku\\胜季\\91_item_161685363\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 06:15:23",
+    "product_name": "92_item_161685362",
+    "json_path": "F:\\Uku\\胜季\\92_item_161685362\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 06:17:44",
+    "product_name": "93_item_161685359",
+    "json_path": "F:\\Uku\\胜季\\93_item_161685359\\info.json",
+    "success": true,
+    "title": "牛仔裤 春季新款美式ins高街潮流百搭宽松直筒喷墨七分牛仔短裤男",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:20:03",
+    "product_name": "94_item_161685355",
+    "json_path": "F:\\Uku\\胜季\\94_item_161685355\\info.json",
+    "success": true,
+    "title": "牛仔裤 春季新款美式ins高街宽松直筒喷墨七分牛仔短裤男款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:22:13",
+    "product_name": "95_item_161685353",
+    "json_path": "F:\\Uku\\胜季\\95_item_161685353\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒喷墨七分牛仔短裤男 微弹春季新款",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:26:54",
+    "product_name": "96_item_161685352",
+    "json_path": "F:\\Uku\\胜季\\96_item_161685352\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松直筒民族风休闲短裤男松紧腰五分裤春季款",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:29:05",
+    "product_name": "97_item_161685348",
+    "json_path": "F:\\Uku\\胜季\\97_item_161685348\\info.json",
+    "success": true,
+    "title": "阔腿裤 美式ins高街宽松直筒松紧腰民族风五分休闲短裤男春季新款",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:34:15",
+    "product_name": "98_item_161609699",
+    "json_path": "F:\\Uku\\胜季\\98_item_161609699\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒喷墨七分牛仔短裤男春季百搭潮流新款",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:36:33",
+    "product_name": "99_item_161609675",
+    "json_path": "F:\\Uku\\胜季\\99_item_161609675\\info.json",
+    "success": true,
+    "title": "牛仔裤 春季新款美式ins高街宽松直筒喷墨七分牛仔短裤男潮流百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:38:54",
+    "product_name": "100_item_161609643",
+    "json_path": "F:\\Uku\\胜季\\100_item_161609643\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒喷墨七分牛仔短裤男春季新款潮流百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:44:01",
+    "product_name": "101_item_161609397",
+    "json_path": "F:\\Uku\\胜季\\101_item_161609397\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒喷墨七分牛仔短裤男春季新款百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:46:23",
+    "product_name": "102_item_161609278",
+    "json_path": "F:\\Uku\\胜季\\102_item_161609278\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街宽松直筒喷墨七分牛仔短裤男款春季休闲百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 06:54:23",
+    "product_name": "103_item_161609235",
+    "json_path": "F:\\Uku\\胜季\\103_item_161609235\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 06:56:49",
+    "product_name": "104_item_161609011",
+    "json_path": "F:\\Uku\\胜季\\104_item_161609011\\info.json",
+    "success": true,
+    "title": "牛仔裤 美式ins高街春季新款宽松直筒喷墨七分牛仔短裤男潮流百搭",
+    "price": 130.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 07:05:14",
+    "product_name": "105_item_161608985",
+    "json_path": "F:\\Uku\\胜季\\105_item_161608985\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 07:13:40",
+    "product_name": "106_item_161608943",
+    "json_path": "F:\\Uku\\胜季\\106_item_161608943\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 07:17:08",
+    "product_name": "107_item_161608612",
+    "json_path": "F:\\Uku\\胜季\\107_item_161608612\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774307829702d5207c26d0a58eb5efce990a189f397ea364b3', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324071708tX1rETlJR2IKO7hVgfkx"
+  },
+  {
+    "timestamp": "2026-03-24 07:19:10",
+    "product_name": "108_item_161608593",
+    "json_path": "F:\\Uku\\胜季\\108_item_161608593\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743079512262205390225fb9fc3a73f08f8b97bd20538d4d0', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324071910uTSMqDMi1ceJLpgfDXUb"
+  },
+  {
+    "timestamp": "2026-03-24 07:21:12",
+    "product_name": "109_item_161608155",
+    "json_path": "F:\\Uku\\胜季\\109_item_161608155\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774308073453b81e7dc348dc6944e7af7515bd42f6babf9248', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324072112EJhD5aV2cPZHb6XpjjdR"
+  },
+  {
+    "timestamp": "2026-03-24 07:23:14",
+    "product_name": "110_item_161608149",
+    "json_path": "F:\\Uku\\胜季\\110_item_161608149\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774308195088d64c75fbaa5981adc97406384c968765d40465', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324072314JmbsCyqftSX9MhTN9amF"
+  },
+  {
+    "timestamp": "2026-03-24 07:25:16",
+    "product_name": "111_item_161607357",
+    "json_path": "F:\\Uku\\胜季\\111_item_161607357\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743083173153c69d7ec9d4abacc9e242c553f9fbdba5ee2f5', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324072516Dsz4KRfp0uinLN1yhpd9"
+  },
+  {
+    "timestamp": "2026-03-24 07:27:17",
+    "product_name": "112_item_161607339",
+    "json_path": "F:\\Uku\\胜季\\112_item_161607339\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774308438588a9eede36cc56d1152c6cddaf2004a2defb8068', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324072717neMO7SpmaCprDohaBibW"
+  },
+  {
+    "timestamp": "2026-03-24 07:29:20",
+    "product_name": "113_item_161607293",
+    "json_path": "F:\\Uku\\胜季\\113_item_161607293\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774308560991ff781e266eabae48216cd9eb901c8b97cc188e', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324072920cMF5SB9JYdYvu8xXEBrX"
+  },
+  {
+    "timestamp": "2026-03-24 07:31:24",
+    "product_name": "114_item_161607286",
+    "json_path": "F:\\Uku\\胜季\\114_item_161607286\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774308685627c74f56d5c7946375a459cfa18fafa096223212', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324073124gpk7VrSNuf8kBseIbeY8"
+  },
+  {
+    "timestamp": "2026-03-24 07:33:27",
+    "product_name": "115_item_161607248",
+    "json_path": "F:\\Uku\\胜季\\115_item_161607248\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177430880811028a04e35a69bbadd2802274f74f3d7f05b1a6a', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324073327vcafQkU1zVnb9X5yeBuB"
+  },
+  {
+    "timestamp": "2026-03-24 07:35:29",
+    "product_name": "116_item_161607223",
+    "json_path": "F:\\Uku\\胜季\\116_item_161607223\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743089300604e907dae862d8462a9d84f058f87472e68f080', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603240735295hJDEVmggxCj6fhRGaBZ"
+  },
+  {
+    "timestamp": "2026-03-24 07:37:31",
+    "product_name": "117_item_161607214",
+    "json_path": "F:\\Uku\\胜季\\117_item_161607214\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774309051830ddbe0d776ca28054411b6866ea9771fca7d623', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324073730adGzP1lx74StUAidZTDG"
+  },
+  {
+    "timestamp": "2026-03-24 07:39:34",
+    "product_name": "118_item_161607203",
+    "json_path": "F:\\Uku\\胜季\\118_item_161607203\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774309175025b708cc798e79809ada0fe936498380f88cfaf5', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324073934JDXvuNgI1mSSZP4jpL4x"
+  },
+  {
+    "timestamp": "2026-03-24 07:41:56",
+    "product_name": "119_item_161606903",
+    "json_path": "F:\\Uku\\胜季\\119_item_161606903\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177430931689154535efaac8cedd863936b5a6229d44369a2d2', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324074156FPrLWJNte3DeONTq6XH2"
+  },
+  {
+    "timestamp": "2026-03-24 07:43:58",
+    "product_name": "120_item_161606893",
+    "json_path": "F:\\Uku\\胜季\\120_item_161606893\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774309439292a00ca6d3b1016a4ae30453994686a9654dcd2b', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324074358rYVmcyWEIpF5m9B0kTPe"
+  },
+  {
+    "timestamp": "2026-03-24 07:46:02",
+    "product_name": "121_item_161606869",
+    "json_path": "F:\\Uku\\胜季\\121_item_161606869\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177430956299423e161740dedcf4b85605f5fdbc454b7f817e5', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324074602d9lHbVjj87VA7DtNpnKR"
+  },
+  {
+    "timestamp": "2026-03-24 07:48:04",
+    "product_name": "122_item_161606864",
+    "json_path": "F:\\Uku\\胜季\\122_item_161606864\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177430968571531d2de4c405ce93db61bc8d4702ef60d4ddd1a', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324074804u5wMfO7zOOv1ZR5dBF1M"
+  },
+  {
+    "timestamp": "2026-03-24 07:50:07",
+    "product_name": "123_item_161549670",
+    "json_path": "F:\\Uku\\胜季\\123_item_161549670\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177430980864126ff44d90c6057cfc4f6ecfe19e30ebf3b40e3', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324075007jraN9kw28KFaXLRDPBO5"
+  },
+  {
+    "timestamp": "2026-03-24 07:52:10",
+    "product_name": "124_item_161549621",
+    "json_path": "F:\\Uku\\胜季\\124_item_161549621\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774309931195330edc087ce5f372bcb555bb9f32a96f9504f6', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324075210s1sVVepqxMv2AGW3Nz5Y"
+  },
+  {
+    "timestamp": "2026-03-24 07:54:13",
+    "product_name": "125_item_161549579",
+    "json_path": "F:\\Uku\\胜季\\125_item_161549579\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177431005410343854e365f1eb1011ffcf5b03a34eea3cf4348', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603240754131BYzz6g65z7c5GQVoMs3"
+  },
+  {
+    "timestamp": "2026-03-24 07:56:15",
+    "product_name": "126_item_161549524",
+    "json_path": "F:\\Uku\\胜季\\126_item_161549524\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177431017627046a769afc31c77fd96950cfe63361c82788684', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324075615cgUTlq1OkBQulopWa4MR"
+  },
+  {
+    "timestamp": "2026-03-24 07:58:18",
+    "product_name": "127_item_161549484",
+    "json_path": "F:\\Uku\\胜季\\127_item_161549484\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774310299114dc81d74c65c8ea02a2c5bb3d59fe0f51a9965b', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324075818xrKkoK4JvOfk6aTx2Bim"
+  },
+  {
+    "timestamp": "2026-03-24 08:00:20",
+    "product_name": "128_item_161549463",
+    "json_path": "F:\\Uku\\胜季\\128_item_161549463\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774310421660cec7231233fb09ac28d2716d761f0ab31fd554', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324080020wwZA0fy2JL5uoNd7efpC"
+  },
+  {
+    "timestamp": "2026-03-24 08:02:26",
+    "product_name": "129_item_161549218",
+    "json_path": "F:\\Uku\\胜季\\129_item_161549218\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743105471258927e9e6092a7bad85bb8d12dc53808b97c2a6', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324080226TeX0wJCM9CcgJKtfV3ms"
+  },
+  {
+    "timestamp": "2026-03-24 08:04:28",
+    "product_name": "130_item_161549190",
+    "json_path": "F:\\Uku\\胜季\\130_item_161549190\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743106690822205390225fb9fc3a73f08f8b97bd20529204e', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324080428S41DweL9ZilghIlJHjkH"
+  },
+  {
+    "timestamp": "2026-03-24 08:06:40",
+    "product_name": "131_item_161549015",
+    "json_path": "F:\\Uku\\胜季\\131_item_161549015\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774310801738f1d695eca3dfe97a619875923d1ba684194c95', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324080640YIPrsQRLp2al1URj1OOO"
+  },
+  {
+    "timestamp": "2026-03-24 08:08:43",
+    "product_name": "132_item_161549004",
+    "json_path": "F:\\Uku\\胜季\\132_item_161549004\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774310924653ac0bcbc752110fbf2c27fa1f8ec822a948e1cc', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324080843ma8My2QIDCUh6nwPk2ry"
+  },
+  {
+    "timestamp": "2026-03-24 08:10:46",
+    "product_name": "133_item_161548976",
+    "json_path": "F:\\Uku\\胜季\\133_item_161548976\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177431104749910d0a5a24b569280b1f19b75cda1de37795b28', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324081046qzEYME3ThsWMfrAAhduT"
+  },
+  {
+    "timestamp": "2026-03-24 08:12:49",
+    "product_name": "134_item_161548846",
+    "json_path": "F:\\Uku\\胜季\\134_item_161548846\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774311170527be1165b3464d7873d589895ee39c575525d433', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603240812499Oak5JDQiE1W45cQUYfo"
+  },
+  {
+    "timestamp": "2026-03-24 08:14:53",
+    "product_name": "135_item_161548321",
+    "json_path": "F:\\Uku\\胜季\\135_item_161548321\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743112941926cacdbb323ed1672e3f8caec678da1111932dc', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603240814536tYyZ6mR6wfmGm9qSo33"
+  },
+  {
+    "timestamp": "2026-03-24 08:16:54",
+    "product_name": "136_item_161548306",
+    "json_path": "F:\\Uku\\胜季\\136_item_161548306\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774311415444abef7db0e51ae42a75ef9551e31b2ffa7d5f66', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324081654PAqjh79pg1dlVapLfnIh"
+  },
+  {
+    "timestamp": "2026-03-24 08:18:57",
+    "product_name": "137_item_161548257",
+    "json_path": "F:\\Uku\\胜季\\137_item_161548257\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774311538264990e95037dc0613d8d2aeb1d80253beca46815', 'param': '', 'type': 'TooManyRequests'}}, request_id: 2026032408185736bLo0CfqAAUOUfl9eP6"
+  },
+  {
+    "timestamp": "2026-03-24 08:20:59",
+    "product_name": "138_item_161548253",
+    "json_path": "F:\\Uku\\胜季\\138_item_161548253\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743116605604d1a7bd4cdfcf1811296cf68db8d43d8c1ca34', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324082059tBEbgdLvSnoG0QJAkKFP"
+  },
+  {
+    "timestamp": "2026-03-24 08:23:03",
+    "product_name": "139_item_161548221",
+    "json_path": "F:\\Uku\\胜季\\139_item_161548221\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774311783934acee86da855213be76e210d2864f7743caf4e0', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324082303DvQOvBLq6f22jJhG99EO"
+  },
+  {
+    "timestamp": "2026-03-24 08:25:06",
+    "product_name": "140_item_161548173",
+    "json_path": "F:\\Uku\\胜季\\140_item_161548173\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774311907087f74590442eab0123ecdd9df6ba66d3a9938410', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603240825064tOk2tToef4mEw47Uf49"
+  },
+  {
+    "timestamp": "2026-03-24 08:27:10",
+    "product_name": "141_item_161548147",
+    "json_path": "F:\\Uku\\胜季\\141_item_161548147\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177431203146951482108684de07484f06ebb12145571b2b7e7', 'param': '', 'type': 'TooManyRequests'}}, request_id: 2026032408271053jDzcYCoivaCYgD1Ol6"
+  },
+  {
+    "timestamp": "2026-03-24 08:29:14",
+    "product_name": "142_item_161548070",
+    "json_path": "F:\\Uku\\胜季\\142_item_161548070\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743121555980eb29e97ad0523dda982cd04f7f8dc4c12b194', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324082914tlafg0zdSMpajkQWxnmr"
+  },
+  {
+    "timestamp": "2026-03-24 08:31:17",
+    "product_name": "143_item_161548062",
+    "json_path": "F:\\Uku\\胜季\\143_item_161548062\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774312278740357cd97c1d0444c790dc8f01c18238dd6b05cb', 'param': '', 'type': 'TooManyRequests'}}, request_id: 202603240831174xdoKT8TgriAIMRS0ycJ"
+  },
+  {
+    "timestamp": "2026-03-24 08:33:20",
+    "product_name": "144_item_161547533",
+    "json_path": "F:\\Uku\\胜季\\144_item_161547533\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774312401325fa5814168e97ad4816750fa0c64a477ca8fb8c', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324083320QdKP728nPG3o0kP4o3AL"
+  },
+  {
+    "timestamp": "2026-03-24 08:35:22",
+    "product_name": "145_item_161547491",
+    "json_path": "F:\\Uku\\胜季\\145_item_161547491\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743125238117dc2a4feb4dcf772dd9b0c45c4454bcccb00be', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324083522e2gW7PYHIN4X14beFQUV"
+  },
+  {
+    "timestamp": "2026-03-24 08:37:24",
+    "product_name": "146_item_161547449",
+    "json_path": "F:\\Uku\\胜季\\146_item_161547449\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774312645708c7b464f683e40de4b8ee812b0c1dee277aef57', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324083724RXhcm1jCqaUADicwNeXI"
+  },
+  {
+    "timestamp": "2026-03-24 08:39:27",
+    "product_name": "147_item_161547316",
+    "json_path": "F:\\Uku\\胜季\\147_item_161547316\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774312768517cbd608eb618c2fca09597db97bb64e5311afd9', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324083927OH7kAaJUAA56JgGQXrp2"
+  },
+  {
+    "timestamp": "2026-03-24 08:41:29",
+    "product_name": "148_item_161546989",
+    "json_path": "F:\\Uku\\胜季\\148_item_161546989\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 02177431289065986d3e85906127e812be821d5077b2d61687f7d', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324084129ku5d5D4G75FJhJ5dERH4"
+  },
+  {
+    "timestamp": "2026-03-24 08:43:32",
+    "product_name": "149_item_161546890",
+    "json_path": "F:\\Uku\\胜季\\149_item_161546890\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743130128561fd265a4e2c1482f666194d4df1ffdb351b330', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324084331TqGtWgqpVXfrOX008vC3"
+  },
+  {
+    "timestamp": "2026-03-24 08:45:35",
+    "product_name": "150_item_161546881",
+    "json_path": "F:\\Uku\\胜季\\150_item_161546881\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774313135837fcaf69e354b9959077c8dee8e8ff31e02d9e42', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324084534HuvmqYfUv6NwomlOOC5C"
+  },
+  {
+    "timestamp": "2026-03-24 08:47:37",
+    "product_name": "151_item_161513257",
+    "json_path": "F:\\Uku\\胜季\\151_item_161513257\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774313258204b708cc798e79809ada0fe936498380f8751d21', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324084737N7MEnS3P4Xy4JKxIoWRz"
+  },
+  {
+    "timestamp": "2026-03-24 08:49:40",
+    "product_name": "152_item_161513244",
+    "json_path": "F:\\Uku\\胜季\\152_item_161513244\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 0217743133813255f58b4b9fafb5c5ad2de0705d9b0095d1fa7d4', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324084940jEO2Y5mAoVARTaBnBpYn"
+  },
+  {
+    "timestamp": "2026-03-24 08:51:43",
+    "product_name": "153_item_161513215",
+    "json_path": "F:\\Uku\\胜季\\153_item_161513215\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "标题生成失败: API调用失败: Error code: 429 - {'error': {'code': 'SetLimitExceeded', 'message': 'Your account [2121467862] has reached the set inference limit for the [doubao-seed-2-0-mini] model, and the model service has been paused. To continue using this model, please visit the Model Activation page to adjust or close the \"Safe Experience Mode\". Request id: 021774313504017be1165b3464d7873d589895ee39c5755ad4e91', 'param': '', 'type': 'TooManyRequests'}}, request_id: 20260324085143OGoDmU9CawOZ73Itq5wI"
+  },
+  {
+    "timestamp": "2026-03-24 10:11:34",
+    "product_name": "107_item_161608612",
+    "json_path": "F:\\Uku\\胜季\\107_item_161608612\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Page.goto: Target page, context or browser has been closed"
+  },
+  {
+    "timestamp": "2026-03-24 10:40:27",
+    "product_name": "107_item_161608612",
+    "json_path": "F:\\Uku\\胜季\\107_item_161608612\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 11:52:22",
+    "product_name": "108_item_161608593",
+    "json_path": "F:\\Uku\\胜季\\108_item_161608593\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 12:03:58",
+    "product_name": "111_item_161607357",
+    "json_path": "F:\\Uku\\胜季\\111_item_161607357\\info.json",
+    "success": true,
+    "title": "高街暗黑修身微喇牛仔裤男春秋新款微弹直筒裤ins拼接个性百搭",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 12:06:11",
+    "product_name": "112_item_161607339",
+    "json_path": "F:\\Uku\\胜季\\112_item_161607339\\info.json",
+    "success": true,
+    "title": "春季新款修身直筒牛仔裤男 高街暗黑拼接设计微喇裤脚显瘦百搭",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 12:08:16",
+    "product_name": "113_item_161607293",
+    "json_path": "F:\\Uku\\胜季\\113_item_161607293\\info.json",
+    "success": true,
+    "title": "美式高街暗黑风直筒牛仔裤男春季新款铆钉宽松显瘦百搭ins潮",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 12:51:36",
+    "product_name": "114_item_161607286",
+    "json_path": "F:\\Uku\\胜季\\114_item_161607286\\info.json",
+    "success": true,
+    "title": "春季新款直筒牛仔裤男宽松高街铆钉设计暗黑风百搭显瘦休闲裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 12:53:44",
+    "product_name": "115_item_161607248",
+    "json_path": "F:\\Uku\\胜季\\115_item_161607248\\info.json",
+    "success": true,
+    "title": "春季新款高街直筒牛仔裤男宽松冰丝莱赛尔透气百搭休闲裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 12:55:53",
+    "product_name": "116_item_161607223",
+    "json_path": "F:\\Uku\\胜季\\116_item_161607223\\info.json",
+    "success": true,
+    "title": "美式高街宽松直筒冰丝牛仔裤男春季新款凉感透气舒适休闲百搭神裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 12:58:03",
+    "product_name": "117_item_161607214",
+    "json_path": "F:\\Uku\\胜季\\117_item_161607214\\info.json",
+    "success": true,
+    "title": "春季新款宽松直筒牛仔裤男 冰丝莱赛尔面料高街ins风休闲裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:01:04",
+    "product_name": "118_item_161607203",
+    "json_path": "F:\\Uku\\胜季\\118_item_161607203\\info.json",
+    "success": true,
+    "title": "美式ins高街宽松直筒牛仔裤男冰丝莱赛尔面料春季新款百搭休闲裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:03:12",
+    "product_name": "119_item_161606903",
+    "json_path": "F:\\Uku\\胜季\\119_item_161606903\\info.json",
+    "success": true,
+    "title": "冰丝凉感牛仔裤男春季新款宽松直筒高街印花透气舒适休闲裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:08:07",
+    "product_name": "120_item_161606893",
+    "json_path": "F:\\Uku\\胜季\\120_item_161606893\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 13:13:04",
+    "product_name": "121_item_161606869",
+    "json_path": "F:\\Uku\\胜季\\121_item_161606869\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 13:18:03",
+    "product_name": "122_item_161606864",
+    "json_path": "F:\\Uku\\胜季\\122_item_161606864\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 13:20:01",
+    "product_name": "123_item_161549670",
+    "json_path": "F:\\Uku\\胜季\\123_item_161549670\\info.json",
+    "success": true,
+    "title": "春季新款直筒五分裤男高弹棉休闲短裤美式ins刺绣小花宽松百搭",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:21:59",
+    "product_name": "124_item_161549621",
+    "json_path": "F:\\Uku\\胜季\\124_item_161549621\\info.json",
+    "success": true,
+    "title": "美式ins高街刺绣小花五分裤男直筒裤型高弹力全松紧腰舒适百搭",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:23:58",
+    "product_name": "125_item_161549579",
+    "json_path": "F:\\Uku\\胜季\\125_item_161549579\\info.json",
+    "success": true,
+    "title": "美式ins高街刺绣小花直筒五分裤男夏季宽松透气全松紧腰休闲短裤",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:25:56",
+    "product_name": "126_item_161549524",
+    "json_path": "F:\\Uku\\胜季\\126_item_161549524\\info.json",
+    "success": true,
+    "title": "美式高街直筒五分裤男 刺绣小花休闲短裤 高弹全松紧腰春夏款",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:27:54",
+    "product_name": "127_item_161549484",
+    "json_path": "F:\\Uku\\胜季\\127_item_161549484\\info.json",
+    "success": true,
+    "title": "美式ins高街刺绣小花五分短裤男直筒裤高弹棉质休闲裤春季新款",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:29:46",
+    "product_name": "128_item_161549463",
+    "json_path": "F:\\Uku\\胜季\\128_item_161549463\\info.json",
+    "success": true,
+    "title": "美式高街刺绣五分短裤男直筒宽松高弹力春季休闲裤潮酷百搭",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:31:45",
+    "product_name": "129_item_161549218",
+    "json_path": "F:\\Uku\\胜季\\129_item_161549218\\info.json",
+    "success": true,
+    "title": "春季新款高弹直筒五分裤男 美式ins刺绣小花休闲短裤宽松百搭",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:36:21",
+    "product_name": "130_item_161549190",
+    "json_path": "F:\\Uku\\胜季\\130_item_161549190\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 13:38:20",
+    "product_name": "131_item_161549015",
+    "json_path": "F:\\Uku\\胜季\\131_item_161549015\\info.json",
+    "success": true,
+    "title": "春季新款高弹直筒休闲裤男五分短裤ins风刺绣小花宽松百搭显瘦",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:40:12",
+    "product_name": "132_item_161549004",
+    "json_path": "F:\\Uku\\胜季\\132_item_161549004\\info.json",
+    "success": true,
+    "title": "美式ins高街刺绣小花直筒休闲裤男春季新款高弹五分裤宽松百搭",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:42:07",
+    "product_name": "133_item_161548976",
+    "json_path": "F:\\Uku\\胜季\\133_item_161548976\\info.json",
+    "success": true,
+    "title": "春季美式ins高街刺绣小花休闲短裤男 直筒五分裤高弹力宽松舒适",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:44:09",
+    "product_name": "134_item_161548846",
+    "json_path": "F:\\Uku\\胜季\\134_item_161548846\\info.json",
+    "success": true,
+    "title": "高弹直筒休闲裤男五分裤美式ins刺绣小花春季新款宽松百搭短裤",
+    "price": 85.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:46:25",
+    "product_name": "135_item_161548321",
+    "json_path": "F:\\Uku\\胜季\\135_item_161548321\\info.json",
+    "success": true,
+    "title": "春季美式高街直筒五分裤男 宽松微弹暗黑民族风百搭休闲短裤",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:48:41",
+    "product_name": "136_item_161548306",
+    "json_path": "F:\\Uku\\胜季\\136_item_161548306\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒五分裤男春季新款微弹休闲短裤潮",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:53:52",
+    "product_name": "137_item_161548257",
+    "json_path": "F:\\Uku\\胜季\\137_item_161548257\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 13:56:21",
+    "product_name": "138_item_161548253",
+    "json_path": "F:\\Uku\\胜季\\138_item_161548253\\info.json",
+    "success": true,
+    "title": "高街直筒五分裤男潮ins暗黑宽松民族风短裤微弹中腰春季新款",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 13:58:37",
+    "product_name": "139_item_161548221",
+    "json_path": "F:\\Uku\\胜季\\139_item_161548221\\info.json",
+    "success": true,
+    "title": "美式高街暗黑风直筒五分裤男潮酷宽松民族风短裤夏季薄款微弹",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:00:54",
+    "product_name": "140_item_161548173",
+    "json_path": "F:\\Uku\\胜季\\140_item_161548173\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑宽松直筒五分裤男 微弹休闲短裤春季新款潮流百搭",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:03:10",
+    "product_name": "141_item_161548147",
+    "json_path": "F:\\Uku\\胜季\\141_item_161548147\\info.json",
+    "success": true,
+    "title": "春季美式ins高街暗黑风直筒五分短裤男 微弹宽松休闲裤潮流百搭",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:05:28",
+    "product_name": "142_item_161548070",
+    "json_path": "F:\\Uku\\胜季\\142_item_161548070\\info.json",
+    "success": true,
+    "title": "美式ins高街暗黑直筒五分裤男 微弹宽松休闲短裤春季新款潮",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:07:45",
+    "product_name": "143_item_161548062",
+    "json_path": "F:\\Uku\\胜季\\143_item_161548062\\info.json",
+    "success": true,
+    "title": "美式高街暗黑宽松直筒五分裤男 微弹休闲短裤春季新款潮酷百搭",
+    "price": 94.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:12:33",
+    "product_name": "144_item_161547533",
+    "json_path": "F:\\Uku\\胜季\\144_item_161547533\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 14:14:37",
+    "product_name": "145_item_161547491",
+    "json_path": "F:\\Uku\\胜季\\145_item_161547491\\info.json",
+    "success": true,
+    "title": "春季新款高街暗黑风直筒牛仔工装裤男 微弹阔腿五分裤潮酷百搭",
+    "price": 115.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:19:24",
+    "product_name": "146_item_161547449",
+    "json_path": "F:\\Uku\\胜季\\146_item_161547449\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 14:21:33",
+    "product_name": "147_item_161547316",
+    "json_path": "F:\\Uku\\胜季\\147_item_161547316\\info.json",
+    "success": true,
+    "title": "春季新款宽松牛仔裤男冰丝凉感透气高街ins风百搭休闲裤男",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 14:23:40",
+    "product_name": "148_item_161546989",
+    "json_path": "F:\\Uku\\胜季\\148_item_161546989\\info.json",
+    "success": true,
+    "title": "冰丝凉感牛仔裤男春季新款宽松高街ins风透气舒适百搭休闲裤",
+    "price": 145.0,
+    "error": ""
   }
 ]

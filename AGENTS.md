@@ -11,13 +11,17 @@
 3. Before finishing any edit that touches Chinese strings, verify:
    - file encoding is `UTF-8`
    - file has no BOM
-   - no newly introduced `??`, `???`, or obvious garbled Chinese remains
+   - no newly introduced repeated question marks or obvious garbled Chinese remains
 4. Do not claim a fix is complete until the file is re-read from disk and checked.
 5. For scraper/log text, preserve readable Chinese in:
    - logs
    - regex literals containing Chinese words
    - comments
    - exception messages
+6. This repository has had repeated corruption where Chinese UI text was overwritten with question marks. Treat that as a release-blocking defect:
+   - do not bulk-rewrite Chinese-heavy files through shell text replacement unless the file is re-opened and checked after write
+   - prefer precise patches for Vue/Python/JSON files containing Chinese
+   - if a file shows any question-mark corruption after an edit, keep fixing before doing anything else
 
 ## Required Verification
 
@@ -25,7 +29,7 @@ After editing files with Chinese text, run all of the following:
 
 1. Encoding check
 2. BOM check
-3. Search for `??`, `???`, and common mojibake in edited files
+3. Search for repeated question marks and common mojibake in edited files
 4. Syntax check if the file is code
 
 ## Response Rule

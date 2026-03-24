@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Douyin Uploader System", lifespan=lifespan)
+app = FastAPI(title="森畔货盘中台", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -114,7 +114,7 @@ class DailyLogSaveRequest(BaseModel):
 
 
 class WorkBoardConfigRequest(BaseModel):
-    title: str = "今日工作看板"
+    title: str = "森畔货盘中台"
     subtitle: str = ""
     todoItems: List[Dict[str, Any]] = []
     sections: List[Dict[str, Any]] = []
@@ -337,8 +337,8 @@ async def get_work_board():
     from database import ConfigDAO
 
     default_value = {
-        "title": "今日工作看板",
-        "subtitle": "把每天必须完成的工作固定展示在顶部。",
+        "title": "森畔货盘中台",
+        "subtitle": "每日运营看板与待办事项总览。",
         "todoItems": [
             {"id": "todo-1", "text": "检查采集异常和告警", "done": False},
             {"id": "todo-2", "text": "处理待上传商品", "done": False},
@@ -1966,6 +1966,8 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                         except Exception as e:
                                             log_msg(f"保存偏移配置失败: {e}")
                                             log_msg("跳过当前任务，继续处理后续链接")
+                                else:
+                                    log_msg(f"采集失败，已跳过当前商品: {result.get('error') or url}")
 
                                 time.sleep(0.2)
                             
@@ -2559,13 +2561,69 @@ def run_upload_worker():
                 return
             upload_status["logs"].append({
                 "time": time.strftime("%H:%M:%S"),
-                "message": message
+                "message": message,
             })
             upload_status["logs"] = upload_status["logs"][-200:]
             schedule_upload_status_broadcast()
 
-        initial_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
-        uploader = ProductUploader(debug_mode=('--debug' in sys.argv), auto_publish=initial_auto_publish)
+        def _has_valid_fabric_entries(fabric_value) -> bool:
+            if not isinstance(fabric_value, list) or not fabric_value:
+                return False
+            for item in fabric_value:
+                if isinstance(item, dict):
+                    name = str(item.get("name") or "").strip()
+                    percent = str(item.get("percent") or "").strip()
+                    if name or percent:
+                        return True
+                elif str(item).strip():
+                    return True
+            return False
+
+        def validate_product_required_fields(json_path: str):
+            try:
+                with open(json_path, "r", encoding="utf-8") as f:
+                    payload = json.load(f)
+            except Exception as exc:
+                return False, f"读取商品信息失败: {exc}"
+
+            if not isinstance(payload, dict):
+                return False, "颜色图缺失，商品信息格式无效"
+
+            dom = payload.get("dom") if isinstance(payload.get("dom"), dict) else {}
+            color_options = dom.get("color_options") or payload.get("color_options") or []
+            if not isinstance(color_options, list) or not color_options:
+                return False, "颜色图缺失，color_options 不存在或为空"
+
+            invalid_items = []
+            for index, item in enumerate(color_options, start=1):
+                if not isinstance(item, dict):
+                    invalid_items.append(f"第{index}项")
+                    continue
+
+                image_value = (
+                    item.get("image")
+                    or item.get("path")
+                    or item.get("image_path")
+                    or item.get("img")
+                    or item.get("url")
+                    or ""
+                )
+                if not str(image_value).strip():
+                    invalid_items.append(item.get("name") or item.get("color") or f"第{index}项")
+
+            if len(invalid_items) == len(color_options):
+                return False, f"颜色图缺失，color_options 未采集到图片: {', '.join(invalid_items[:5])}"
+
+            fabric = payload.get("fabric")
+            if not _has_valid_fabric_entries(fabric):
+                dom_fabric = dom.get("fabric")
+                if not _has_valid_fabric_entries(dom_fabric):
+                    return False, "面料信息缺失，fabric 不存在或为空"
+
+            return True, ""
+
+        initial_auto_publish = config_manager.get("upload.auto_publish", config_manager.get("auto_publish", False))
+        uploader = ProductUploader(debug_mode=("--debug" in sys.argv), auto_publish=initial_auto_publish)
         uploader.runtime_logger = append_upload_log
 
         browser = None
@@ -2601,24 +2659,33 @@ def run_upload_worker():
                     continue
 
                 idle_since = None
-                folder_path = task['folder_path']
-                task_id = task['task_id']
+                folder_path = task["folder_path"]
+                task_id = task["task_id"]
                 append_upload_log(f"开始上传: {folder_path}")
 
                 try:
+                    json_path = os.path.join(folder_path, "info.json")
+                    is_valid, validation_error = validate_product_required_fields(json_path)
+                    if not is_valid:
+                        manager.mark_failed(task_id, validation_error)
+                        append_upload_log(f"上传失败: {folder_path}, error: {validation_error}")
+                        time.sleep(2)
+                        continue
+
                     async def do_upload():
                         nonlocal browser
                         nonlocal browser_headless
                         from database import load_price_strategy_snapshot
-                        current_cookie_str = config_manager.get('cookies', '') or ''
-                        current_headless = config_manager.get('upload.headless', config_manager.get('upload_headless', False))
-                        current_auto_publish = config_manager.get('upload.auto_publish', config_manager.get('auto_publish', False))
-                        current_strategy = load_price_strategy_snapshot(task.get('price_strategy_snapshot'))
+
+                        current_cookie_str = config_manager.get("cookies", "") or ""
+                        current_headless = config_manager.get("upload.headless", config_manager.get("upload_headless", False))
+                        current_auto_publish = config_manager.get("upload.auto_publish", config_manager.get("auto_publish", False))
+                        current_strategy = load_price_strategy_snapshot(task.get("price_strategy_snapshot"))
                         uploader.auto_publish = current_auto_publish
                         uploader.price_strategy = current_strategy
-                        uploader.price_strategy_id = task.get('price_strategy_id')
-                        uploader.price_strategy_name = task.get('price_strategy_name', '')
-    
+                        uploader.price_strategy_id = task.get("price_strategy_id")
+                        uploader.price_strategy_name = task.get("price_strategy_name", "")
+
                         if browser is not None and browser_headless is not None and browser_headless != current_headless:
                             append_upload_log(f"检测到无头配置变更，重建浏览器: {browser_headless} -> {current_headless}")
                             try:
@@ -2627,11 +2694,11 @@ def run_upload_worker():
                                 pass
                             browser = None
                             browser_headless = None
-    
+
                         if browser is not None:
                             browser.logger = append_upload_log
                             try:
-                                await browser.page.evaluate('1')
+                                await browser.page.evaluate("1")
                             except Exception as health_err:
                                 append_upload_log(f"浏览器健康检查失败: {health_err}")
                                 old_browser = browser
@@ -2641,7 +2708,7 @@ def run_upload_worker():
                                     await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
                                 except Exception as close_err:
                                     append_upload_log(f"关闭异常浏览器失败: {close_err}")
-    
+
                         if browser is None:
                             browser = DouyinBrowser(headless=current_headless, logger=append_upload_log)
                             await browser.__aenter__()
@@ -2654,12 +2721,11 @@ def run_upload_worker():
                             append_upload_log("正在打开上传页面")
                             await browser.goto(uploader.upload_url)
                             await browser.wait_for_load_state()
-                            page_wait_ms = config_manager.get('upload.page_load_wait_ms', 5000)
+                            page_wait_ms = config_manager.get("upload.page_load_wait_ms", 5000)
                             append_upload_log(f"等待页面稳定 ({page_wait_ms}ms)")
-    
-                        json_path = os.path.join(folder_path, 'info.json')
+
                         result = await uploader.upload_single_product(json_path, browser)
-    
+
                         try:
                             browser = await handle_browser_after_upload_result(
                                 browser,
@@ -2667,22 +2733,22 @@ def run_upload_worker():
                                 auto_publish=current_auto_publish,
                                 headless=current_headless,
                                 cookie_str=current_cookie_str,
-                                log_prefix='[Upload Worker] ',
+                                log_prefix="[Upload Worker] ",
                                 recreate_after_close=False,
                             )
                             if browser is not None:
                                 browser.logger = append_upload_log
                             else:
                                 browser_headless = None
-                        except Exception as e:
-                            append_upload_log(f"发布后浏览器处理失败: {e}")
+                        except Exception as exc:
+                            append_upload_log(f"发布后浏览器处理失败: {exc}")
                         return result
-    
+
                     result = asyncio.run(do_upload())
-    
-                    if result.get('success'):
-                        if result.get('pending'):
-                            manager.mark_completed(task_id)
+
+                    if result.get("success"):
+                        manager.mark_completed(task_id)
+                        if result.get("pending"):
                             append_upload_log(f"商品处于待手动发布状态: {folder_path}")
                             append_upload_log(f"已标记完成: {folder_path}")
                             if browser is not None:
@@ -2693,11 +2759,10 @@ def run_upload_worker():
                                 browser = None
                                 browser_headless = None
                         else:
-                            manager.mark_completed(task_id)
                             append_upload_log(f"上传成功: {folder_path}")
                             append_upload_log(f"已完成任务: {folder_path}")
                     else:
-                        error_msg = result.get('error', 'Unknown error')
+                        error_msg = result.get("error", "Unknown error")
                         manager.mark_failed(task_id, error_msg)
                         append_upload_log(f"上传失败: {folder_path}, error: {error_msg}")
                         if browser is not None:
@@ -2708,9 +2773,9 @@ def run_upload_worker():
                             browser = None
                             browser_headless = None
 
-                except Exception as e:
-                    manager.mark_failed(task_id, str(e))
-                    append_upload_log(f"上传失败: {folder_path}, error: {e}")
+                except Exception as exc:
+                    manager.mark_failed(task_id, str(exc))
+                    append_upload_log(f"上传失败: {folder_path}, error: {exc}")
                     if browser is not None:
                         try:
                             asyncio.run(browser.__aexit__(None, None, None))
@@ -2738,10 +2803,10 @@ def run_upload_worker():
             except Exception:
                 pass
 
-    except Exception as e:
+    except Exception as exc:
         upload_status["logs"].append({
             "time": time.strftime("%H:%M:%S"),
-            "message": f"Upload Worker 致命异常: {e}"
+            "message": f"Upload Worker 致命异常: {exc}",
         })
 
 @app.post("/api/task-queue/start-worker")

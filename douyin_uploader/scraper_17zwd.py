@@ -161,6 +161,20 @@ def parse_fabric_components(raw_text: str) -> tuple[List[Dict[str, str]], Option
             "parsed": cleaned_entries,
         }
     return cleaned_entries, warning
+
+
+def has_valid_fabric_entries(fabric_value: Any) -> bool:
+    if not isinstance(fabric_value, list) or not fabric_value:
+        return False
+    for item in fabric_value:
+        if isinstance(item, dict):
+            name = str(item.get("name") or "").strip()
+            percent = str(item.get("percent") or "").strip()
+            if name or percent:
+                return True
+        elif str(item).strip():
+            return True
+    return False
 def load_scraper_config() -> dict:
     if not os.path.exists(SCRAPER_CONFIG_FILE):
         return {
@@ -1812,6 +1826,36 @@ class Scraper17zwd:
                         "parsed": fabric_warning.get("parsed", fabric_parts),
                     },
                 )
+            if not has_valid_fabric_entries(fabric_parts):
+                current_item_id = extract_numeric_item_id_from_url(url)
+                current_sku = product_info.get("sku", "") or dom_data.get("sku", "")
+                current_title = product_info.get("title", "") or dom_data.get("title", "")
+                warning_message = "面料信息缺失，已跳过当前商品"
+                self._emit_warning(
+                    "fabric_missing",
+                    warning_message,
+                    {
+                        "item_id": current_item_id,
+                        "sku": current_sku,
+                        "url": url,
+                        "title": current_title,
+                        "folder_path": folder_path,
+                        "raw_text": fabric_raw_text,
+                        "parsed": fabric_parts,
+                    },
+                )
+                try:
+                    ScrapeLogDAO.log(
+                        item_id=current_item_id or extract_name_from_url(url),
+                        url=url,
+                        status='failed',
+                        folder_path=folder_path,
+                        error=warning_message
+                    )
+                except Exception as log_error:
+                    self.logger(f"保存采集失败日志失败: {log_error}")
+                result["error"] = warning_message
+                return result
             self.logger("start OCR extraction for main images")
             ocr_text_map = {}
             if not pytesseract or not Image:

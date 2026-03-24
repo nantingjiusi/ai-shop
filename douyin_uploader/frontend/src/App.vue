@@ -54,14 +54,14 @@ onUnmounted(() => {
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-3">
                 <div class="brand-mark">
-                  <div class="brand-mark__chip">抖</div>
+                  <div class="brand-mark__chip">森</div>
                   <div class="brand-mark__text">
-                    <span class="brand-mark__title">AI SHOP</span>
-                    <span class="brand-mark__sub">DOUYIN UPLOADER</span>
+                    <span class="brand-mark__title">森畔货盘中台</span>
+                    <span class="brand-mark__sub">SENPAN MERCH CENTER</span>
                   </div>
                 </div>
                 <div>
-                  <h1 class="text-2xl font-bold">抖音小店自动上架系统</h1>
+                  <h1 class="text-2xl font-bold">森畔货盘中台</h1>
                   <p class="text-primary-100 text-sm">基于 17 网数据完成采集、整理和自动上传</p>
                 </div>
               </div>

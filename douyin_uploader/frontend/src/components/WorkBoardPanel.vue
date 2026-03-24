@@ -127,8 +127,8 @@ onMounted(async () => {
         <div class="todo-card__header">
           <div>
             <p class="todo-card__eyebrow">每日 Todo</p>
-            <h2 class="todo-card__title">{{ boardConfig.title || '今日工作看板' }}</h2>
-            <p class="todo-card__subtitle">{{ boardConfig.subtitle || '把每天必须完成的工作固定展示在左侧。' }}</p>
+            <h2 class="todo-card__title">{{ boardConfig.title || '森畔货盘中台' }}</h2>
+            <p class="todo-card__subtitle">{{ boardConfig.subtitle || '每日运营看板与待办事项总览。' }}</p>
           </div>
           <button class="todo-card__refresh" :disabled="loading" @click="loadDashboard">
             {{ loading ? '刷新中...' : '刷新数据' }}

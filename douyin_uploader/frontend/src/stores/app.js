@@ -8,8 +8,8 @@ const api = axios.create({
 
 function createDefaultBoardConfig() {
   return {
-    title: '今日工作看板',
-    subtitle: '把每天必须完成的工作固定展示在顶部。',
+    title: '森畔货盘中台',
+    subtitle: '每日运营看板与待办事项总览。',
     todoItems: [
       { id: 'todo-1', text: '检查采集异常和告警', done: false },
       { id: 'todo-2', text: '处理待上传商品', done: false },

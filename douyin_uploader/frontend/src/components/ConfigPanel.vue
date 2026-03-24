@@ -36,6 +36,10 @@ const keepBrowserOpenAfterPublish = ref(false)
 const keepBrowserOpenOnFailure = ref(true)
 const defaultPantsTypeFallback = ref('直筒裤')
 const pantsTypeMappings = ref([{ key: '', value: '' }])
+const maxMainImages = ref(10)
+const maxDetailImages = ref(20)
+const uploadRetryTimes = ref(3)
+const uploadDelayBetweenItems = ref(3000)
 
 function getCookiePreview(value) {
   if (!value) return ''
@@ -278,6 +282,22 @@ async function saveUploadConfig() {
   }
 }
 
+async function saveLimitConfig() {
+  saving.value = true
+  try {
+    await store.updateConfig('images.max_main', parseInt(maxMainImages.value, 10))
+    await store.updateConfig('images.max_detail', parseInt(maxDetailImages.value, 10))
+    await store.updateConfig('upload.retry_times', parseInt(uploadRetryTimes.value, 10))
+    await store.updateConfig('upload.delay_between_items', parseInt(uploadDelayBetweenItems.value, 10))
+    await loadConfig()
+    alert('数量限制保存成功')
+  } catch (e) {
+    alert(`数量限制保存失败: ${e.message}`)
+  } finally {
+    saving.value = false
+  }
+}
+
 onMounted(async () => {
   await Promise.all([
     loadConfig(),
@@ -487,23 +507,26 @@ onMounted(async () => {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">主图数量限制</label>
-            <input :value="store.config.images?.max_main || 10" @change="store.updateConfig('images.max_main', parseInt($event.target.value, 10))" type="number" min="1" max="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+            <input v-model="maxMainImages" type="number" min="1" max="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">详情图数量限制</label>
-            <input :value="store.config.images?.max_detail || 20" @change="store.updateConfig('images.max_detail', parseInt($event.target.value, 10))" type="number" min="1" max="20" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+            <input v-model="maxDetailImages" type="number" min="1" max="20" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">上传重试次数</label>
-            <input :value="store.config.upload?.retry_times || 3" @change="store.updateConfig('upload.retry_times', parseInt($event.target.value, 10))" type="number" min="1" max="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+            <input v-model="uploadRetryTimes" type="number" min="1" max="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">商品间隔时间 (ms)</label>
-            <input :value="store.config.upload?.delay_between_items || 3000" @change="store.updateConfig('upload.delay_between_items', parseInt($event.target.value, 10))" type="number" min="1000" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+            <input v-model="uploadDelayBetweenItems" type="number" min="1000" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
           </div>
         </div>
+        <button @click="saveLimitConfig" :disabled="saving" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
+          {{ saving ? '保存中...' : '保存数量限制' }}
+        </button>
       </div>
     </div>
   </div>
