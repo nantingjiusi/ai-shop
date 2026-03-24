@@ -417,7 +417,15 @@ function toggleExportPanelCollapsed() {
         <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
           <template #header>
             <div class="flex items-start justify-between gap-4">
-              <NThing title="商品采集" description="支持链接采集与文件轮询，结果自动接入上传队列。" />
+<!--              <NThing title="商品采集" description="支持链接采集与文件轮询，结果自动接入上传队列。" />-->
+              <NThing>
+                <template #header>
+                  <div class="text-2xl font-semibold text-slate-900">商品采集</div>
+                </template>
+                <template #description>
+                  <div class="text-sm text-slate-500">支持链接采集与文件轮询，结果自动接入上传队列。</div>
+                </template>
+              </NThing>
               <NSpace size="small" align="center" wrap>
                 <NTag v-if="isRunning" type="success" round size="small">
                   {{ scrapeMode === 'file' ? '轮询中' : '采集中' }}
@@ -570,7 +578,7 @@ function toggleExportPanelCollapsed() {
           <div class="min-w-0">
             <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
               <template #header>
-                <NThing title="采集日志" description="空闲和运行中都保持同样高度，便于对比查看。" />
+                <NThing title="采集日志" description="商品采集日志" />
               </template>
               <div class="rounded-2xl bg-slate-950 p-4 text-sm text-slate-100" style="height: 24rem; overflow-y: auto;">
                 <NEmpty
@@ -591,7 +599,7 @@ function toggleExportPanelCollapsed() {
           <div class="min-w-0">
             <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
               <template #header>
-                <NThing title="上传日志" description="与采集日志保持一致高度，单独滚动，不互相影响。" />
+                <NThing title="上传日志" description="商品自动上传日志" />
               </template>
               <div class="rounded-2xl bg-slate-950 p-4 text-sm text-slate-100" style="height: 24rem; overflow-y: auto;">
                 <NEmpty

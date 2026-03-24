@@ -9,7 +9,7 @@ import {
   NInput,
   NModal,
   NSpace,
-  NTag
+  NTag, NThing
 } from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
@@ -116,11 +116,18 @@ async function resetConfig() {
     <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
       <NSpace justify="space-between" align="start" :wrap="true">
         <div>
-          <div class="config-eyebrow">看板配置</div>
-          <div class="config-title">通过摘要卡管理看板内容</div>
-          <div class="config-subtitle">
-            先查看当前配置摘要，需要修改时再进入弹窗编辑，避免整页直接铺开表单。
-          </div>
+<!--          <div class="text-2xl font-semibold text-slate-900">看板配置</div>-->
+<!--          <div class="mt-1 text-sm text-slate-500">摘要卡管理看板内容</div>-->
+<!--          <NThing title="看板配置" description="摘要卡管理看板内容" />-->
+
+          <NThing>
+            <template #header>
+              <div class="text-2xl font-semibold text-slate-900">看板配置</div>
+            </template>
+            <template #description>
+              <div class="text-sm text-slate-500">摘要卡管理看板内容。</div>
+            </template>
+          </NThing>
         </div>
         <NButton secondary :loading="saving" @click="resetConfig">恢复默认</NButton>
       </NSpace>

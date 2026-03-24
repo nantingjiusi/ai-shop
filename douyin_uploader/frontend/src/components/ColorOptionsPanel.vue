@@ -175,9 +175,6 @@ async function stopColorOptions() {
       <NGi :span="2">
         <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
           <NThing>
-            <template #avatar>
-              <NAvatar round :size="48" color="#ea580c">色</NAvatar>
-            </template>
             <template #header>
               <div class="text-2xl font-semibold text-slate-900">颜色图专用爬取</div>
             </template>

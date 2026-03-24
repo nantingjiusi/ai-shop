@@ -11,7 +11,7 @@ import {
   NModal,
   NSelect,
   NSpace,
-  NTag,
+  NTag, NThing,
   useDialog,
   useMessage
 } from 'naive-ui'
@@ -356,13 +356,23 @@ onMounted(refreshData)
 
 <template>
   <div class="task-manager-page">
-    <NCard size="small" class="page-card">
+    <NCard  class="page-card">
       <template #header>
         <div class="page-header">
-          <div>
-            <div class="page-kicker">任务队列</div>
-            <h2 class="page-title">待处理与失败任务看板</h2>
-          </div>
+<!--          <div>-->
+<!--            <div class="page-kicker">任务队列</div>-->
+<!--            <h2 class="page-title">任务队列处理</h2>-->
+<!--          </div>-->
+
+
+          <NThing>
+            <template #header>
+              <div class="text-2xl font-semibold text-slate-900">任务队列</div>
+            </template>
+            <template #description>
+              <div class="text-sm text-slate-500">待处理与失败任务看板，管理上传任务队列。</div>
+            </template>
+          </NThing>
           <NSpace :size="8" wrap class="action-toolbar">
             <NButton size="small" :loading="loading" @click="refreshData">刷新</NButton>
             <NButton size="small" secondary @click="showAddDialog = true">批量添加任务</NButton>
@@ -384,34 +394,32 @@ onMounted(refreshData)
       </div>
 
       <div class="content-grid">
-        <NCard title="待处理任务" size="small" class="section-card equal-panel">
+        <NCard title="待处理任务" size="small" class="section-card pending-panel">
           <template #header-extra>
             <NTag size="small" type="warning">{{ pendingTasks.length }} 条</NTag>
           </template>
-          <div class="panel-body">
-            <div class="task-list-panel equal-list-panel">
-              <NEmpty v-if="!pendingTasks.length" description="当前没有待处理任务" />
-              <div v-else class="task-list">
-                <div v-for="task in pendingTasks" :key="task.task_id" class="task-item">
-                  <div class="task-header">
-                    <span class="task-title">{{ taskPrimaryText(task) }}</span>
-                    <NTag size="small" :type="task.status === 'processing' ? 'info' : 'warning'">
-                      {{ task.status === 'processing' ? '处理中' : '待处理' }}
-                    </NTag>
-                  </div>
-                  <div class="task-desc">{{ taskSecondaryText(task) }}</div>
-                  <div class="task-meta">任务ID：{{ task.task_id }}</div>
-                  <div class="task-meta">创建时间：{{ formatTime(task.created_at) }}</div>
-                  <div class="task-actions">
-                    <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条待处理任务')">删除</NButton>
-                  </div>
+          <div class="task-list-panel pending-list-panel">
+            <NEmpty v-if="!pendingTasks.length" description="当前没有待处理任务" />
+            <div v-else class="task-list">
+              <div v-for="task in pendingTasks" :key="task.task_id" class="task-item">
+                <div class="task-header">
+                  <span class="task-title">{{ taskPrimaryText(task) }}</span>
+                  <NTag size="small" :type="task.status === 'processing' ? 'info' : 'warning'">
+                    {{ task.status === 'processing' ? '处理中' : '待处理' }}
+                  </NTag>
+                </div>
+                <div class="task-desc">{{ taskSecondaryText(task) }}</div>
+                <div class="task-meta">任务ID：{{ task.task_id }}</div>
+                <div class="task-meta">创建时间：{{ formatTime(task.created_at) }}</div>
+                <div class="task-actions">
+                  <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条待处理任务')">删除</NButton>
                 </div>
               </div>
             </div>
           </div>
         </NCard>
 
-        <NCard title="失败任务" size="small" class="section-card equal-panel">
+        <NCard title="失败任务" size="small" class="section-card failed-panel">
           <template #header-extra>
             <NSpace :size="8" wrap>
               <NButton size="small" tertiary :loading="loadingFailed" @click="loadFailedTasks">刷新失败任务</NButton>
@@ -419,7 +427,7 @@ onMounted(refreshData)
             </NSpace>
           </template>
 
-          <div class="panel-body">
+          <div class="failed-content-wrapper">
             <div class="category-bar">
               <NTag
                 v-for="item in failedCategoryOptions"
@@ -434,13 +442,13 @@ onMounted(refreshData)
               </NTag>
             </div>
 
-            <div class="task-list-panel equal-list-panel">
+            <div class="failed-list-panel">
               <NEmpty v-if="!filteredFailedTasks.length" description="当前筛选下没有失败任务" />
               <div v-else class="task-list">
                 <div v-for="task in filteredFailedTasks" :key="task.task_id" class="task-item task-item-error">
                   <div class="task-header">
                     <span class="task-title">{{ taskPrimaryText(task) }}</span>
-              
+                
                   </div>
                   <div class="task-desc">{{ taskSecondaryText(task) }}</div>
                   <div class="task-meta">任务ID：{{ task.task_id }}</div>
@@ -526,7 +534,8 @@ onMounted(refreshData)
 
 .page-card,
 .section-card {
-  border-radius: 18px;
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(15,23,42,0.08);
 }
 
 .page-header {
@@ -592,7 +601,21 @@ onMounted(refreshData)
 }
 
 .panel-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
+  overflow: hidden;
+}
+
+.pending-panel {
+  height: 540px;
+}
+
+.pending-list-panel {
+  height: 480px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .summary-value {
@@ -625,17 +648,51 @@ onMounted(refreshData)
 }
 
 .task-list-panel {
+  flex: 1;
   min-height: 0;
-}
-
-.equal-list-panel {
-  height: 420px;
   overflow-y: auto;
   overflow-x: hidden;
 }
 
+.failed-panel {
+  height: 540px !important;
+  max-height: 540px !important;
+  overflow: hidden !important;
+}
+
+.failed-panel :deep(.n-card__content) {
+  height: 100% !important;
+  max-height: 100% !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.failed-content-wrapper {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.failed-content-wrapper .category-bar {
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+
+.failed-content-wrapper .failed-list-panel {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
 .processed-panel {
   max-height: 360px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .task-list {
@@ -710,7 +767,7 @@ onMounted(refreshData)
   min-width: 64px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 960px) {
   .action-toolbar {
     justify-content: flex-start;
   }
@@ -720,11 +777,21 @@ onMounted(refreshData)
   }
 
   .summary-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .content-grid {
     grid-template-columns: 1fr;
+  }
+
+  .equal-panel,
+  .equal-panel:nth-child(2) {
+    height: auto;
+  }
+
+  .equal-list-panel,
+  .equal-panel:nth-child(2) .equal-list-panel {
+    height: 400px;
   }
 
   .summary-value {
@@ -734,15 +801,16 @@ onMounted(refreshData)
   .task-item {
     padding: 12px;
   }
-
-  .equal-list-panel {
-    height: 320px;
-  }
 }
 
-@media (min-width: 961px) {
-  .equal-panel {
-    height: 620px;
+@media (max-width: 640px) {
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .equal-list-panel,
+  .equal-panel:nth-child(2) .equal-list-panel {
+    height: 320px;
   }
 }
 </style>

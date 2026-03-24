@@ -4624,5 +4624,95 @@
     "title": "",
     "price": 0,
     "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-25 00:23:48",
+    "product_name": "259_item_161328220",
+    "json_path": "F:\\Uku\\胜季\\259_item_161328220\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "ElementHandle.set_input_files: Error: Non-multiple file input can only accept single file"
+  },
+  {
+    "timestamp": "2026-03-25 00:25:26",
+    "product_name": "259_item_161328220",
+    "json_path": "F:\\Uku\\胜季\\259_item_161328220\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"下一步\")\n    - locator resolved to <button disabled type=\"button\" data-btm=\"d33789\" class=\"ecom-g-btn ecom-g-btn-primary style_nextStep__D0o0j\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    58 × waiting for element to be visible, enabled and stable\n       - element is not enabled\n     - retrying click action\n       - waiting 500ms\n"
+  },
+  {
+    "timestamp": "2026-03-25 00:26:35",
+    "product_name": "259_item_161328220",
+    "json_path": "F:\\Uku\\胜季\\259_item_161328220\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "ElementHandle.set_input_files: Error: Non-multiple file input can only accept single file"
+  },
+  {
+    "timestamp": "2026-03-25 00:30:03",
+    "product_name": "256_item_161328597",
+    "json_path": "F:\\Uku\\胜季\\256_item_161328597\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "未找到文件上传输入框"
+  },
+  {
+    "timestamp": "2026-03-25 00:36:50",
+    "product_name": "258_item_161328579",
+    "json_path": "F:\\Uku\\胜季\\258_item_161328579\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "未找到文件上传输入框"
+  },
+  {
+    "timestamp": "2026-03-25 00:44:33",
+    "product_name": "258_item_161328579",
+    "json_path": "F:\\Uku\\胜季\\258_item_161328579\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-25 00:49:57",
+    "product_name": "258_item_161328579",
+    "json_path": "F:\\Uku\\胜季\\258_item_161328579\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-25 00:55:17",
+    "product_name": "258_item_161328579",
+    "json_path": "F:\\Uku\\胜季\\258_item_161328579\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-25 00:57:41",
+    "product_name": "259_item_161328220",
+    "json_path": "F:\\Uku\\胜季\\259_item_161328220\\info.json",
+    "success": true,
+    "title": "春季新款高街微喇牛仔裤男弹力修身显瘦百搭纯色ins风休闲裤",
+    "price": 124.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-25 01:00:06",
+    "product_name": "260_item_161328196",
+    "json_path": "F:\\Uku\\胜季\\260_item_161328196\\info.json",
+    "success": true,
+    "title": "美式高街微喇牛仔裤男春季新款弹力修身显瘦百搭纯色ins风休闲裤",
+    "price": 124.0,
+    "error": ""
   }
 ]

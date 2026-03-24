@@ -8,7 +8,7 @@ import {
   NInput,
   NSelect,
   NSpace,
-  NTag,
+  NTag, NThing,
   useMessage
 } from 'naive-ui'
 import { useAppStore } from '../stores/app'
@@ -123,12 +123,22 @@ onMounted(loadWarnings)
   <div class="space-y-6">
     <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
       <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <div class="text-2xl font-semibold text-slate-900">告警中心</div>
-          <p class="mt-1 text-sm text-slate-500">
-            集中查看采集告警与上传最终失败告警。上传过程中可通过重试自动恢复的错误，不会落到这里。
-          </p>
-        </div>
+<!--        <div>-->
+<!--          <div class="text-2xl font-semibold text-slate-900">告警中心</div>-->
+<!--          <p class="mt-1 text-sm text-slate-500">-->
+<!--            集中查看采集告警与上传最终失败告警。上传过程中可通过重试自动恢复的错误，不会落到这里。-->
+<!--          </p>-->
+<!--        </div>-->
+
+
+        <NThing>
+          <template #header>
+            <div class="text-2xl font-semibold text-slate-900">告警中心</div>
+          </template>
+          <template #description>
+            <div class="text-sm text-slate-500">集中查看采集告警与上传最终失败告警。上传过程中可通过重试自动恢复的错误，不会落到这里。</div>
+          </template>
+        </NThing>
 
         <NSpace wrap :size="[10, 10]">
           <NSelect

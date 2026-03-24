@@ -363,8 +363,18 @@ onUnmounted(() => {
       <template #header>
         <div class="page-header">
           <div>
-            <div class="page-kicker">商品管理</div>
-            <h2 class="page-title">管理商品状态、价格与抖音信息</h2>
+<!--            <div class="page-kicker">商品管理</div>-->
+<!--            <h2 class="page-title">管理商品状态、价格与抖音信息</h2>-->
+<!--            <NThing title="商品管理" description="管理商品状态、价格与抖音信息" />-->
+
+            <NThing>
+              <template #header>
+                <div class="text-2xl font-semibold text-slate-900">商品管理</div>
+              </template>
+              <template #description>
+                <div class="text-sm text-slate-500">管理商品状态、价格与抖音信息。</div>
+              </template>
+            </NThing>
           </div>
           <NSpace wrap class="action-toolbar">
             <NButton secondary @click="importFromFolder">导入目录</NButton>

@@ -13,7 +13,7 @@ import {
   NModal,
   NPagination,
   NSpace,
-  NTag,
+  NTag, NThing,
   useDialog,
   useMessage,
 } from 'naive-ui'
@@ -256,9 +256,18 @@ onMounted(loadShops)
       <template #header>
         <div class="panel-header">
           <div>
-            <div class="panel-kicker">店铺配置</div>
-            <h2 class="panel-title">店铺规则管理</h2>
-            <div class="panel-subtitle">维护不同店铺的标题生成、属性映射和筛选规则，提升上新一致性。</div>
+<!--            <div class="panel-kicker">店铺配置</div>-->
+<!--            <h2 class="panel-title">店铺规则管理</h2>-->
+<!--            <div class="panel-subtitle">维护不同店铺的标题生成、属性映射和筛选规则，提升上新一致性。</div>-->
+<!--            <NThing title="商家管理" description="店铺规则管理、维护不同店铺的标题生成、属性映射和筛选规则，提升上新一致性" />-->
+            <NThing>
+              <template #header>
+                <div class="text-2xl font-semibold text-slate-900">商家管理</div>
+              </template>
+              <template #description>
+                <div class="text-sm text-slate-500">店铺规则管理、维护不同店铺的标题生成、属性映射和筛选规则，提升上新一致性。</div>
+              </template>
+            </NThing>
           </div>
           <NSpace wrap>
             <NButton secondary :loading="loading" @click="loadShops">刷新</NButton>

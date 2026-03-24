@@ -205,10 +205,7 @@ onMounted(async () => {
               <n-badge dot type="warning" />
               <n-text depth="3">运营概览</n-text>
             </n-space>
-            <div class="overview-title">今天先处理关键数据，再推进日常工作。</div>
-            <div class="overview-subtitle">
-              核心信息直接平铺展示，不使用折叠区；窗口缩小时自动切换为两列或单列。
-            </div>
+            <div class="overview-title">处理关键数据，推进日常工作。</div>
           </n-space>
           <n-divider />
           <n-descriptions label-placement="top" :column="2" size="small">
