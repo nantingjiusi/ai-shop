@@ -4597,5 +4597,32 @@
     "title": "",
     "price": 0,
     "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 22:31:00",
+    "product_name": "254_item_161328611",
+    "json_path": "F:\\Uku\\胜季\\254_item_161328611\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 22:36:17",
+    "product_name": "254_item_161328611",
+    "json_path": "F:\\Uku\\胜季\\254_item_161328611\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 22:41:31",
+    "product_name": "254_item_161328611",
+    "json_path": "F:\\Uku\\胜季\\254_item_161328611\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
   }
 ]

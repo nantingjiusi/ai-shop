@@ -624,7 +624,7 @@ onMounted(refreshData)
 
 .task-list-panel {
   max-height: none;
-  overflow: hidden;
+  overflow: visible;
   padding-right: 4px;
   min-height: 0;
 }
