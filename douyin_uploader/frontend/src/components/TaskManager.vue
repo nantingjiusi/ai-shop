@@ -520,12 +520,30 @@ onMounted(refreshData)
 
 <style scoped>
 .task-manager-page {
+  height: 100%;
   min-height: 0;
+  min-width: 0;
+}
+
+.page-card {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .page-card,
 .section-card {
   border-radius: 18px;
+  min-width: 0;
+}
+
+.page-card :deep(.n-card__content) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .page-header {
@@ -559,6 +577,7 @@ onMounted(refreshData)
 .summary-grid,
 .content-grid {
   margin-top: 16px;
+  min-width: 0;
 }
 
 .summary-grid {
@@ -580,10 +599,16 @@ onMounted(refreshData)
 
 .completed-card {
   margin-top: 16px;
+  min-width: 0;
+}
+
+.completed-card :deep(.n-card__content) {
+  min-width: 0;
 }
 
 .equal-panel {
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -598,6 +623,7 @@ onMounted(refreshData)
 .panel-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -623,16 +649,20 @@ onMounted(refreshData)
 }
 
 .task-list-panel {
+  width: 100%;
+  max-width: 100%;
   max-height: none;
-  overflow: visible;
+  overflow: hidden;
   padding-right: 4px;
   min-height: 0;
+  min-width: 0;
 }
 
 .equal-list-panel {
   flex: 1;
   height: 420px;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-gutter: stable;
@@ -642,11 +672,17 @@ onMounted(refreshData)
 
 .processed-panel {
   max-height: 360px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .task-list {
   display: grid;
   gap: 12px;
+  min-width: 0;
 }
 
 .task-item {
@@ -655,6 +691,9 @@ onMounted(refreshData)
   border-radius: 16px;
   background: #fff;
   min-height: 152px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -665,6 +704,7 @@ onMounted(refreshData)
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .task-item-error {
@@ -678,19 +718,25 @@ onMounted(refreshData)
   color: #0f172a;
   min-width: 0;
   flex: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
 .task-desc {
   color: #334155;
-  word-break: break-all;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .task-meta {
   margin-top: 4px;
   font-size: 12px;
   color: #64748b;
-  word-break: break-all;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .task-error {
@@ -698,6 +744,8 @@ onMounted(refreshData)
   font-size: 13px;
   color: #b91c1c;
   white-space: pre-wrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
