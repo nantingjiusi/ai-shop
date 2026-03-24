@@ -535,9 +535,9 @@ class TaskDAO:
                 (status, task_id)
             )
         
-        if error:
+        if error is not None:
             db.execute(
-                "UPDATE tasks SET error = ?, retry_count = retry_count + 1 WHERE task_id = ?",
+                "UPDATE tasks SET error = ? WHERE task_id = ?",
                 (error, task_id)
             )
     

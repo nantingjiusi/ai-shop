@@ -21,6 +21,10 @@ import {
 } from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
+const LAST_SELECTED_SHOP_KEY = 'scrape.last_selected_shop_id'
+const PANEL_COLLAPSED_KEY = 'scrape.panel_collapsed'
+const EXPORT_PANEL_COLLAPSED_KEY = 'scrape.export_panel_collapsed'
+
 const store = useAppStore()
 const message = useMessage()
 const dialog = useDialog()
@@ -47,11 +51,16 @@ const linkOutputFile = ref('')
 const targetDate = ref('')
 const extractingLinks = ref(false)
 const panelCollapsed = ref(false)
-const LAST_SELECTED_SHOP_KEY = 'scrape.last_selected_shop_id'
+const exportPanelCollapsed = ref(false)
 
 const isRunning = computed(() => store.scraperStatus.running)
 const logs = computed(() => store.scraperStatus.logs || [])
 const uploadLogs = computed(() => store.uploadStatus.logs || [])
+const rightColumnClass = computed(() => 'space-y-4 self-start')
+const uploadCardClass = computed(() => 'rounded-3xl shadow-sm')
+const exportCardClass = computed(() =>
+  exportPanelCollapsed.value ? 'rounded-2xl shadow-sm' : 'rounded-3xl shadow-sm'
+)
 
 const shopOptions = computed(() => {
   const items = Object.entries(shops.value || {}).map(([id, item]) => ({
@@ -99,10 +108,20 @@ watch(selectedShopId, (value) => {
   else localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
 })
 
+watch(panelCollapsed, (value) => {
+  localStorage.setItem(PANEL_COLLAPSED_KEY, value ? '1' : '0')
+})
+
+watch(exportPanelCollapsed, (value) => {
+  localStorage.setItem(EXPORT_PANEL_COLLAPSED_KEY, value ? '1' : '0')
+})
+
 onMounted(async () => {
   const cachedInputFile = localStorage.getItem('scrape.last_input_file') || ''
   if (cachedInputFile) inputFile.value = cachedInputFile
   selectedShopId.value = localStorage.getItem(LAST_SELECTED_SHOP_KEY) || ''
+  panelCollapsed.value = localStorage.getItem(PANEL_COLLAPSED_KEY) === '1'
+  exportPanelCollapsed.value = localStorage.getItem(EXPORT_PANEL_COLLAPSED_KEY) === '1'
   store.connectScraperWs()
   store.connectWs()
   await Promise.all([
@@ -139,7 +158,7 @@ async function loadQueueStatus() {
   try {
     const res = await store.fetchTaskQueueStatus()
     queueStatus.value = res.status || {}
-    autoUploadEnabled.value = queueStatus.value.auto_upload_enabled || false
+    autoUploadEnabled.value = !!queueStatus.value.auto_upload_enabled
   } catch (error) {
     console.error('加载队列状态失败:', error)
   }
@@ -148,8 +167,8 @@ async function loadQueueStatus() {
 async function loadShops() {
   try {
     shops.value = await store.fetchShops()
-    const list = Object.keys(shops.value || {})
-    if (selectedShopId.value && !list.includes(selectedShopId.value)) {
+    const ids = Object.keys(shops.value || {})
+    if (selectedShopId.value && !ids.includes(selectedShopId.value)) {
       selectedShopId.value = ''
       localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
     }
@@ -166,6 +185,7 @@ async function loadConfig() {
     headless.value = config.headless !== false
     inputFile.value = config.last_input_file || inputFile.value || ''
     if (inputFile.value) localStorage.setItem('scrape.last_input_file', inputFile.value)
+
     await store.fetchConfig()
     uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
     autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
@@ -201,20 +221,18 @@ async function saveCookie() {
 
 async function selectOutputFolder() {
   const folder = await store.selectFolder()
-  if (folder) {
-    outputFolder.value = folder
-    await store.updateScraperConfig(cookieInput.value, folder, inputFile.value, headless.value)
-  }
+  if (!folder) return
+  outputFolder.value = folder
+  await store.updateScraperConfig(cookieInput.value, folder, inputFile.value, headless.value)
 }
 
 async function selectTaskFile() {
   const file = await store.selectFile()
-  if (file) {
-    inputFile.value = file
-    localStorage.setItem('scrape.last_input_file', file)
-    await store.updateScraperConfig(cookieInput.value, outputFolder.value, file, headless.value)
-    fileOffset.value = fileState.value[file] !== undefined ? fileState.value[file] : 0
-  }
+  if (!file) return
+  inputFile.value = file
+  localStorage.setItem('scrape.last_input_file', file)
+  await store.updateScraperConfig(cookieInput.value, outputFolder.value, file, headless.value)
+  fileOffset.value = fileState.value[file] !== undefined ? fileState.value[file] : 0
 }
 
 async function selectLinkOutputFile() {
@@ -386,16 +404,20 @@ async function extractListLinks() {
 function togglePanelCollapsed() {
   panelCollapsed.value = !panelCollapsed.value
 }
+
+function toggleExportPanelCollapsed() {
+  exportPanelCollapsed.value = !exportPanelCollapsed.value
+}
 </script>
 
 <template>
   <div class="space-y-6">
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+    <div class="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
       <div class="min-w-0 space-y-4">
         <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
           <template #header>
             <div class="flex items-start justify-between gap-4">
-              <NThing title="商品爬取" description="支持链接采集与文件轮询，结果自动接入上传队列。" />
+              <NThing title="商品采集" description="支持链接采集与文件轮询，结果自动接入上传队列。" />
               <NSpace size="small" align="center" wrap>
                 <NTag v-if="isRunning" type="success" round size="small">
                   {{ scrapeMode === 'file' ? '轮询中' : '采集中' }}
@@ -410,7 +432,7 @@ function togglePanelCollapsed() {
 
           <div v-if="panelCollapsed" class="space-y-4">
             <NAlert type="info">
-              配置区已收起。当前可以专注查看采集日志和上传日志；需要调整参数时再展开。
+              配置区已收起。任务运行时可以专注查看采集日志和上传日志，需要调整参数时再展开即可。
             </NAlert>
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div class="rounded-2xl bg-slate-50 p-4">
@@ -443,8 +465,12 @@ function togglePanelCollapsed() {
               <NGi :span="24" :md="12">
                 <NFormItem label="采集模式">
                   <NSpace>
-                    <NButton :type="scrapeMode === 'links' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'links'">链接模式</NButton>
-                    <NButton :type="scrapeMode === 'file' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'file'">文件轮询模式</NButton>
+                    <NButton :type="scrapeMode === 'links' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'links'">
+                      链接模式
+                    </NButton>
+                    <NButton :type="scrapeMode === 'file' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'file'">
+                      文件轮询模式
+                    </NButton>
                   </NSpace>
                 </NFormItem>
               </NGi>
@@ -469,13 +495,22 @@ function togglePanelCollapsed() {
               <NFormItem label="任务文件（JSONL）">
                 <NSpace vertical size="small" style="width: 100%">
                   <NSpace wrap style="width: 100%">
-                    <NInput v-model:value="inputFile" placeholder="输入任务文件路径，或点击选择文件" :disabled="isRunning" style="min-width: 260px; flex: 1" />
+                    <NInput
+                      v-model:value="inputFile"
+                      placeholder="输入任务文件路径，或点击选择文件"
+                      :disabled="isRunning"
+                      style="min-width: 260px; flex: 1"
+                    />
                     <NButton size="small" @click="selectTaskFile" :disabled="isRunning">选择文件</NButton>
-                    <NButton size="small" secondary type="warning" @click="resetOffset" :disabled="isRunning || !inputFile">重置偏移</NButton>
+                    <NButton size="small" secondary type="warning" @click="resetOffset" :disabled="isRunning || !inputFile">
+                      重置偏移
+                    </NButton>
                   </NSpace>
                   <div class="text-xs text-slate-500">
                     当前偏移量：
-                    <span class="font-mono text-orange-600">{{ inputFile && fileState[inputFile] !== undefined ? fileState[inputFile] : fileOffset }}</span>
+                    <span class="font-mono text-orange-600">
+                      {{ inputFile && fileState[inputFile] !== undefined ? fileState[inputFile] : fileOffset }}
+                    </span>
                   </div>
                 </NSpace>
               </NFormItem>
@@ -491,7 +526,9 @@ function togglePanelCollapsed() {
                       :disabled="isRunning"
                       style="min-width: 280px; flex: 1"
                     />
-                    <NButton size="small" secondary type="success" @click="saveCookie" :disabled="isRunning">保存 Cookie</NButton>
+                    <NButton size="small" secondary type="success" @click="saveCookie" :disabled="isRunning">
+                      保存 Cookie
+                    </NButton>
                   </NSpace>
                 </NFormItem>
               </NGi>
@@ -506,7 +543,9 @@ function togglePanelCollapsed() {
             </NGrid>
 
             <NFormItem>
-              <NCheckbox v-model:checked="headless" :disabled="isRunning">无头模式（采集时不显示浏览器窗口）</NCheckbox>
+              <NCheckbox v-model:checked="headless" :disabled="isRunning">
+                无头模式（采集时不显示浏览器窗口）
+              </NCheckbox>
             </NFormItem>
 
             <NSpace wrap>
@@ -537,7 +576,7 @@ function togglePanelCollapsed() {
                 <NEmpty
                   v-if="logs.length === 0"
                   description="当前没有采集输出"
-                  class="h-full flex items-center justify-center"
+                  class="flex h-full items-center justify-center"
                 />
                 <div v-else class="space-y-2 font-mono">
                   <div v-for="(log, index) in logs" :key="`scrape-${index}`">
@@ -558,7 +597,7 @@ function togglePanelCollapsed() {
                 <NEmpty
                   v-if="uploadLogs.length === 0"
                   description="当前没有上传输出"
-                  class="h-full flex items-center justify-center"
+                  class="flex h-full items-center justify-center"
                 />
                 <div v-else class="space-y-2 font-mono">
                   <div v-for="(log, index) in uploadLogs" :key="`upload-${index}`">
@@ -573,11 +612,11 @@ function togglePanelCollapsed() {
       </div>
 
       <div class="min-w-0">
-        <NSpace vertical :size="16">
-          <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+        <div :class="rightColumnClass">
+          <NCard :bordered="false" size="large" :class="uploadCardClass">
             <template #header>
               <div class="flex items-start justify-between gap-4">
-                <NThing title="上传队列与运行配置" description="查看队列状态，控制自动上传与发布模式。" />
+                <NThing title="上传任务" description="查看队列状态，控制自动上传与发布模式。" />
                 <NTag :type="autoUploadEnabled ? 'success' : 'default'" round size="small">
                   {{ autoUploadEnabled ? '自动上传已开启' : '自动上传已关闭' }}
                 </NTag>
@@ -611,16 +650,16 @@ function togglePanelCollapsed() {
               </NGi>
             </NGrid>
 
-            <NForm label-placement="top" size="small" class="mt-4">
-              <NFormItem>
-                <NCheckbox v-model:checked="uploadHeadless">无头模式（上传时不显示浏览器窗口）</NCheckbox>
-              </NFormItem>
-              <NFormItem>
-                <NCheckbox v-model:checked="autoPublish">自动发布（上传完成后自动点击发布按钮）</NCheckbox>
-              </NFormItem>
-            </NForm>
+            <div class="mt-3 space-y-2">
+              <NCheckbox v-model:checked="uploadHeadless">
+                无头模式（上传时不显示浏览器窗口）
+              </NCheckbox>
+              <NCheckbox v-model:checked="autoPublish">
+                自动发布（上传完成后自动点击发布按钮）
+              </NCheckbox>
+            </div>
 
-            <NSpace wrap>
+            <NSpace wrap class="mt-4">
               <NButton size="small" :type="autoUploadEnabled ? 'error' : 'success'" secondary @click="toggleAutoUpload">
                 {{ autoUploadEnabled ? '关闭自动上传' : '开启自动上传' }}
               </NButton>
@@ -629,42 +668,73 @@ function togglePanelCollapsed() {
             </NSpace>
           </NCard>
 
-          <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+          <NCard :bordered="false" :size="exportPanelCollapsed ? 'small' : 'large'" :class="exportCardClass">
             <template #header>
-              <NThing :title="listExportText.title" description="将列表页中指定日期及之后的商品链接导出成任务 txt。" />
+              <div class="flex items-start justify-between gap-4">
+                <NThing title="链接导出" description="将列表页中指定日期及之后的商品链接导出成任务 txt。" />
+                <NButton size="small" secondary @click="toggleExportPanelCollapsed">
+                  {{ exportPanelCollapsed ? '展开导出' : '收起导出' }}
+                </NButton>
+              </div>
             </template>
 
-            <NForm label-placement="top" size="small">
-              <NFormItem label="列表页链接">
-                <NInput v-model:value="listPageUrl" :placeholder="listExportText.listUrlPlaceholder" :disabled="isRunning || extractingLinks" />
-              </NFormItem>
-              <NFormItem label="指定日期">
-                <NInput v-model:value="targetDate" :placeholder="listExportText.datePlaceholder" :disabled="isRunning || extractingLinks" />
-              </NFormItem>
-              <NFormItem label="输出文件">
-                <NSpace wrap style="width: 100%">
-                  <NInput
-                    v-model:value="linkOutputFile"
-                    :placeholder="listExportText.outputPlaceholder"
-                    :disabled="isRunning || extractingLinks"
-                    style="min-width: 220px; flex: 1"
-                  />
-                  <NButton size="small" @click="selectLinkOutputFile" :disabled="isRunning || extractingLinks">
-                    {{ listExportText.chooseFile }}
-                  </NButton>
-                </NSpace>
-              </NFormItem>
-            </NForm>
+            <div v-if="exportPanelCollapsed" class="space-y-3">
+              <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <span class="font-medium text-slate-700">导出摘要</span>
+                  <NTag size="small" round>{{ targetDate || '未填写日期' }}</NTag>
+                  <NTag size="small" round type="info">{{ listPageUrl ? '已填列表页链接' : '未填列表页链接' }}</NTag>
+                </div>
+                <div class="grid gap-3">
+                  <div>
+                    <div class="text-xs text-slate-500">指定日期</div>
+                    <div class="mt-1 text-sm font-medium text-slate-900">{{ targetDate || '未填写' }}</div>
+                  </div>
+                  <div>
+                    <div class="text-xs text-slate-500">列表页链接</div>
+                    <div class="mt-1 truncate text-sm font-medium text-slate-900">{{ listPageUrl || '未填写' }}</div>
+                  </div>
+                  <div>
+                    <div class="text-xs text-slate-500">输出文件</div>
+                    <div class="mt-1 truncate text-sm font-medium text-slate-900">{{ linkOutputFile || '未设置输出文件' }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
 
-            <NAlert type="info" class="mb-4">
-              {{ listExportText.hint }} <code>{"{\"link\":\"url\",\"offset\":0}"}</code>
-            </NAlert>
+            <template v-else>
+              <NForm label-placement="top" size="small">
+                <NFormItem label="列表页链接">
+                  <NInput v-model:value="listPageUrl" :placeholder="listExportText.listUrlPlaceholder" :disabled="isRunning || extractingLinks" />
+                </NFormItem>
+                <NFormItem label="指定日期">
+                  <NInput v-model:value="targetDate" :placeholder="listExportText.datePlaceholder" :disabled="isRunning || extractingLinks" />
+                </NFormItem>
+                <NFormItem label="输出文件">
+                  <NSpace wrap style="width: 100%">
+                    <NInput
+                      v-model:value="linkOutputFile"
+                      :placeholder="listExportText.outputPlaceholder"
+                      :disabled="isRunning || extractingLinks"
+                      style="min-width: 220px; flex: 1"
+                    />
+                    <NButton size="small" @click="selectLinkOutputFile" :disabled="isRunning || extractingLinks">
+                      {{ listExportText.chooseFile }}
+                    </NButton>
+                  </NSpace>
+                </NFormItem>
+              </NForm>
 
-            <NButton type="primary" size="small" :loading="extractingLinks" :disabled="isRunning || extractingLinks" @click="extractListLinks">
-              {{ extractingLinks ? listExportText.exporting : listExportText.export }}
-            </NButton>
+              <NAlert type="info" class="mb-4">
+                {{ listExportText.hint }} <code>{"{\"link\":\"url\",\"offset\":0}"}</code>
+              </NAlert>
+
+              <NButton type="primary" size="small" :loading="extractingLinks" :disabled="isRunning || extractingLinks" @click="extractListLinks">
+                {{ extractingLinks ? listExportText.exporting : listExportText.export }}
+              </NButton>
+            </template>
           </NCard>
-        </NSpace>
+        </div>
       </div>
     </div>
   </div>

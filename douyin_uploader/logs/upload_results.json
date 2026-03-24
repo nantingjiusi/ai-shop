@@ -4363,5 +4363,239 @@
     "title": "",
     "price": 0,
     "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:18:20",
+    "product_name": "228_item_161357675",
+    "json_path": "F:\\Uku\\胜季\\228_item_161357675\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:20:21",
+    "product_name": "229_item_161357641",
+    "json_path": "F:\\Uku\\胜季\\229_item_161357641\\info.json",
+    "success": true,
+    "title": "春季高街破洞直筒牛仔裤男 微弹修身中腰 宽松显瘦百搭浅蓝色",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 18:22:12",
+    "product_name": "230_item_161357619",
+    "json_path": "F:\\Uku\\胜季\\230_item_161357619\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"下一步\")\n    - locator resolved to <button type=\"button\" data-btm=\"d33789\" class=\"ecom-g-btn ecom-g-btn-primary style_nextStep__D0o0j\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div class=\"styles-module_footerWrapper__hfUez\">…</div> from <div class=\"ant-scrolling-effect\" id=\"__ffa-goods-popup-container__\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div class=\"styles-module_footerWrapper__hfUez\">…</div> from <div class=\"ant-scrolling-effect\" id=\"__ffa-goods-popup-container__\">…</div> subtree intercepts pointer events\n    - retrying click action\n      - waiting 100ms\n    57 × waiting for element to be visible, enabled and stable\n       - element is visible, enabled and stable\n       - scrolling into view if needed\n       - done scrolling\n       - <div class=\"styles-module_footerWrapper__hfUez\">…</div> from <div class=\"ant-scrolling-effect\" id=\"__ffa-goods-popup-container__\">…</div> subtree intercepts pointer events\n     - retrying click action\n       - waiting 500ms\n"
+  },
+  {
+    "timestamp": "2026-03-24 18:24:17",
+    "product_name": "231_item_161357581",
+    "json_path": "F:\\Uku\\胜季\\231_item_161357581\\info.json",
+    "success": true,
+    "title": "春季新款直筒破洞牛仔裤男高街宽松百搭修身浅蓝色青春活力风",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 18:26:23",
+    "product_name": "232_item_161357524",
+    "json_path": "F:\\Uku\\胜季\\232_item_161357524\\info.json",
+    "success": true,
+    "title": "春季新款直筒破洞牛仔裤男 高街暗黑风宽松显瘦百搭休闲裤",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 18:31:09",
+    "product_name": "233_item_161330347",
+    "json_path": "F:\\Uku\\胜季\\233_item_161330347\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:33:16",
+    "product_name": "234_item_161330298",
+    "json_path": "F:\\Uku\\胜季\\234_item_161330298\\info.json",
+    "success": true,
+    "title": "美式高街破洞牛仔裤男春季新款宽松直筒修身版型百搭显瘦潮",
+    "price": 145.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 18:38:01",
+    "product_name": "235_item_161330275",
+    "json_path": "F:\\Uku\\胜季\\235_item_161330275\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:42:43",
+    "product_name": "236_item_161329259",
+    "json_path": "F:\\Uku\\胜季\\236_item_161329259\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:47:29",
+    "product_name": "237_item_161329242",
+    "json_path": "F:\\Uku\\胜季\\237_item_161329242\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:52:06",
+    "product_name": "238_item_161329223",
+    "json_path": "F:\\Uku\\胜季\\238_item_161329223\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 18:54:14",
+    "product_name": "239_item_161329161",
+    "json_path": "F:\\Uku\\胜季\\239_item_161329161\\info.json",
+    "success": true,
+    "title": "美式高街修身微弹直筒牛仔裤男春季新款暗黑重工艺百搭神裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 18:56:20",
+    "product_name": "240_item_161329148",
+    "json_path": "F:\\Uku\\胜季\\240_item_161329148\\info.json",
+    "success": true,
+    "title": "微弹修身直筒牛仔裤男春季新款高街暗黑重工艺百搭神裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 18:58:34",
+    "product_name": "241_item_161329091",
+    "json_path": "F:\\Uku\\胜季\\241_item_161329091\\info.json",
+    "success": true,
+    "title": "春季修身直筒牛仔裤男高街暗黑风重工艺微喇显腿长神裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 19:00:45",
+    "product_name": "242_item_161329084",
+    "json_path": "F:\\Uku\\胜季\\242_item_161329084\\info.json",
+    "success": true,
+    "title": "美式高街修身微喇牛仔裤男春季新款暗黑重工艺直筒显瘦百搭神裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 19:05:52",
+    "product_name": "243_item_161329036",
+    "json_path": "F:\\Uku\\胜季\\243_item_161329036\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:08:06",
+    "product_name": "244_item_161329032",
+    "json_path": "F:\\Uku\\胜季\\244_item_161329032\\info.json",
+    "success": true,
+    "title": "高街暗黑修身微喇牛仔裤男春季新款个性拼接显瘦百搭潮流神裤",
+    "price": 154.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 19:13:12",
+    "product_name": "245_item_161329010",
+    "json_path": "F:\\Uku\\胜季\\245_item_161329010\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:18:18",
+    "product_name": "246_item_161329005",
+    "json_path": "F:\\Uku\\胜季\\246_item_161329005\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:23:27",
+    "product_name": "247_item_161328910",
+    "json_path": "F:\\Uku\\胜季\\247_item_161328910\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:28:36",
+    "product_name": "248_item_161328902",
+    "json_path": "F:\\Uku\\胜季\\248_item_161328902\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:33:37",
+    "product_name": "249_item_161328880",
+    "json_path": "F:\\Uku\\胜季\\249_item_161328880\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:35:49",
+    "product_name": "250_item_161328868",
+    "json_path": "F:\\Uku\\胜季\\250_item_161328868\\info.json",
+    "success": true,
+    "title": "春季新款直筒牛仔裤男高街暗黑扣眼微喇修身显瘦百搭中腰休闲裤",
+    "price": 148.0,
+    "error": ""
+  },
+  {
+    "timestamp": "2026-03-24 19:40:58",
+    "product_name": "251_item_161328834",
+    "json_path": "F:\\Uku\\胜季\\251_item_161328834\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:46:06",
+    "product_name": "252_item_161328827",
+    "json_path": "F:\\Uku\\胜季\\252_item_161328827\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
+  },
+  {
+    "timestamp": "2026-03-24 19:51:29",
+    "product_name": "253_item_161328618",
+    "json_path": "F:\\Uku\\胜季\\253_item_161328618\\info.json",
+    "success": false,
+    "title": "",
+    "price": 0,
+    "error": "发布失败: 必填项"
   }
 ]

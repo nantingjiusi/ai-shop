@@ -67,7 +67,12 @@ const columns = [
     title: '来源',
     key: 'source',
     minWidth: 110,
-    render: (row) => h(NTag, { round: true, size: 'small', type: sourceTagType(row.source) }, { default: () => sourceLabel(row.source) })
+    render: (row) =>
+      h(
+        NTag,
+        { round: true, size: 'small', type: sourceTagType(row.source) },
+        { default: () => sourceLabel(row.source) }
+      )
   },
   {
     title: '分类',
@@ -140,7 +145,9 @@ onMounted(loadWarnings)
             class="min-w-[240px]"
             @keyup.enter="loadWarnings"
           />
-          <NButton type="primary" size="small" :loading="loading" @click="loadWarnings">刷新记录</NButton>
+          <NButton type="primary" size="small" :loading="loading" @click="loadWarnings">
+            刷新记录
+          </NButton>
         </NSpace>
       </div>
 
@@ -159,7 +166,7 @@ onMounted(loadWarnings)
           :data="warnings"
           :loading="loading"
           size="small"
-          :pagination="{ pageSize: 20 }"
+          :pagination="{ pageSize: 10 }"
           scroll-x="1320"
         />
       </div>

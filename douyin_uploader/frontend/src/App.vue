@@ -30,8 +30,9 @@ import ScrapeWarningPanel from './components/ScrapeWarningPanel.vue'
 import WorkBoardPanel from './components/WorkBoardPanel.vue'
 import WorkBoardConfigPanel from './components/WorkBoardConfigPanel.vue'
 
+const HEADER_HEIGHT = 86
+
 const store = useAppStore()
-const activeTab = ref('work-board')
 const mobileMenuVisible = ref(false)
 const isMobile = ref(false)
 
@@ -68,21 +69,24 @@ const themeOverrides = {
 const primaryTabs = [
   { id: 'work-board', name: '工作看板', icon: '📊', desc: '查看每日待办、核心指标与运行状态。' },
   { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' },
-  { id: 'scrape', name: '商品爬取', icon: '🕸️', desc: '执行链接采集、文件轮询和列表页导出。' },
-  { id: 'products', name: '商品管理', icon: '📦', desc: '管理商品记录、状态与抖音信息。' },
-  { id: 'shops', name: '商家管理', icon: '🏬', desc: '维护商家解析配置与标题规则。' },
-  { id: 'tasks', name: '任务队列', icon: '🗂️', desc: '查看待处理、失败和已完成任务。' },
-  { id: 'logs', name: '日志管理', icon: '📝', desc: '按天记录与预览工作日志内容。' },
+  { id: 'scrape', name: '商品采集', icon: '🛰️', desc: '执行链接采集、文件轮询和列表页导出。' },
+  { id: 'products', name: '商品管理', icon: '🗂', desc: '管理商品记录、状态与抖音信息。' },
+  { id: 'shops', name: '商家管理', icon: '🏪', desc: '维护商家解析配置、提示词与字段映射。' },
+  { id: 'tasks', name: '任务队列', icon: '🧱', desc: '查看待处理、失败和已完成任务。' },
+  { id: 'logs', name: '日志管理', icon: '📝', desc: '按天记录、编辑和预览工作日志。' },
   { id: 'config', name: '配置管理', icon: '⚙️', desc: '统一维护系统参数、豆包配置和数量限制。' },
   { id: 'scrape-warnings', name: '告警中心', icon: '🚨', desc: '集中查看采集异常与上传最终失败告警。' }
 ]
 
 const secondaryTabs = [
-  { id: 'report-repair', name: '报表修复', icon: '🩹', desc: '用抖音报表补全商品 ID 等关键字段。' },
+  { id: 'report-repair', name: '报表修复', icon: '🛠', desc: '用抖音报表补全商品 ID 等关键字段。' },
   { id: 'color-options', name: '颜色图补充', icon: '🎨', desc: '补采颜色图资源并查看专用日志。' }
 ]
 
 const tabs = [...primaryTabs, ...secondaryTabs]
+const tabIds = new Set(tabs.map((tab) => tab.id))
+const initialHash = typeof window !== 'undefined' ? window.location.hash.replace(/^#\/?/, '').trim() : ''
+const activeTab = ref(tabIds.has(initialHash) ? initialHash : 'work-board')
 
 const activeTabMeta = computed(() => tabs.find((tab) => tab.id === activeTab.value) || primaryTabs[0])
 
@@ -117,8 +121,13 @@ const headerStatus = computed(() =>
 
 function handleResize() {
   isMobile.value = window.innerWidth <= 960
-  if (!isMobile.value) {
-    mobileMenuVisible.value = false
+  if (!isMobile.value) mobileMenuVisible.value = false
+}
+
+function resolveTabFromHash() {
+  const hash = window.location.hash.replace(/^#\/?/, '').trim()
+  if (hash && tabIds.has(hash)) {
+    activeTab.value = hash
   }
 }
 
@@ -165,9 +174,24 @@ watch(
   { immediate: true }
 )
 
+watch(
+  activeTab,
+  (value) => {
+    const nextHash = `#/${value}`
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash
+    }
+  }
+)
+
 onMounted(async () => {
+  resolveTabFromHash()
+  if (!window.location.hash) {
+    window.location.hash = `#/${activeTab.value}`
+  }
   handleResize()
   window.addEventListener('resize', handleResize)
+  window.addEventListener('hashchange', resolveTabFromHash)
   await store.fetchConfig()
   await store.fetchPriceStrategy()
   await store.fetchJsonDirs()
@@ -178,6 +202,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  window.removeEventListener('hashchange', resolveTabFromHash)
   store.disconnectWs()
   store.disconnectScraperWs()
 })
@@ -228,7 +253,7 @@ onUnmounted(() => {
               </div>
             </NLayoutHeader>
 
-            <NLayout has-sider class="app-main">
+            <NLayout has-sider class="app-main" :style="{ height: `calc(100vh - ${HEADER_HEIGHT}px)` }">
               <NLayoutSider
                 v-if="!isMobile"
                 bordered
@@ -253,8 +278,10 @@ onUnmounted(() => {
                 </div>
               </NLayoutSider>
 
-              <NLayoutContent content-style="padding: 18px;">
-                <component :is="renderPanel" />
+              <NLayoutContent content-style="padding: 18px;" class="app-content">
+                <div class="app-panel-host">
+                  <component :is="renderPanel" />
+                </div>
               </NLayoutContent>
             </NLayout>
 
@@ -281,7 +308,8 @@ onUnmounted(() => {
 
 <style scoped>
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background:
     radial-gradient(circle at top left, rgba(15, 118, 110, 0.07), transparent 28%),
     radial-gradient(circle at bottom right, rgba(37, 99, 235, 0.05), transparent 30%),
@@ -289,6 +317,7 @@ onUnmounted(() => {
 }
 
 .app-header {
+  height: 86px;
   background: rgba(244, 247, 244, 0.9);
   backdrop-filter: blur(16px);
 }
@@ -298,6 +327,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  height: 100%;
   padding: 18px 20px;
 }
 
@@ -354,22 +384,36 @@ onUnmounted(() => {
 }
 
 .app-main {
-  min-height: calc(100vh - 86px);
+  overflow: hidden;
 }
 
 .app-sider {
-  background: transparent;
+  height: 100%;
+  background: #f8faf8;
+}
+
+.app-sider :deep(.n-layout-sider-scroll-container) {
+  height: 100%;
 }
 
 .app-sider__inner {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-height: 100%;
 }
 
 .app-sider__intro {
   background: linear-gradient(135deg, #f0fdfa, #eff6ff);
   min-height: 132px;
+}
+
+.app-sider__menu-card {
+  flex: 1;
+}
+
+.app-sider__menu-card :deep(.n-card-content) {
+  min-height: 0;
 }
 
 .app-sider__menu-card :deep(.n-card-header) {
@@ -394,13 +438,31 @@ onUnmounted(() => {
   font-size: 13px;
   line-height: 1.6;
   color: #475569;
+  min-height: 42px;
+}
+
+.app-content {
+  height: 100%;
+  overflow: hidden;
+}
+
+.app-panel-host {
+  height: 100%;
+  overflow: auto;
+  padding-right: 2px;
 }
 
 @media (max-width: 960px) {
+  .app-header {
+    height: auto;
+    min-height: 86px;
+  }
+
   .app-header__inner {
     padding: 14px 12px;
     align-items: flex-start;
     flex-direction: column;
+    height: auto;
   }
 
   .app-header__brand-title {
@@ -413,6 +475,10 @@ onUnmounted(() => {
 
   .app-header__right {
     width: 100%;
+  }
+
+  .app-panel-host {
+    padding-right: 0;
   }
 }
 </style>

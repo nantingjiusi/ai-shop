@@ -34,7 +34,6 @@ function createDefaultBoardConfig() {
     ]
   }
 }
-
 export const useAppStore = defineStore('app', () => {
   const config = ref({})
   const priceStrategy = ref({ percentage: 30, fixed: 0, min_profit: 5 })
