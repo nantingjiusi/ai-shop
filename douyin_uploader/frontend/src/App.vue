@@ -1,5 +1,22 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  NButton,
+  NCard,
+  NConfigProvider,
+  NDialogProvider,
+  NDrawer,
+  NDrawerContent,
+  NLayout,
+  NLayoutContent,
+  NLayoutHeader,
+  NLayoutSider,
+  NMenu,
+  NMessageProvider,
+  NNotificationProvider,
+  NSpace,
+  NTag
+} from 'naive-ui'
 import { useAppStore } from './stores/app'
 import ConfigPanel from './components/ConfigPanel.vue'
 import ScrapePanel from './components/ScrapePanel.vue'
@@ -15,22 +32,142 @@ import WorkBoardConfigPanel from './components/WorkBoardConfigPanel.vue'
 
 const store = useAppStore()
 const activeTab = ref('work-board')
+const mobileMenuVisible = ref(false)
+const isMobile = ref(false)
 
-const tabs = [
-  { id: 'work-board', name: '工作看板', icon: '📋' },
-  { id: 'work-board-config', name: '看板配置', icon: '🛠️' },
-  { id: 'scrape', name: '商品爬取', icon: '🕷️' },
-  { id: 'products', name: '商品管理', icon: '📦' },
-  { id: 'shops', name: '商家管理', icon: '🏪' },
-  { id: 'tasks', name: '任务队列', icon: '📤' },
-  { id: 'logs', name: '日志管理', icon: '📝' },
-  { id: 'config', name: '配置管理', icon: '⚙️' },
-  { id: 'report-repair', name: '报表修复', icon: '📊' },
-  { id: 'scrape-warnings', name: '材质告警', icon: '🚨' },
-  { id: 'color-options', name: '颜色图补充', icon: '🎨' }
+const themeOverrides = {
+  common: {
+    primaryColor: '#0f766e',
+    primaryColorHover: '#115e59',
+    primaryColorPressed: '#134e4a',
+    primaryColorSuppl: '#0f766e',
+    infoColor: '#2563eb',
+    successColor: '#059669',
+    warningColor: '#d97706',
+    errorColor: '#dc2626',
+    borderRadius: '18px',
+    borderRadiusSmall: '12px',
+    fontFamily: "'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+    bodyColor: '#f4f7f4',
+    cardColor: '#ffffff'
+  },
+  Layout: {
+    siderColor: '#f8faf8',
+    headerColor: '#f4f7f4'
+  },
+  Card: {
+    borderRadius: '22px'
+  },
+  Button: {
+    borderRadiusSmall: '12px',
+    borderRadiusMedium: '14px',
+    borderRadiusLarge: '16px'
+  }
+}
+
+const primaryTabs = [
+  { id: 'work-board', name: '工作看板', icon: '📊', desc: '查看每日待办、核心指标与运行状态。' },
+  { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' },
+  { id: 'scrape', name: '商品爬取', icon: '🕸️', desc: '执行链接采集、文件轮询和列表页导出。' },
+  { id: 'products', name: '商品管理', icon: '📦', desc: '管理商品记录、状态与抖音信息。' },
+  { id: 'shops', name: '商家管理', icon: '🏬', desc: '维护商家解析配置与标题规则。' },
+  { id: 'tasks', name: '任务队列', icon: '🗂️', desc: '查看待处理、失败和已完成任务。' },
+  { id: 'logs', name: '日志管理', icon: '📝', desc: '按天记录与预览工作日志内容。' },
+  { id: 'config', name: '配置管理', icon: '⚙️', desc: '统一维护系统参数、豆包配置和数量限制。' },
+  { id: 'scrape-warnings', name: '告警中心', icon: '🚨', desc: '集中查看采集异常与上传最终失败告警。' }
 ]
 
+const secondaryTabs = [
+  { id: 'report-repair', name: '报表修复', icon: '🩹', desc: '用抖音报表补全商品 ID 等关键字段。' },
+  { id: 'color-options', name: '颜色图补充', icon: '🎨', desc: '补采颜色图资源并查看专用日志。' }
+]
+
+const tabs = [...primaryTabs, ...secondaryTabs]
+
+const activeTabMeta = computed(() => tabs.find((tab) => tab.id === activeTab.value) || primaryTabs[0])
+
+const menuOptions = computed(() => [
+  ...primaryTabs.map((tab) => ({
+    key: tab.id,
+    label: `${tab.icon} ${tab.name}`
+  })),
+  {
+    key: 'more',
+    label: '更多',
+    children: secondaryTabs.map((tab) => ({
+      key: tab.id,
+      label: `${tab.icon} ${tab.name}`
+    }))
+  }
+])
+
+const headerStatus = computed(() =>
+  [
+    store.scraperStatus.running
+      ? { key: 'scrape', type: 'success', text: `采集中 ${store.scraperStatus.current}/${store.scraperStatus.total}` }
+      : null,
+    store.uploadStatus.running
+      ? { key: 'upload', type: 'warning', text: `上传中 ${store.uploadStatus.current}/${store.uploadStatus.total}` }
+      : null,
+    store.taskQueueStatus?.failed
+      ? { key: 'failed', type: 'error', text: `失败任务 ${store.taskQueueStatus.failed}` }
+      : null
+  ].filter(Boolean)
+)
+
+function handleResize() {
+  isMobile.value = window.innerWidth <= 960
+  if (!isMobile.value) {
+    mobileMenuVisible.value = false
+  }
+}
+
+function handleSelectTab(key) {
+  if (key === 'more') return
+  activeTab.value = key
+  mobileMenuVisible.value = false
+}
+
+const renderPanel = computed(() => {
+  switch (activeTab.value) {
+    case 'work-board':
+      return WorkBoardPanel
+    case 'work-board-config':
+      return WorkBoardConfigPanel
+    case 'scrape':
+      return ScrapePanel
+    case 'products':
+      return ProductManagerPanel
+    case 'shops':
+      return ShopManagerPanel
+    case 'tasks':
+      return TaskManager
+    case 'logs':
+      return DailyLogPanel
+    case 'config':
+      return ConfigPanel
+    case 'report-repair':
+      return ReportRepairPanel
+    case 'scrape-warnings':
+      return ScrapeWarningPanel
+    case 'color-options':
+      return ColorOptionsPanel
+    default:
+      return WorkBoardPanel
+  }
+})
+
+watch(
+  activeTabMeta,
+  (value) => {
+    document.title = `${value.name} - 森畔货盘中台`
+  },
+  { immediate: true }
+)
+
 onMounted(async () => {
+  handleResize()
+  window.addEventListener('resize', handleResize)
   await store.fetchConfig()
   await store.fetchPriceStrategy()
   await store.fetchJsonDirs()
@@ -40,126 +177,242 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
   store.disconnectWs()
   store.disconnectScraperWs()
 })
 </script>
 
 <template>
-  <n-config-provider>
-    <n-message-provider>
-      <div class="min-h-screen bg-gray-100">
-        <header class="bg-gradient-to-r from-primary-600 to-primary-800 text-white shadow-lg">
-          <div class="container mx-auto px-4 py-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="brand-mark">
-                  <div class="brand-mark__chip">森</div>
-                  <div class="brand-mark__text">
-                    <span class="brand-mark__title">森畔货盘中台</span>
-                    <span class="brand-mark__sub">SENPAN MERCH CENTER</span>
+  <NConfigProvider :theme-overrides="themeOverrides">
+    <NNotificationProvider>
+      <NDialogProvider>
+        <NMessageProvider>
+          <NLayout class="app-shell">
+            <NLayoutHeader bordered class="app-header">
+              <div class="app-header__inner">
+                <div class="app-header__left">
+                  <NButton
+                    v-if="isMobile"
+                    quaternary
+                    circle
+                    size="large"
+                    class="app-header__menu-btn"
+                    @click="mobileMenuVisible = true"
+                  >
+                    ☰
+                  </NButton>
+
+                  <div class="brand-mark">森</div>
+
+                  <div class="app-header__brand">
+                    <div class="app-header__brand-title">森畔货盘中台</div>
+                    <div class="app-header__brand-subtitle">{{ activeTabMeta.desc }}</div>
                   </div>
                 </div>
-                <div>
-                  <h1 class="text-2xl font-bold">森畔货盘中台</h1>
-                  <p class="text-primary-100 text-sm">基于 17 网数据完成采集、整理和自动上传</p>
+
+                <div class="app-header__right">
+                  <NSpace wrap :size="[8, 8]" justify="end">
+                    <NTag
+                      v-for="item in headerStatus"
+                      :key="item.key"
+                      :type="item.type"
+                      round
+                      size="medium"
+                    >
+                      {{ item.text }}
+                    </NTag>
+                    <NTag v-if="headerStatus.length === 0" round size="medium">系统空闲</NTag>
+                  </NSpace>
                 </div>
               </div>
-              <div
-                v-if="store.uploadStatus.running"
-                class="flex items-center space-x-2 rounded-full bg-white/20 px-4 py-2"
+            </NLayoutHeader>
+
+            <NLayout has-sider class="app-main">
+              <NLayoutSider
+                v-if="!isMobile"
+                bordered
+                :width="280"
+                content-style="padding: 18px 16px;"
+                class="app-sider"
               >
-                <div class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                <span class="text-sm">上传中 {{ store.uploadStatus.current }}/{{ store.uploadStatus.total }}</span>
-              </div>
-            </div>
-          </div>
-        </header>
+                <div class="app-sider__inner">
+                  <NCard :bordered="false" size="small" class="app-sider__intro">
+                    <div class="app-sider__intro-title">当前页面</div>
+                    <div class="app-sider__intro-name">{{ activeTabMeta.icon }} {{ activeTabMeta.name }}</div>
+                    <div class="app-sider__intro-desc">{{ activeTabMeta.desc }}</div>
+                  </NCard>
 
-        <div class="container mx-auto px-4 py-6">
-          <div class="flex gap-6">
-            <aside class="w-64 flex-shrink-0">
-              <nav class="rounded-xl bg-white p-2 shadow-sm">
-                <button
-                  v-for="tab in tabs"
-                  :key="tab.id"
-                  :class="[
-                    'w-full flex items-center space-x-3 rounded-lg px-4 py-3 transition-all duration-200',
-                    activeTab === tab.id
-                      ? 'bg-primary-50 font-medium text-primary-600'
-                      : 'text-gray-600 hover:bg-gray-50'
-                  ]"
-                  @click="activeTab = tab.id"
-                >
-                  <span class="flex h-7 w-7 items-center justify-center text-sm font-semibold">
-                    {{ tab.icon }}
-                  </span>
-                  <span>{{ tab.name }}</span>
-                </button>
-              </nav>
-            </aside>
+                  <NCard title="系统导航" size="small" :bordered="false" class="app-sider__menu-card">
+                    <NMenu
+                      :value="activeTab"
+                      :options="menuOptions"
+                      @update:value="handleSelectTab"
+                    />
+                  </NCard>
+                </div>
+              </NLayoutSider>
 
-            <main class="flex-1">
-              <WorkBoardPanel v-if="activeTab === 'work-board'" />
-              <WorkBoardConfigPanel v-else-if="activeTab === 'work-board-config'" />
-              <ScrapePanel v-else-if="activeTab === 'scrape'" />
-              <ShopManagerPanel v-else-if="activeTab === 'shops'" />
-              <DailyLogPanel v-else-if="activeTab === 'logs'" />
-              <ConfigPanel v-else-if="activeTab === 'config'" />
-              <ProductManagerPanel v-else-if="activeTab === 'products'" />
-              <ReportRepairPanel v-else-if="activeTab === 'report-repair'" />
-              <ScrapeWarningPanel v-else-if="activeTab === 'scrape-warnings'" />
-              <TaskManager v-else-if="activeTab === 'tasks'" />
-              <ColorOptionsPanel v-else-if="activeTab === 'color-options'" />
-            </main>
-          </div>
-        </div>
-      </div>
-    </n-message-provider>
-  </n-config-provider>
+              <NLayoutContent content-style="padding: 18px;">
+                <component :is="renderPanel" />
+              </NLayoutContent>
+            </NLayout>
+
+            <NDrawer v-model:show="mobileMenuVisible" placement="left" :width="300">
+              <NDrawerContent title="系统导航" closable>
+                <NCard :bordered="false" size="small" class="mb-4 rounded-2xl bg-slate-50">
+                  <div class="app-sider__intro-title">当前页面</div>
+                  <div class="app-sider__intro-name">{{ activeTabMeta.icon }} {{ activeTabMeta.name }}</div>
+                  <div class="app-sider__intro-desc">{{ activeTabMeta.desc }}</div>
+                </NCard>
+                <NMenu
+                  :value="activeTab"
+                  :options="menuOptions"
+                  @update:value="handleSelectTab"
+                />
+              </NDrawerContent>
+            </NDrawer>
+          </NLayout>
+        </NMessageProvider>
+      </NDialogProvider>
+    </NNotificationProvider>
+  </NConfigProvider>
 </template>
 
 <style scoped>
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.35rem 0.8rem 0.35rem 0.35rem;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+.app-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(15, 118, 110, 0.07), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(37, 99, 235, 0.05), transparent 30%),
+    #f4f7f4;
 }
 
-.brand-mark__chip {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 9999px;
+.app-header {
+  background: rgba(244, 247, 244, 0.9);
+  backdrop-filter: blur(16px);
+}
+
+.app-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.app-header__left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.app-header__right {
+  min-width: 0;
+}
+
+.app-header__menu-btn {
+  color: #0f172a;
+}
+
+.brand-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #ffffff, #dbeafe);
-  color: #1d4ed8;
-  font-size: 1.25rem;
+  background: linear-gradient(135deg, #0f766e, #2563eb);
+  color: #fff;
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  box-shadow: 0 10px 24px rgba(15, 118, 110, 0.22);
 }
 
-.brand-mark__text {
+.app-header__brand {
+  min-width: 0;
+  min-height: 48px;
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  justify-content: center;
 }
 
-.brand-mark__title {
-  font-size: 0.82rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: #eff6ff;
+.app-header__brand-title {
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #0f172a;
 }
 
-.brand-mark__sub {
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
-  color: rgba(239, 246, 255, 0.78);
+.app-header__brand-subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #64748b;
+  max-width: 720px;
+  min-height: 20px;
+}
+
+.app-main {
+  min-height: calc(100vh - 86px);
+}
+
+.app-sider {
+  background: transparent;
+}
+
+.app-sider__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.app-sider__intro {
+  background: linear-gradient(135deg, #f0fdfa, #eff6ff);
+  min-height: 132px;
+}
+
+.app-sider__menu-card :deep(.n-card-header) {
+  padding-bottom: 8px;
+}
+
+.app-sider__intro-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.app-sider__intro-name {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.app-sider__intro-desc {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+@media (max-width: 960px) {
+  .app-header__inner {
+    padding: 14px 12px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .app-header__brand-title {
+    font-size: 18px;
+  }
+
+  .app-header__brand-subtitle {
+    max-width: 100%;
+  }
+
+  .app-header__right {
+    width: 100%;
+  }
 }
 </style>

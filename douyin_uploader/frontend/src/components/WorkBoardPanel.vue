@@ -1,5 +1,24 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import {
+  NAlert,
+  NAvatar,
+  NBadge,
+  NButton,
+  NCard,
+  NCheckbox,
+  NDescriptions,
+  NDescriptionsItem,
+  NDivider,
+  NEmpty,
+  NGrid,
+  NGridItem,
+  NProgress,
+  NSpace,
+  NStatistic,
+  NThing,
+  NText
+} from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
@@ -7,7 +26,6 @@ const store = useAppStore()
 const boardConfig = computed(() => store.boardConfig || {})
 const todoItems = computed(() => boardConfig.value.todoItems || [])
 const completedCount = computed(() => todoItems.value.filter((item) => item.done).length)
-const progressText = computed(() => `${completedCount.value}/${todoItems.value.length || 0}`)
 const progressPercent = computed(() => {
   if (!todoItems.value.length) return 0
   return Math.round((completedCount.value / todoItems.value.length) * 100)
@@ -24,29 +42,33 @@ const stats = computed(() => [
     id: 'products',
     label: '当前产品数量',
     value: productTotal.value,
-    tone: 'blue',
-    detail: '商品库总量'
+    suffix: '个',
+    detail: '商品库中的可用商品总量',
+    icon: '货'
   },
   {
     id: 'shops',
     label: '商铺数量',
     value: shopTotal.value,
-    tone: 'orange',
-    detail: '商家管理已配置'
+    suffix: '家',
+    detail: '已配置商家档案数',
+    icon: '店'
   },
   {
     id: 'tasks',
     label: '待处理任务',
     value: store.taskQueueStatus?.pending || 0,
-    tone: 'green',
-    detail: `处理中 ${store.taskQueueStatus?.processing || 0}`
+    suffix: '条',
+    detail: `处理中 ${store.taskQueueStatus?.processing || 0} 条`,
+    icon: '任务'
   },
   {
     id: 'warnings',
     label: '材质告警',
     value: warningTotal.value,
-    tone: 'red',
-    detail: '最近告警数量'
+    suffix: '条',
+    detail: '最近采集告警数量',
+    icon: '警'
   }
 ])
 
@@ -121,318 +143,274 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="work-board-layout">
-    <aside class="todo-sidebar">
-      <section class="todo-card">
-        <div class="todo-card__header">
-          <div>
-            <p class="todo-card__eyebrow">每日 Todo</p>
-            <h2 class="todo-card__title">{{ boardConfig.title || '森畔货盘中台' }}</h2>
-            <p class="todo-card__subtitle">{{ boardConfig.subtitle || '每日运营看板与待办事项总览。' }}</p>
-          </div>
-          <button class="todo-card__refresh" :disabled="loading" @click="loadDashboard">
-            {{ loading ? '刷新中...' : '刷新数据' }}
-          </button>
-        </div>
+  <div class="work-board">
+    <div class="work-board__layout">
+        <n-card :bordered="false" class="todo-panel">
+          <n-space vertical :size="16">
+            <n-space vertical :size="6">
+              <n-space align="center" :size="8">
+                <n-badge dot type="success" />
+                <n-text depth="3">每日 Todo</n-text>
+              </n-space>
+              <div class="panel-title">{{ boardConfig.title || '森畔货盘中台' }}</div>
+              <div class="panel-subtitle">
+                {{ boardConfig.subtitle || '每日运营看板与待办事项总览。' }}
+              </div>
+            </n-space>
 
-        <div class="todo-card__progress">
-          <div class="todo-card__progress-top">
-            <span>完成进度</span>
-            <strong>{{ progressText }}</strong>
+          <div class="progress-header">
+            <n-text depth="3">完成进度</n-text>
+            <div class="progress-count">{{ completedCount }}/{{ todoItems.length || 0 }}</div>
           </div>
-          <div class="todo-card__bar">
-            <div class="todo-card__bar-fill" :style="{ width: `${progressPercent}%` }"></div>
-          </div>
-        </div>
 
-        <div class="todo-card__list">
-          <label
-            v-for="item in todoItems"
-            :key="item.id"
-            class="todo-card__item"
-            :class="{ 'todo-card__item--done': item.done }"
-          >
-            <input
-              class="todo-card__checkbox"
-              type="checkbox"
-              :checked="item.done"
-              @change="toggleTodo(item.id)"
+            <n-progress
+              type="line"
+              :percentage="progressPercent"
+              :show-indicator="false"
+              status="success"
+              :height="8"
+            />
+
+            <n-alert type="info" :show-icon="false">
+              今日总任务 {{ todoItems.length || 0 }} 项，已完成 {{ completedCount }} 项。
+            </n-alert>
+
+            <n-space vertical :size="10">
+              <div
+                v-for="item in todoItems"
+                :key="item.id"
+              class="todo-item"
             >
-            <span>{{ item.text }}</span>
-          </label>
-          <div v-if="!todoItems.length" class="todo-card__empty">去“看板配置”里填写 Todo 列表。</div>
+              <n-checkbox
+                :checked="item.done"
+                @update:checked="toggleTodo(item.id)"
+              >
+                <span :class="{ 'todo-item__text--done': item.done }">{{ item.text }}</span>
+              </n-checkbox>
+            </div>
+
+            <n-empty v-if="!todoItems.length" description="去“看板配置”里维护 Todo 列表。" />
+          </n-space>
+
+          <n-button type="primary" secondary :loading="loading" @click="loadDashboard">
+            刷新数据
+          </n-button>
+        </n-space>
+      </n-card>
+
+      <div class="overview-panel">
+        <n-card :bordered="false">
+          <n-space vertical :size="6">
+            <n-space align="center" :size="8">
+              <n-badge dot type="warning" />
+              <n-text depth="3">运营概览</n-text>
+            </n-space>
+            <div class="overview-title">今天先处理关键数据，再推进日常工作。</div>
+            <div class="overview-subtitle">
+              核心信息直接平铺展示，不使用折叠区；窗口缩小时自动切换为两列或单列。
+            </div>
+          </n-space>
+          <n-divider />
+          <n-descriptions label-placement="top" :column="2" size="small">
+            <n-descriptions-item label="最新日志日期">{{ latestLogDate }}</n-descriptions-item>
+            <n-descriptions-item label="今日完成率">{{ progressPercent }}%</n-descriptions-item>
+            <n-descriptions-item label="采集运行">{{ store.scraperStatus?.running ? '执行中' : '空闲' }}</n-descriptions-item>
+            <n-descriptions-item label="上传运行">{{ store.uploadStatus?.running ? '执行中' : '空闲' }}</n-descriptions-item>
+          </n-descriptions>
+        </n-card>
+
+        <div class="overview-grid">
+          <n-card
+            v-for="item in stats"
+            :key="item.id"
+            :bordered="false"
+            size="small"
+            class="stat-card"
+          >
+            <n-thing>
+              <template #avatar>
+                <n-avatar round size="small" color="#e2e8f0" class="stat-card__avatar">
+                  {{ item.icon }}
+                </n-avatar>
+              </template>
+              <template #header>
+                <span class="stat-card__label">{{ item.label }}</span>
+              </template>
+              <template #description>
+                <span class="stat-card__detail">{{ item.detail }}</span>
+              </template>
+              <n-statistic :value="item.value" class="stat-card__value">
+                <template #suffix>{{ item.suffix }}</template>
+              </n-statistic>
+            </n-thing>
+          </n-card>
         </div>
-      </section>
-    </aside>
 
-    <section class="dashboard-main">
-      <section class="dashboard-hero">
-        <div>
-          <p class="dashboard-hero__eyebrow">运营概览</p>
-          <h2 class="dashboard-hero__title">今天先处理关键数据，再推进日常工作。</h2>
-          <p class="dashboard-hero__subtitle">看板不再展示“必须完成 / 推进中”分组，改为直接展示当前系统状态和核心数量。</p>
+        <div class="runtime-grid">
+          <n-card
+            v-for="card in runtimeCards"
+            :key="card.id"
+            :title="card.title"
+            :bordered="false"
+            size="small"
+            class="runtime-card"
+          >
+            <n-space vertical :size="10">
+              <n-alert
+                v-for="line in card.lines"
+                :key="line"
+                type="default"
+                :show-icon="false"
+                class="runtime-line"
+              >
+                {{ line }}
+              </n-alert>
+            </n-space>
+          </n-card>
         </div>
-      </section>
-
-      <section class="stats-grid">
-        <article
-          v-for="item in stats"
-          :key="item.id"
-          class="stat-card"
-          :class="`stat-card--${item.tone}`"
-        >
-          <p class="stat-card__label">{{ item.label }}</p>
-          <strong class="stat-card__value">{{ item.value }}</strong>
-          <span class="stat-card__detail">{{ item.detail }}</span>
-        </article>
-      </section>
-
-      <section class="runtime-grid">
-        <article v-for="card in runtimeCards" :key="card.id" class="runtime-card">
-          <h3 class="runtime-card__title">{{ card.title }}</h3>
-          <ul class="runtime-card__list">
-            <li v-for="line in card.lines" :key="line">{{ line }}</li>
-          </ul>
-        </article>
-      </section>
-    </section>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.work-board-layout {
+.work-board {
+  width: 100%;
+}
+
+.work-board__layout {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 16px;
+  align-items: start;
 }
 
-.todo-sidebar {
-  position: sticky;
-  top: 1.25rem;
-  align-self: start;
+.todo-panel,
+.stat-card,
+.runtime-card {
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
 }
 
-.todo-card {
-  padding: 1.25rem;
-  border-radius: 1.25rem;
-  background: linear-gradient(180deg, #10233f, #152f54 55%, #173961);
-  color: #f8fafc;
-  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+.overview-panel {
+  display: grid;
+  gap: 16px;
 }
 
-.todo-card__header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
+.overview-grid,
+.runtime-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.todo-card__eyebrow,
-.dashboard-hero__eyebrow {
-  margin: 0;
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(226, 232, 240, 0.72);
+.panel-title,
+.overview-title {
+  color: #0f172a;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
 }
 
-.todo-card__title {
-  margin: 0.2rem 0 0;
-  font-size: 1.45rem;
-  line-height: 1.2;
+.panel-subtitle,
+.overview-subtitle {
+  color: #475569;
+  line-height: 1.7;
+  text-align: left;
 }
 
-.todo-card__subtitle {
-  margin: 0.45rem 0 0;
-  color: rgba(226, 232, 240, 0.82);
-  line-height: 1.6;
-  font-size: 0.92rem;
+.todo-item {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
 }
 
-.todo-card__refresh {
-  align-self: flex-start;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  padding: 0.55rem 0.85rem;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  cursor: pointer;
+.todo-item :deep(.n-checkbox) {
+  width: 100%;
 }
 
-.todo-card__refresh:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.todo-card__progress {
-  margin-top: 1.1rem;
-  padding: 0.9rem 1rem;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.todo-card__progress-top {
-  display: flex;
+.todo-item :deep(.n-checkbox__label) {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.7rem;
+  line-height: 1.6;
 }
 
-.todo-card__bar {
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-
-.todo-card__bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f59e0b, #f97316);
-}
-
-.todo-card__list {
-  margin-top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.todo-card__item {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-  padding: 0.85rem 0.95rem;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.todo-card__checkbox {
-  margin-top: 0.15rem;
-}
-
-.todo-card__item--done span {
+.todo-item__text--done {
   opacity: 0.65;
   text-decoration: line-through;
 }
 
-.todo-card__empty {
-  padding: 0.9rem 1rem;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(226, 232, 240, 0.8);
-}
-
-.dashboard-main {
+.progress-header {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.dashboard-hero {
-  padding: 1.4rem 1.5rem;
-  border-radius: 1.25rem;
-  background: linear-gradient(135deg, #fff9ed, #fff, #eef6ff);
-  border: 1px solid #e5edf8;
-}
-
-.dashboard-hero__title {
-  margin: 0.3rem 0 0;
+.progress-count {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
   color: #0f172a;
-  font-size: 1.55rem;
-  line-height: 1.3;
-}
-
-.dashboard-hero__subtitle {
-  margin: 0.5rem 0 0;
-  color: #475569;
-  line-height: 1.7;
-}
-
-.stats-grid,
-.runtime-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.stat-card,
-.runtime-card {
-  border-radius: 1.25rem;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
-}
-
-.stat-card {
-  padding: 1.1rem 1.2rem;
 }
 
 .stat-card__label {
-  margin: 0;
-  color: #64748b;
-  font-size: 0.9rem;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.stat-card__value {
-  display: block;
-  margin-top: 0.45rem;
-  color: #0f172a;
-  font-size: 2rem;
+.stat-card__value :deep(.n-statistic-value) {
+  font-size: 38px;
+  font-weight: 800;
   line-height: 1;
+  color: #0f172a;
+}
+
+.stat-card__value :deep(.n-statistic-value__suffix) {
+  font-size: 16px;
+  font-weight: 600;
+  color: #475569;
 }
 
 .stat-card__detail {
-  display: block;
-  margin-top: 0.55rem;
-  color: #475569;
-  font-size: 0.88rem;
+  line-height: 1.6;
 }
 
-.stat-card--blue {
-  background: linear-gradient(135deg, #ffffff, #eff6ff);
+.stat-card__avatar {
+  color: #334155;
+  font-weight: 700;
 }
 
-.stat-card--orange {
-  background: linear-gradient(135deg, #ffffff, #fff7ed);
+.runtime-line {
+  border-radius: 10px;
 }
 
-.stat-card--green {
-  background: linear-gradient(135deg, #ffffff, #ecfdf5);
-}
-
-.stat-card--red {
-  background: linear-gradient(135deg, #ffffff, #fef2f2);
-}
-
-.runtime-card {
-  padding: 1.15rem 1.2rem;
-}
-
-.runtime-card__title {
-  margin: 0;
-  color: #0f172a;
-  font-size: 1rem;
-}
-
-.runtime-card__list {
-  margin: 0.85rem 0 0;
-  padding-left: 1rem;
-  color: #475569;
-  line-height: 1.8;
-}
-
-@media (max-width: 1080px) {
-  .work-board-layout {
+@media (max-width: 960px) {
+  .work-board__layout {
     grid-template-columns: 1fr;
   }
 
-  .todo-sidebar {
-    position: static;
+  .overview-grid,
+  .runtime-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .panel-title,
+  .overview-title {
+    font-size: 20px;
+  }
+
+  .progress-count {
+    font-size: 24px;
+  }
+
+  .stat-card__value :deep(.n-statistic-value) {
+    font-size: 32px;
   }
 }
 
-@media (max-width: 720px) {
-  .stats-grid,
+@media (max-width: 640px) {
+  .overview-grid,
   .runtime-grid {
     grid-template-columns: 1fr;
   }

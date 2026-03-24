@@ -1,104 +1,22 @@
-<template>
-  <div class="space-y-6">
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <h2 class="text-lg font-semibold text-gray-800">报表修复</h2>
-          <p class="text-sm text-gray-500 mt-1">用抖音导出的商品报表，补充本地商品缺失的抖音商品ID。</p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-3 items-center">
-        <input
-          v-model="reportPath"
-          class="px-3 py-2 border border-gray-300 rounded-lg"
-          placeholder="选择抖音导出的 Excel 报表"
-        />
-        <button @click="selectReport" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm">
-          选择报表
-        </button>
-        <button
-          @click="runRepair"
-          class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm disabled:opacity-50"
-          :disabled="loading || !reportPath"
-        >
-          {{ loading ? '处理中...' : '开始补充ID' }}
-        </button>
-      </div>
-
-      <div v-if="result" class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-4">
-        <div>
-          <div class="text-base font-semibold text-gray-800">修复结果</div>
-          <div class="text-sm text-gray-500 mt-1">结果文件包含：统计、成功映射、本地未映射、报表无本地记录。</div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
-          <div>报表原始行数：{{ result.summary?.report_row_count ?? 0 }}</div>
-          <div>报表去重后商品数：{{ result.summary?.report_unique_count ?? 0 }}</div>
-          <div>成功补充ID数量：{{ result.summary?.matched_count ?? 0 }}</div>
-          <div>本地未映射ID数量：{{ result.summary?.local_unmatched_count ?? 0 }}</div>
-          <div>抖音报表无本地记录数量：{{ result.summary?.report_unmatched_count ?? 0 }}</div>
-        </div>
-
-        <div class="space-y-2 text-sm text-gray-700">
-          <div class="flex items-start gap-2">
-            <span class="text-gray-500 shrink-0">源报表：</span>
-            <span class="break-all">{{ result.report_path }}</span>
-          </div>
-          <div class="flex items-start gap-2">
-            <span class="text-gray-500 shrink-0">结果文件：</span>
-            <span class="break-all flex-1">{{ result.result_path }}</span>
-          </div>
-        </div>
-
-        <div class="flex gap-2">
-          <button @click="copyResultPath" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm">
-            复制结果路径
-          </button>
-          <button @click="openResultFolder" class="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm">
-            打开结果目录
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div class="rounded-lg bg-white border border-gray-200 p-4">
-            <div class="font-medium text-gray-800 mb-2">本地未映射（前20条）</div>
-            <div v-if="(result.local_unmatched_preview || []).length" class="space-y-2 text-sm">
-              <div v-for="(item, index) in result.local_unmatched_preview" :key="`local-${index}`" class="border-b border-gray-100 pb-2">
-                <div>店铺：{{ item['本地店铺'] || '-' }}</div>
-                <div>货号：{{ item['货号'] || '-' }}</div>
-                <div>标题：{{ item['本地标题'] || item['本地抖音标题'] || '-' }}</div>
-                <div class="text-gray-500">原因：{{ item['原因'] || '-' }}</div>
-              </div>
-            </div>
-            <div v-else class="text-sm text-gray-400">没有本地未映射数据</div>
-          </div>
-
-          <div class="rounded-lg bg-white border border-gray-200 p-4">
-            <div class="font-medium text-gray-800 mb-2">报表无本地记录（前20条）</div>
-            <div v-if="(result.report_unmatched_preview || []).length" class="space-y-2 text-sm">
-              <div v-for="(item, index) in result.report_unmatched_preview" :key="`report-${index}`" class="border-b border-gray-100 pb-2">
-                <div>抖音商品ID：{{ item['抖音商品ID'] || '-' }}</div>
-                <div>货号：{{ item['货号'] || '-' }}</div>
-                <div>商品名称：{{ item['抖音商品名称'] || '-' }}</div>
-                <div class="text-gray-500">原因：{{ item['原因'] || '-' }}</div>
-              </div>
-            </div>
-            <div v-else class="text-sm text-gray-400">没有报表无本地记录数据</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
 import { ref } from 'vue'
-import { createDiscreteApi } from 'naive-ui'
+import {
+  NAlert,
+  NButton,
+  NCard,
+  NDescriptions,
+  NDescriptionsItem,
+  NEmpty,
+  NInput,
+  NThing,
+  NSpace,
+  NTag,
+  useMessage
+} from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
-const { message } = createDiscreteApi(['message'])
+const message = useMessage()
 
 const reportPath = ref('')
 const loading = ref(false)
@@ -124,8 +42,8 @@ async function copyText(text, label) {
       document.body.removeChild(textarea)
     }
     message.success(`已复制${label}`)
-  } catch (e) {
-    message.error(`复制${label}失败: ${e.message}`)
+  } catch (error) {
+    message.error(`复制${label}失败: ${error.message}`)
   }
 }
 
@@ -146,12 +64,12 @@ async function runRepair() {
     const res = await store.repairDouyinIds(reportPath.value)
     if (res.success) {
       result.value = res
-      message.success('补充抖音商品ID完成')
+      message.success('补充抖音商品 ID 完成')
     } else {
-      message.error(res.message || '补充抖音商品ID失败')
+      message.error(res.message || '补充抖音商品 ID 失败')
     }
-  } catch (e) {
-    message.error('补充抖音商品ID失败: ' + e.message)
+  } catch (error) {
+    message.error(`补充抖音商品 ID 失败: ${error.message}`)
   } finally {
     loading.value = false
   }
@@ -172,8 +90,123 @@ async function openResultFolder() {
     if (!res.success) {
       message.error(res.message || '打开结果目录失败')
     }
-  } catch (e) {
-    message.error('打开结果目录失败: ' + e.message)
+  } catch (error) {
+    message.error(`打开结果目录失败: ${error.message}`)
   }
 }
 </script>
+
+<template>
+  <div class="space-y-6">
+    <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+      <div class="space-y-4">
+        <NThing>
+          <template #header>
+            <div class="text-2xl font-semibold text-slate-900">报表修复</div>
+          </template>
+          <template #description>
+            <div class="text-sm text-slate-500">
+              使用抖音导出的商品报表，为本地商品补齐缺失的抖音商品 ID。
+            </div>
+          </template>
+        </NThing>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_auto]">
+          <NInput
+            v-model:value="reportPath"
+            placeholder="选择抖音导出的 Excel 报表"
+          />
+          <NButton secondary @click="selectReport">选择报表</NButton>
+          <NButton type="primary" :loading="loading" :disabled="!reportPath" @click="runRepair">
+            开始补充 ID
+          </NButton>
+        </div>
+      </div>
+
+      <NCard
+        v-if="result"
+        embedded
+        class="mt-6 rounded-2xl"
+      >
+        <template #header>
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-semibold text-slate-900">修复结果</span>
+            <NTag round type="success">已完成</NTag>
+          </div>
+        </template>
+
+        <NAlert type="info" :show-icon="false" class="rounded-2xl">
+          结果文件包含统计、成功映射、本地未映射和报表无本地记录等信息，方便后续复核。
+        </NAlert>
+
+        <NDescriptions bordered size="small" class="mt-4" :column="2">
+          <NDescriptionsItem label="报表原始行数">{{ result.summary?.report_row_count ?? 0 }}</NDescriptionsItem>
+          <NDescriptionsItem label="报表去重商品数">{{ result.summary?.report_unique_count ?? 0 }}</NDescriptionsItem>
+          <NDescriptionsItem label="成功补充 ID">{{ result.summary?.matched_count ?? 0 }}</NDescriptionsItem>
+          <NDescriptionsItem label="本地未映射">{{ result.summary?.local_unmatched_count ?? 0 }}</NDescriptionsItem>
+          <NDescriptionsItem label="报表无本地记录">{{ result.summary?.report_unmatched_count ?? 0 }}</NDescriptionsItem>
+        </NDescriptions>
+
+        <NDescriptions bordered size="small" class="mt-4" :column="1">
+          <NDescriptionsItem label="源报表">{{ result.report_path }}</NDescriptionsItem>
+          <NDescriptionsItem label="结果文件">{{ result.result_path }}</NDescriptionsItem>
+        </NDescriptions>
+
+        <NSpace wrap class="mt-4">
+          <NButton secondary @click="copyResultPath">复制结果路径</NButton>
+          <NButton secondary @click="openResultFolder">打开结果目录</NButton>
+        </NSpace>
+
+        <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <NCard embedded class="rounded-2xl">
+            <template #header>本地未映射（前 10 条）</template>
+            <NEmpty
+              v-if="!(result.local_unmatched_preview || []).length"
+              description="没有本地未映射数据"
+            />
+            <NSpace v-else vertical :size="12">
+              <NCard
+                v-for="(item, index) in result.local_unmatched_preview"
+                :key="`local-${index}`"
+                size="small"
+                embedded
+                class="rounded-2xl"
+              >
+                <div class="space-y-1 text-sm text-slate-700">
+                  <div>店铺：{{ item['本地店铺'] || '-' }}</div>
+                  <div>货号：{{ item['货号'] || '-' }}</div>
+                  <div>标题：{{ item['本地标题'] || item['本地抖音标题'] || '-' }}</div>
+                  <div class="text-slate-500">原因：{{ item['原因'] || '-' }}</div>
+                </div>
+              </NCard>
+            </NSpace>
+          </NCard>
+
+          <NCard embedded class="rounded-2xl">
+            <template #header>报表无本地记录（前 10 条）</template>
+            <NEmpty
+              v-if="!(result.report_unmatched_preview || []).length"
+              description="没有报表无本地记录数据"
+            />
+            <NSpace v-else vertical :size="12">
+              <NCard
+                v-for="(item, index) in result.report_unmatched_preview"
+                :key="`report-${index}`"
+                size="small"
+                embedded
+                class="rounded-2xl"
+              >
+                <div class="space-y-1 text-sm text-slate-700">
+                  <div>抖音商品 ID：{{ item['抖音商品ID'] || '-' }}</div>
+                  <div>货号：{{ item['货号'] || '-' }}</div>
+                  <div>商品名称：{{ item['抖音商品名称'] || '-' }}</div>
+                  <div class="text-slate-500">原因：{{ item['原因'] || '-' }}</div>
+                </div>
+              </NCard>
+            </NSpace>
+          </NCard>
+        </div>
+      </NCard>
+    </NCard>
+  </div>
+</template>

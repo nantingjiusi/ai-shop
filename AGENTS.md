@@ -22,6 +22,8 @@
    - do not bulk-rewrite Chinese-heavy files through shell text replacement unless the file is re-opened and checked after write
    - prefer precise patches for Vue/Python/JSON files containing Chinese
    - if a file shows any question-mark corruption after an edit, keep fixing before doing anything else
+7. Do not use `git checkout`, `git restore`, `git show > file`, or any other Git-based file overwrite/recovery on user work files unless the user explicitly approves it first.
+8. If Git is used with user approval to inspect history, do not write historical content back into workspace files through shell redirection. Prefer explicit UTF-8 writes and re-open the file for verification.
 
 ## Required Verification
 

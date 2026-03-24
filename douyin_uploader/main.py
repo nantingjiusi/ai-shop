@@ -1265,11 +1265,12 @@ async def test_title_source_extraction(request: TitleSourceTestRequest):
 
 
 @app.get("/api/scrape/warnings")
-async def get_scrape_warnings(limit: int = 200, keyword: str = ""):
+async def get_scrape_warnings(limit: int = 200, keyword: str = "", source: str = ""):
     from database import ScrapeWarningDAO
 
     limit = max(1, min(limit, 1000))
     keyword = (keyword or "").strip().lower()
+    source = (source or "").strip().lower()
     rows = ScrapeWarningDAO.get_recent(limit=1000)
     items = []
 
@@ -1282,6 +1283,8 @@ async def get_scrape_warnings(limit: int = 200, keyword: str = ""):
 
         item = {
             "id": row.get("id"),
+            "source": row.get("source") or "scrape",
+            "category": row.get("category") or "",
             "code": row.get("code") or "",
             "message": row.get("message") or "",
             "item_id": row.get("item_id") or "",
@@ -1289,19 +1292,28 @@ async def get_scrape_warnings(limit: int = 200, keyword: str = ""):
             "title": row.get("title") or "",
             "url": row.get("url") or "",
             "folder_path": row.get("folder_path") or "",
+            "task_id": row.get("task_id") or "",
+            "json_path": row.get("json_path") or "",
             "created_at": row.get("created_at") or "",
             "detail": detail,
         }
 
+        if source and item["source"] != source:
+            continue
+
         if keyword:
             haystack = " ".join([
+                item["source"],
+                item["category"],
                 item["code"],
                 item["message"],
+                item["task_id"],
                 item["item_id"],
                 item["sku"],
                 item["title"],
                 item["url"],
                 item["folder_path"],
+                item["json_path"],
                 json.dumps(detail, ensure_ascii=False),
             ]).lower()
             if keyword not in haystack:
@@ -1316,6 +1328,7 @@ async def get_scrape_warnings(limit: int = 200, keyword: str = ""):
         "items": items,
         "total": len(items),
         "keyword": keyword,
+        "source": source,
         "limit": limit,
     }
 
@@ -1839,8 +1852,10 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
         def warn_msg(payload):
             warning = dict(payload or {})
             warning.setdefault("type", "warning")
+            warning.setdefault("source", "scrape")
+            warning.setdefault("category", "scrape_error")
             log_queue.put(warning)
-            print(f"[告警] {warning.get('message', '')}")
+            print(f"[??] {warning.get('message', '')}")
             import sys
             sys.stdout.flush()
 
@@ -1967,7 +1982,18 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                             log_msg(f"保存偏移配置失败: {e}")
                                             log_msg("跳过当前任务，继续处理后续链接")
                                 else:
-                                    log_msg(f"采集失败，已跳过当前商品: {result.get('error') or url}")
+                                    error_message = result.get("error") or url
+                                    warn_msg({
+                                        "code": "scrape_failed",
+                                        "message": f"采集失败，已跳过当前商品: {error_message}",
+                                        "detail": {
+                                            "url": url,
+                                            "item_id": result.get("item_id", ""),
+                                            "title": result.get("title", ""),
+                                            "folder_path": result.get("folder", ""),
+                                        },
+                                    })
+                                    log_msg(f"采集失败，已跳过当前商品: {error_message}")
 
                                 time.sleep(0.2)
                             
@@ -2015,8 +2041,23 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                             log_msg(f"加入上传队列失败: {e}")
                                             log_msg(f"队列处理异常: {e}")
                                 else:
+                                    warn_msg({
+                                        "code": "scrape_failed",
+                                        "message": f"采集失败: {result.get('error') or url}",
+                                        "detail": {
+                                            "url": url,
+                                            "item_id": result.get("item_id", ""),
+                                            "title": result.get("title", ""),
+                                            "folder_path": result.get("folder", ""),
+                                        },
+                                    })
                                     log_msg(f"采集失败: {result}")
                             except Exception as ex:
+                                warn_msg({
+                                    "code": "scrape_exception",
+                                    "message": f"采集异常: {str(ex)}",
+                                    "detail": {"url": url},
+                                })
                                 log_msg(f"采集失败: {str(ex)}")
                                 log_msg(f"采集异常详情: {str(ex)}")
                             time.sleep(2)
@@ -2062,35 +2103,51 @@ async def _log_scraper(message: str):
     })
     await broadcast_scraper_status()
 
+def _persist_warning_record(source: str, category: str, code: str, message: str, detail: Optional[dict] = None):
+    detail = detail or {}
+    try:
+        from database import ScrapeWarningDAO
+        ScrapeWarningDAO.log(
+            source=source or "scrape",
+            category=category or "",
+            code=code,
+            message=message,
+            item_id=detail.get("item_id", ""),
+            sku=detail.get("sku", ""),
+            title=detail.get("title", ""),
+            url=detail.get("url", ""),
+            folder_path=detail.get("folder_path", ""),
+            task_id=detail.get("task_id", ""),
+            json_path=detail.get("json_path", ""),
+            detail=detail,
+        )
+    except Exception:
+        pass
+
 
 async def _warn_scraper(warning: dict):
     detail = warning.get("detail") or {}
     warning_item = {
         "id": warning.get("id") or str(int(time.time() * 1000)),
         "time": time.strftime("%H:%M:%S"),
+        "source": warning.get("source", "scrape"),
+        "category": warning.get("category", ""),
         "code": warning.get("code", "scraper_warning"),
         "message": warning.get("message", "采集告警"),
         "detail": detail,
     }
-    try:
-        from database import ScrapeWarningDAO
-        ScrapeWarningDAO.log(
-            code=warning_item["code"],
-            message=warning_item["message"],
-            item_id=detail.get("item_id", ""),
-            sku=detail.get("sku", ""),
-            title=detail.get("title", ""),
-            url=detail.get("url", ""),
-            folder_path=detail.get("folder_path", ""),
-            detail=detail,
-        )
-    except Exception:
-        pass
+    _persist_warning_record(
+        warning_item["source"],
+        warning_item["category"],
+        warning_item["code"],
+        warning_item["message"],
+        detail,
+    )
     scraper_status["warnings"].append(warning_item)
     scraper_status["warning_event"] = warning_item
     scraper_status["logs"].append({
         "time": warning_item["time"],
-        "message": f"[告警] {warning_item['message']}",
+        "message": f"[??] {warning_item['message']}",
     })
     await broadcast_scraper_status()
 
@@ -2668,6 +2725,11 @@ def run_upload_worker():
                     is_valid, validation_error = validate_product_required_fields(json_path)
                     if not is_valid:
                         manager.mark_failed(task_id, validation_error)
+                        _persist_warning_record("upload", "upload_error", "upload_validation_failed", validation_error, {
+                            "task_id": task_id,
+                            "folder_path": folder_path,
+                            "json_path": json_path,
+                        })
                         append_upload_log(f"上传失败: {folder_path}, error: {validation_error}")
                         time.sleep(2)
                         continue
@@ -2756,14 +2818,14 @@ def run_upload_worker():
                                     asyncio.run(browser.__aexit__(None, None, None))
                                 except Exception:
                                     pass
-                                browser = None
-                                browser_headless = None
-                        else:
-                            append_upload_log(f"上传成功: {folder_path}")
-                            append_upload_log(f"已完成任务: {folder_path}")
                     else:
                         error_msg = result.get("error", "Unknown error")
                         manager.mark_failed(task_id, error_msg)
+                        _persist_warning_record("upload", "upload_error", "upload_failed", error_msg, {
+                            "task_id": task_id,
+                            "folder_path": folder_path,
+                            "json_path": json_path,
+                        })
                         append_upload_log(f"上传失败: {folder_path}, error: {error_msg}")
                         if browser is not None:
                             try:
@@ -2775,6 +2837,11 @@ def run_upload_worker():
 
                 except Exception as exc:
                     manager.mark_failed(task_id, str(exc))
+                    _persist_warning_record("upload", "upload_error", "upload_exception", str(exc), {
+                        "task_id": task_id,
+                        "folder_path": folder_path,
+                        "json_path": json_path if "json_path" in locals() else "",
+                    })
                     append_upload_log(f"上传失败: {folder_path}, error: {exc}")
                     if browser is not None:
                         try:
@@ -2783,7 +2850,6 @@ def run_upload_worker():
                             pass
                         browser = None
                         browser_headless = None
-
                 time.sleep(2)
             except Exception as loop_error:
                 append_upload_log(f"Upload Worker 循环异常，已跳过当前错误并继续: {loop_error}")

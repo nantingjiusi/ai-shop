@@ -1,183 +1,32 @@
-<template>
-  <div class="task-manager">
-    <h2 class="text-xl font-bold mb-4">任务队列管理</h2>
-
-    <div class="stats-grid mb-6">
-      <div class="stat-card">
-        <div class="stat-value">{{ taskQueueStatus.pending || 0 }}</div>
-        <div class="stat-label">待处理</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ taskQueueStatus.processing || 0 }}</div>
-        <div class="stat-label">处理中</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ taskQueueStatus.failed || 0 }}</div>
-        <div class="stat-label">失败</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ processedCount }}</div>
-        <div class="stat-label">已完成</div>
-      </div>
-    </div>
-
-    <div class="actions mb-6">
-      <button @click="refreshData" class="btn btn-primary mr-2" :disabled="loading">
-        {{ loading ? '刷新中...' : '刷新数据' }}
-      </button>
-      <button @click="showAddDialog = true" class="btn btn-success mr-2">
-        添加任务
-      </button>
-      <button @click="showProcessedTasks = !showProcessedTasks" class="btn btn-secondary mr-2">
-        {{ showProcessedTasks ? '隐藏已完成' : '显示已完成' }} ({{ processedCount }})
-      </button>
-      <button @click="confirmClearQueue" class="btn btn-danger mr-2">
-        清空队列
-      </button>
-      <button @click="confirmResetAll" class="btn btn-warning mr-2">
-        重置全部记录
-      </button>
-      <button @click="repairProcessedTaskIdsAction" class="btn btn-secondary" :disabled="loading">
-        修正已完成任务ID
-      </button>
-    </div>
-
-    <div class="task-section mb-6">
-      <h3 class="text-lg font-semibold mb-3">待处理任务（{{ pendingTasks.length }}）</h3>
-      <div v-if="pendingTasks.length === 0" class="empty-state">暂无待处理任务</div>
-      <div v-else class="task-list">
-        <div
-          v-for="task in pendingTasks"
-          :key="task.task_id"
-          class="task-item"
-          :class="{ processing: task.status === 'processing' }"
-        >
-          <div class="task-info">
-            <div class="task-id">{{ task.task_id }}</div>
-            <div class="task-details">
-              <span v-if="task.shop_name" class="detail-tag">{{ task.shop_name }}</span>
-              <span v-if="task.sku" class="detail-tag">SKU: {{ task.sku }}</span>
-              <span v-if="task.title" class="detail-tag text-truncate">{{ task.title }}</span>
-              <span v-if="task.price !== undefined && task.price !== null" class="detail-tag">价格: {{ task.price }}</span>
-            </div>
-            <div class="task-meta">
-              <span class="status-badge" :class="task.status">{{ task.status }}</span>
-              <span class="time">{{ formatTime(task.created_at) }}</span>
-            </div>
-          </div>
-          <div class="task-actions">
-            <button
-              @click="removeTaskItem(task.task_id)"
-              class="btn btn-sm btn-danger"
-              :disabled="task.status === 'processing'"
-            >
-              删除
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="task-section mb-6">
-      <h3 class="text-lg font-semibold mb-3">
-        失败任务（{{ failedTasks.length }}）
-        <button @click="loadFailedTasks" class="btn btn-sm btn-secondary ml-2" :disabled="loadingFailed">
-          {{ loadingFailed ? '加载中...' : '刷新' }}
-        </button>
-      </h3>
-      <div v-if="failedTasks.length === 0" class="empty-state">暂无失败任务</div>
-      <div v-else class="task-list">
-        <div v-for="task in failedTasks" :key="task.task_id" class="task-item failed">
-          <div class="task-info">
-            <div class="task-id">{{ task.task_id }}</div>
-            <div class="task-details">
-              <span v-if="task.shop_name" class="detail-tag">{{ task.shop_name }}</span>
-              <span v-if="task.sku" class="detail-tag">SKU: {{ task.sku }}</span>
-              <span v-if="task.title" class="detail-tag text-truncate">{{ task.title }}</span>
-              <span v-if="task.price !== undefined && task.price !== null" class="detail-tag">价格: {{ task.price }}</span>
-            </div>
-            <div class="task-meta">
-              <span class="status-badge failed">failed</span>
-              <span v-if="task.error" class="error-text" :title="task.error">{{ task.error.substring(0, 50) }}...</span>
-              <span class="time">{{ formatTime(task.created_at) }}</span>
-            </div>
-          </div>
-          <div class="task-actions">
-            <button @click="retryTask(task.task_id)" class="btn btn-sm btn-success mr-2">重试</button>
-            <button @click="removeFailedTask(task.task_id)" class="btn btn-sm btn-danger">删除</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="showProcessedTasks" class="task-section">
-      <h3 class="text-lg font-semibold mb-3">已完成任务（{{ processedTasksList.length }}）</h3>
-      <div v-if="processedTasksList.length === 0" class="empty-state">暂无已完成任务</div>
-      <div v-else class="task-list">
-        <div v-for="task in processedTasksList" :key="task.task_id" class="task-item completed">
-          <div class="task-info">
-            <div class="task-id">{{ task.task_id }}</div>
-            <div class="task-details">
-              <span v-if="task.shop_name" class="detail-tag">{{ task.shop_name }}</span>
-              <span v-if="task.sku" class="detail-tag">SKU: {{ task.sku }}</span>
-              <span v-if="task.title" class="detail-tag text-truncate">{{ task.title }}</span>
-            </div>
-            <div class="task-meta">
-              <span class="time">完成时间: {{ formatTime(task.completed_at) }}</span>
-            </div>
-          </div>
-          <div class="task-actions">
-            <button @click="resetProcessedItem(task)" class="btn btn-sm btn-warning">重置并重新入队</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="showAddDialog" class="dialog-overlay" @click.self="showAddDialog = false">
-      <div class="dialog dialog-large">
-        <h3 class="dialog-title">批量添加任务</h3>
-        <div class="dialog-content">
-          <p class="mb-2 text-sm text-gray-600">输入商品文件夹路径，每行一个：</p>
-          <div class="mb-3">
-            <label class="block text-sm text-gray-600 mb-2">定价策略</label>
-            <select v-model="selectedStrategyId" class="input">
-              <option value="">请选择定价策略</option>
-              <option v-for="item in pricingStrategies" :key="item.id" :value="String(item.id)">
-                {{ item.name }}（加价 {{ item.percentage }}%，固定 {{ item.fixed_fee }} 元）
-              </option>
-            </select>
-          </div>
-          <textarea
-            v-model="newTaskPaths"
-            rows="8"
-            class="input mb-3 font-mono text-sm"
-            placeholder="例如：E:\\code\\ai-shop\\17zwd_output\\1_item_123456&#10;E:\\code\\ai-shop\\17zwd_output\\2_item_123457&#10;E:\\code\\ai-shop\\17zwd_output\\3_item_123458"
-          ></textarea>
-          <div class="flex gap-2 mb-3">
-            <button @click="selectFolders" class="btn btn-secondary btn-sm">选择单个文件夹</button>
-            <button @click="selectFoldersBatch" class="btn btn-secondary btn-sm">批量选择商品目录</button>
-            <button @click="clearPaths" class="btn btn-secondary btn-sm">清空</button>
-          </div>
-          <div v-if="parsedPaths.length > 0" class="text-sm text-gray-600">已识别 {{ parsedPaths.length }} 个路径</div>
-        </div>
-        <div class="dialog-actions">
-          <button @click="showAddDialog = false" class="btn btn-secondary mr-2">取消</button>
-          <button @click="addNewTasks" class="btn btn-primary" :disabled="parsedPaths.length === 0 || addingTasks || !selectedStrategyId">
-            {{ addingTasks ? '添加中...' : `添加 ${parsedPaths.length} 个任务` }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  NAlert,
+  NAvatar,
+  NButton,
+  NCard,
+  NDescriptions,
+  NDescriptionsItem,
+  NEmpty,
+  NForm,
+  NFormItem,
+  NGrid,
+  NGi,
+  NInput,
+  NModal,
+  NSelect,
+  NSpace,
+  NTag,
+  NThing,
+  NTooltip,
+  useDialog,
+  useMessage
+} from 'naive-ui'
 import { useAppStore } from '../stores/app.js'
-import { createDiscreteApi } from 'naive-ui'
 
 const store = useAppStore()
-const { message } = createDiscreteApi(['message'])
+const message = useMessage()
+const dialog = useDialog()
 
 const loading = ref(false)
 const showProcessedTasks = ref(true)
@@ -186,35 +35,87 @@ const processedTasks = ref({})
 const showAddDialog = ref(false)
 const newTaskPaths = ref('')
 const pricingStrategies = ref([])
-const selectedStrategyId = ref('')
+const selectedStrategyId = ref(null)
 const failedTasks = ref([])
 const loadingFailed = ref(false)
 const addingTasks = ref(false)
 
-const parsedPaths = computed(() => {
-  return newTaskPaths.value
+const parsedPaths = computed(() =>
+  newTaskPaths.value
     .split('\n')
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-})
+    .map((path) => path.trim())
+    .filter(Boolean)
+)
 
 const taskQueueStatus = computed(() => store.taskQueueStatus || {})
 const taskQueueTasks = computed(() => store.taskQueueTasks || [])
 
-const pendingTasks = computed(() => {
-  return taskQueueTasks.value.filter((t) => t.status === 'pending' || t.status === 'processing')
-})
+const pendingTasks = computed(() =>
+  taskQueueTasks.value.filter((task) => task.status === 'pending' || task.status === 'processing')
+)
 
-const processedTasksList = computed(() => {
-  return Object.entries(processedTasks.value)
+const processedTasksList = computed(() =>
+  Object.entries(processedTasks.value)
     .map(([task_id, info]) => ({ task_id, ...info }))
-    .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at))
-})
+    .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0))
+)
+
+const statusCards = computed(() => [
+  {
+    key: 'pending',
+    label: '待处理',
+    value: taskQueueStatus.value.pending || 0,
+    tip: '等待上传',
+    type: 'warning',
+    color: '#f59e0b',
+    icon: '待'
+  },
+  {
+    key: 'processing',
+    label: '处理中',
+    value: taskQueueStatus.value.processing || 0,
+    tip: '正在执行',
+    type: 'info',
+    color: '#2563eb',
+    icon: '进'
+  },
+  {
+    key: 'failed',
+    label: '失败任务',
+    value: taskQueueStatus.value.failed || 0,
+    tip: '需要复核',
+    type: 'error',
+    color: '#dc2626',
+    icon: '错'
+  },
+  {
+    key: 'completed',
+    label: '已完成',
+    value: processedCount.value,
+    tip: '已落库',
+    type: 'success',
+    color: '#059669',
+    icon: '成'
+  }
+])
+
+const strategyOptions = computed(() =>
+  pricingStrategies.value.map((item) => ({
+    label: `${item.name}（加价 ${item.percentage}% ，固定 ${item.fixed_fee} 元）`,
+    value: String(item.id)
+  }))
+)
 
 function formatTime(isoString) {
-  if (!isoString) return ''
-  const date = new Date(isoString)
-  return date.toLocaleString('zh-CN')
+  if (!isoString) return '-'
+  return new Date(isoString).toLocaleString('zh-CN')
+}
+
+function getTaskStatusType(status) {
+  if (status === 'processing') return 'info'
+  if (status === 'pending') return 'warning'
+  if (status === 'failed') return 'error'
+  return 'default'
 }
 
 async function refreshData() {
@@ -225,9 +126,9 @@ async function refreshData() {
     processedCount.value = await store.getProcessedCount()
     processedTasks.value = await store.fetchProcessedTasks()
     await loadFailedTasks()
-  } catch (e) {
-    console.error('刷新数据失败:', e)
-    message.error('刷新数据失败: ' + e.message)
+  } catch (error) {
+    console.error('刷新任务数据失败:', error)
+    message.error(`刷新任务数据失败：${error.message}`)
   } finally {
     loading.value = false
   }
@@ -237,9 +138,9 @@ async function loadFailedTasks() {
   loadingFailed.value = true
   try {
     failedTasks.value = await store.fetchFailedTasks()
-  } catch (e) {
-    console.error('加载失败任务失败:', e)
-    message.error('加载失败任务失败: ' + e.message)
+  } catch (error) {
+    console.error('加载失败任务失败:', error)
+    message.error(`加载失败任务失败：${error.message}`)
   } finally {
     loadingFailed.value = false
   }
@@ -251,28 +152,28 @@ async function retryTask(taskId) {
     message.success('任务已重新投递到队列')
     await loadFailedTasks()
     await store.fetchTaskQueueStatus()
-  } catch (e) {
-    message.error('重试失败: ' + e.message)
+  } catch (error) {
+    message.error(`重试失败：${error.message}`)
   }
 }
 
 async function removeFailedTask(taskId) {
   try {
     await store.removeTask(taskId)
-    message.success('失败任务已移除')
+    message.success('失败任务已删除')
     await loadFailedTasks()
-  } catch (e) {
-    message.error('删除失败任务失败: ' + e.message)
+  } catch (error) {
+    message.error(`删除失败任务失败：${error.message}`)
   }
 }
 
 async function removeTaskItem(taskId) {
   try {
     await store.removeTask(taskId)
-    message.success('任务已移除')
+    message.success('任务已删除')
     await refreshData()
-  } catch (e) {
-    message.error('删除任务失败: ' + e.message)
+  } catch (error) {
+    message.error(`删除任务失败：${error.message}`)
   }
 }
 
@@ -284,7 +185,7 @@ async function resetProcessedItem(task) {
       if (result.success) {
         message.success('已重置并重新加入队列')
       } else {
-        message.warning('已重置，但重新加入队列失败（可能已在队列中）')
+        message.warning('已重置，但重新加入队列失败，可能已在队列中')
       }
     } else {
       message.success('已重置，但缺少 folder_path，请手动重新添加')
@@ -292,41 +193,57 @@ async function resetProcessedItem(task) {
     processedTasks.value = await store.fetchProcessedTasks()
     processedCount.value = await store.getProcessedCount()
     await store.fetchTaskQueueStatus()
-  } catch (e) {
-    console.error('重置任务失败:', e)
-    message.error('重置任务失败: ' + e.message)
+  } catch (error) {
+    console.error('重置任务失败:', error)
+    message.error(`重置任务失败：${error.message}`)
   }
 }
 
-async function confirmClearQueue() {
-  try {
-    await store.clearTaskQueue()
-    message.success('队列已清空')
-    await refreshData()
-  } catch (e) {
-    message.error('清空队列失败: ' + e.message)
-  }
+function confirmClearQueue() {
+  dialog.warning({
+    title: '清空队列',
+    content: '这会移除所有待处理任务，是否继续？',
+    positiveText: '确认清空',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        await store.clearTaskQueue()
+        message.success('队列已清空')
+        await refreshData()
+      } catch (error) {
+        message.error(`清空队列失败：${error.message}`)
+      }
+    }
+  })
 }
 
-async function confirmResetAll() {
-  try {
-    await store.resetProcessedRecord()
-    processedTasks.value = {}
-    processedCount.value = 0
-    message.success('全部记录已重置')
-  } catch (e) {
-    message.error('重置记录失败: ' + e.message)
-  }
+function confirmResetAll() {
+  dialog.warning({
+    title: '重置全部记录',
+    content: '这会清空全部已完成记录，是否继续？',
+    positiveText: '确认重置',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        await store.resetProcessedRecord()
+        processedTasks.value = {}
+        processedCount.value = 0
+        message.success('全部记录已重置')
+      } catch (error) {
+        message.error(`重置记录失败：${error.message}`)
+      }
+    }
+  })
 }
 
 async function repairProcessedTaskIdsAction() {
   try {
     loading.value = true
-    const res = await store.repairProcessedTaskIds()
-    message.success(`修正完成：更新 ${res.updated || 0} 条，合并 ${res.merged || 0} 条，跳过 ${res.skipped || 0} 条`)
+    const result = await store.repairProcessedTaskIds()
+    message.success(`修正完成：更新 ${result.updated || 0} 条，合并 ${result.merged || 0} 条，跳过 ${result.skipped || 0} 条`)
     await refreshData()
-  } catch (e) {
-    message.error('修正失败: ' + e.message)
+  } catch (error) {
+    message.error(`修正失败：${error.message}`)
   } finally {
     loading.value = false
   }
@@ -349,13 +266,13 @@ async function addNewTasks() {
       try {
         const result = await store.addToQueue(folderPath, Number(selectedStrategyId.value))
         if (result.success) {
-          successCount++
+          successCount += 1
         } else {
-          skipCount++
+          skipCount += 1
         }
-      } catch (e) {
-        console.error(`添加任务失败 ${folderPath}:`, e)
-        failCount++
+      } catch (error) {
+        console.error(`添加任务失败 ${folderPath}:`, error)
+        failCount += 1
       }
     }
 
@@ -363,7 +280,7 @@ async function addNewTasks() {
       message.success(`成功添加 ${successCount} 个任务`)
     }
     if (skipCount > 0) {
-      message.warning(`${skipCount} 个任务已在队列中或已处理，已跳过`)
+      message.warning(`${skipCount} 个任务已在队列中或已处理，已自动跳过`)
     }
     if (failCount > 0) {
       message.error(`${failCount} 个任务添加失败`)
@@ -372,11 +289,11 @@ async function addNewTasks() {
     if (successCount > 0) {
       showAddDialog.value = false
       newTaskPaths.value = ''
-      selectedStrategyId.value = ''
+      selectedStrategyId.value = null
       await refreshData()
     }
-  } catch (e) {
-    message.error('批量添加任务失败: ' + e.message)
+  } catch (error) {
+    message.error(`批量添加任务失败：${error.message}`)
   } finally {
     addingTasks.value = false
   }
@@ -388,8 +305,8 @@ async function selectFolders() {
     if (folder) {
       newTaskPaths.value = newTaskPaths.value ? `${newTaskPaths.value}\n${folder}` : folder
     }
-  } catch (e) {
-    message.error('选择文件夹失败: ' + e.message)
+  } catch (error) {
+    message.error(`选择文件夹失败：${error.message}`)
   }
 }
 
@@ -399,12 +316,12 @@ async function selectFoldersBatch() {
     if (result.folders && result.folders.length > 0) {
       const foldersText = result.folders.join('\n')
       newTaskPaths.value = newTaskPaths.value ? `${newTaskPaths.value}\n${foldersText}` : foldersText
-      message.success(`已识别 ${result.folders.length} 个商品文件夹，你可以删除不需要的项`)
+      message.success(`已识别 ${result.folders.length} 个商品文件夹`)
     } else {
       message.warning('未找到包含 info.json 的商品文件夹')
     }
-  } catch (e) {
-    message.error('批量选择商品目录失败: ' + e.message)
+  } catch (error) {
+    message.error(`批量选择商品目录失败：${error.message}`)
   }
 }
 
@@ -417,263 +334,358 @@ onMounted(() => {
 })
 </script>
 
+<template>
+  <div class="space-y-6">
+    <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div class="space-y-2">
+          <NThing>
+            <template #avatar>
+              <NAvatar round :size="48" color="#1d4ed8">队</NAvatar>
+            </template>
+            <template #header>
+              <div class="text-2xl font-semibold text-slate-900">任务队列管理</div>
+            </template>
+            <template #description>
+              <div class="text-sm text-slate-500">
+                统一查看待处理、失败与已完成任务，并支持批量补录和重试。
+              </div>
+            </template>
+          </NThing>
+          <NSpace wrap :size="[8, 8]">
+            <NTag type="info" round>待处理 {{ taskQueueStatus.pending || 0 }}</NTag>
+            <NTag type="warning" round>处理中 {{ taskQueueStatus.processing || 0 }}</NTag>
+            <NTag type="error" round>失败 {{ taskQueueStatus.failed || 0 }}</NTag>
+            <NTag type="success" round>已完成 {{ processedCount }}</NTag>
+          </NSpace>
+        </div>
+
+        <NSpace wrap>
+          <NButton type="primary" :loading="loading" @click="refreshData">刷新数据</NButton>
+          <NButton type="success" secondary @click="showAddDialog = true">批量添加任务</NButton>
+          <NButton secondary @click="showProcessedTasks = !showProcessedTasks">
+            {{ showProcessedTasks ? '隐藏已完成' : '显示已完成' }}
+          </NButton>
+          <NButton secondary type="warning" :loading="loading" @click="repairProcessedTaskIdsAction">
+            修正已完成任务 ID
+          </NButton>
+          <NButton type="error" secondary @click="confirmClearQueue">清空队列</NButton>
+          <NButton type="error" secondary @click="confirmResetAll">重置全部记录</NButton>
+        </NSpace>
+      </div>
+    </NCard>
+
+    <NGrid cols="1 s:2 xl:4" responsive="screen" :x-gap="16" :y-gap="16">
+      <NGi v-for="card in statusCards" :key="card.key">
+        <NCard size="small" class="rounded-2xl shadow-sm">
+          <NThing>
+            <template #avatar>
+              <NAvatar round :size="36" :color="card.color">{{ card.icon }}</NAvatar>
+            </template>
+            <template #header>
+              <div class="text-sm font-medium text-slate-500">{{ card.label }}</div>
+            </template>
+          </NThing>
+          <div class="mt-3 flex items-end justify-between gap-3">
+            <div class="text-3xl font-semibold text-slate-900">{{ card.value }}</div>
+            <NTag size="small" :type="card.type" round>{{ card.tip }}</NTag>
+          </div>
+        </NCard>
+      </NGi>
+    </NGrid>
+
+    <NGrid cols="1 xl:2" responsive="screen" :x-gap="16" :y-gap="16">
+      <NGi>
+        <NCard title="待处理任务" size="large" class="rounded-3xl shadow-sm">
+          <template #header-extra>
+            <NTag round type="warning">{{ pendingTasks.length }} 条</NTag>
+          </template>
+
+          <div class="task-scroll-panel">
+            <NEmpty v-if="pendingTasks.length === 0" description="暂无待处理任务" />
+
+            <NSpace v-else vertical :size="12">
+              <NCard
+                v-for="task in pendingTasks"
+                :key="task.task_id"
+                size="small"
+                embedded
+                class="rounded-2xl"
+              >
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div class="min-w-0 flex-1 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <NTooltip trigger="hover">
+                        <template #trigger>
+                          <span class="task-id-text">{{ task.task_id }}</span>
+                        </template>
+                        {{ task.task_id }}
+                      </NTooltip>
+                      <NTag :type="getTaskStatusType(task.status)" round size="small">
+                        {{ task.status === 'processing' ? '处理中' : '待处理' }}
+                      </NTag>
+                      <span class="text-xs text-slate-400">{{ formatTime(task.created_at) }}</span>
+                    </div>
+
+                    <NSpace wrap :size="[8, 8]">
+                      <NTag v-if="task.shop_name" size="small" round>{{ task.shop_name }}</NTag>
+                      <NTag v-if="task.sku" size="small" round>SKU: {{ task.sku }}</NTag>
+                      <NTag v-if="task.price !== undefined && task.price !== null" size="small" round>
+                        价格: {{ task.price }}
+                      </NTag>
+                    </NSpace>
+
+                    <div v-if="task.title" class="task-desc-text">
+                      {{ task.title }}
+                    </div>
+                  </div>
+
+                  <NSpace>
+                    <NButton
+                      type="error"
+                      secondary
+                      size="small"
+                      :disabled="task.status === 'processing'"
+                      @click="removeTaskItem(task.task_id)"
+                    >
+                      删除
+                    </NButton>
+                  </NSpace>
+                </div>
+              </NCard>
+            </NSpace>
+          </div>
+        </NCard>
+      </NGi>
+
+      <NGi>
+        <NCard size="large" class="rounded-3xl shadow-sm">
+          <template #header>
+            <div class="flex items-center gap-2">
+              <span>失败任务</span>
+              <NTag round type="error">{{ failedTasks.length }} 条</NTag>
+            </div>
+          </template>
+          <template #header-extra>
+            <NButton quaternary size="small" :loading="loadingFailed" @click="loadFailedTasks">刷新</NButton>
+          </template>
+
+          <div class="task-scroll-panel">
+            <NEmpty v-if="failedTasks.length === 0" description="暂无失败任务" />
+
+            <NSpace v-else vertical :size="12">
+              <NAlert
+                v-for="task in failedTasks"
+                :key="task.task_id"
+                type="error"
+                :show-icon="false"
+                class="rounded-2xl"
+              >
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div class="min-w-0 flex-1 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <NTooltip trigger="hover">
+                        <template #trigger>
+                          <span class="task-id-text">{{ task.task_id }}</span>
+                        </template>
+                        {{ task.task_id }}
+                      </NTooltip>
+                      <span class="text-xs text-slate-400">{{ formatTime(task.created_at) }}</span>
+                    </div>
+
+                    <NSpace wrap :size="[8, 8]">
+                      <NTag v-if="task.shop_name" size="small" round>{{ task.shop_name }}</NTag>
+                      <NTag v-if="task.sku" size="small" round>SKU: {{ task.sku }}</NTag>
+                      <NTag v-if="task.price !== undefined && task.price !== null" size="small" round>
+                        价格: {{ task.price }}
+                      </NTag>
+                    </NSpace>
+
+                    <div v-if="task.title" class="task-desc-text">
+                      {{ task.title }}
+                    </div>
+                    <div v-if="task.error" class="task-error-text">
+                      {{ task.error }}
+                    </div>
+                  </div>
+
+                  <NSpace>
+                    <NButton type="success" secondary size="small" @click="retryTask(task.task_id)">
+                      重试
+                    </NButton>
+                    <NButton type="error" secondary size="small" @click="removeFailedTask(task.task_id)">
+                      删除
+                    </NButton>
+                  </NSpace>
+                </div>
+              </NAlert>
+            </NSpace>
+          </div>
+        </NCard>
+      </NGi>
+    </NGrid>
+
+    <NCard
+      v-if="showProcessedTasks"
+      title="已完成任务"
+      size="large"
+      class="rounded-3xl shadow-sm"
+    >
+      <template #header-extra>
+        <NTag round type="success">{{ processedTasksList.length }} 条</NTag>
+      </template>
+
+      <div class="task-scroll-panel">
+        <NEmpty v-if="processedTasksList.length === 0" description="暂无已完成任务" />
+
+        <NSpace v-else vertical :size="12">
+          <NCard
+            v-for="task in processedTasksList"
+            :key="task.task_id"
+            size="small"
+            embedded
+            class="rounded-2xl"
+          >
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div class="min-w-0 flex-1 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <NTooltip trigger="hover">
+                    <template #trigger>
+                      <span class="task-id-text">{{ task.task_id }}</span>
+                    </template>
+                    {{ task.task_id }}
+                  </NTooltip>
+                  <NTag round type="success" size="small">已完成</NTag>
+                  <span class="text-xs text-slate-400">完成时间：{{ formatTime(task.completed_at) }}</span>
+                </div>
+
+                <NSpace wrap :size="[8, 8]">
+                  <NTag v-if="task.shop_name" size="small" round>{{ task.shop_name }}</NTag>
+                  <NTag v-if="task.sku" size="small" round>SKU: {{ task.sku }}</NTag>
+                </NSpace>
+
+                <div v-if="task.title" class="task-desc-text">
+                  {{ task.title }}
+                </div>
+              </div>
+
+              <NSpace>
+                <NButton type="warning" secondary size="small" @click="resetProcessedItem(task)">
+                  重置并重新入队
+                </NButton>
+              </NSpace>
+            </div>
+          </NCard>
+        </NSpace>
+      </div>
+    </NCard>
+
+    <NModal
+      v-model:show="showAddDialog"
+      preset="card"
+      title="批量添加任务"
+      :style="{ width: 'min(92vw, 860px)' }"
+      content-style="max-height: calc(100vh - 140px); overflow: auto;"
+    >
+      <NSpace vertical :size="16">
+        <NAlert type="info" :show-icon="false">
+          输入商品文件夹路径，每行一个；也可以用下面的按钮批量选择。
+        </NAlert>
+
+        <NForm label-placement="top">
+          <NFormItem label="定价策略">
+            <NSelect
+              v-model:value="selectedStrategyId"
+              :options="strategyOptions"
+              placeholder="请选择定价策略"
+              clearable
+            />
+          </NFormItem>
+
+          <NFormItem label="任务路径">
+            <NInput
+              v-model:value="newTaskPaths"
+              type="textarea"
+              :autosize="{ minRows: 8, maxRows: 12 }"
+              placeholder="例如：E:\\code\\ai-shop\\17zwd_output\\1_item_123456"
+            />
+          </NFormItem>
+        </NForm>
+
+        <NSpace wrap>
+          <NButton secondary @click="selectFolders">选择单个文件夹</NButton>
+          <NButton secondary @click="selectFoldersBatch">批量选择商品目录</NButton>
+          <NButton quaternary @click="clearPaths">清空</NButton>
+        </NSpace>
+
+        <NDescriptions bordered size="small" label-placement="left" :column="1">
+          <NDescriptionsItem label="已识别路径">{{ parsedPaths.length }} 个</NDescriptionsItem>
+          <NDescriptionsItem label="添加说明">
+            若任务已存在队列或已经处理，系统会自动跳过。
+          </NDescriptionsItem>
+        </NDescriptions>
+      </NSpace>
+
+      <template #action>
+        <NSpace justify="end">
+          <NButton @click="showAddDialog = false">取消</NButton>
+          <NButton
+            type="primary"
+            :loading="addingTasks"
+            :disabled="parsedPaths.length === 0 || !selectedStrategyId"
+            @click="addNewTasks"
+          >
+            添加 {{ parsedPaths.length }} 个任务
+          </NButton>
+        </NSpace>
+      </template>
+    </NModal>
+  </div>
+</template>
+
 <style scoped>
-.task-manager {
-  padding: 20px;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.stat-card {
-  background: #f5f5f5;
-  border-radius: 8px;
-  padding: 16px;
-  text-align: center;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: bold;
-  color: #1890ff;
-}
-
-.stat-label {
-  font-size: 14px;
-  color: #666;
-  margin-top: 4px;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.task-section {
-  background: #fff;
-  border-radius: 8px;
-  padding: 16px;
-  border: 1px solid #e8e8e8;
-}
-
-.task-list {
-  max-height: 400px;
+.task-scroll-panel {
+  max-height: 520px;
   overflow-y: auto;
+  padding-right: 4px;
 }
 
-.task-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px;
-  border-bottom: 1px solid #f0f0f0;
-  transition: background 0.2s;
-}
-
-.task-item:hover {
-  background: #f5f5f5;
-}
-
-.task-item.processing {
-  background: #e6f7ff;
-  border-left: 3px solid #1890ff;
-}
-
-.task-item.completed {
-  opacity: 0.7;
-}
-
-.task-item.failed {
-  background: #fff1f0;
-  border-left: 3px solid #ff4d4f;
-}
-
-.error-text {
-  font-size: 11px;
-  color: #ff4d4f;
-  max-width: 300px;
+.task-id-text {
+  display: inline-block;
+  max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+  color: #0f172a;
+  vertical-align: bottom;
 }
 
-.task-info {
-  flex: 1;
-}
-
-.task-id {
-  font-weight: bold;
-  font-size: 14px;
-  margin-bottom: 4px;
-}
-
-.task-details {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
-
-.detail-tag {
-  font-size: 12px;
-  color: #666;
-  background: #f0f0f0;
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-
-.detail-tag.text-truncate {
-  max-width: 200px;
+.task-desc-text {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.task-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.task-meta {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.status-badge {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  text-transform: uppercase;
-}
-
-.status-badge.pending {
-  background: #fff7e6;
-  color: #fa8c16;
-}
-
-.status-badge.processing {
-  background: #e6f7ff;
-  color: #1890ff;
-}
-
-.status-badge.failed {
-  background: #fff1f0;
-  color: #ff4d4f;
-}
-
-.time {
-  font-size: 12px;
-  color: #999;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 40px;
-  color: #999;
-}
-
-.btn {
-  padding: 8px 16px;
-  border-radius: 4px;
-  border: none;
-  cursor: pointer;
   font-size: 14px;
-  transition: all 0.2s;
+  color: #475569;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: #1890ff;
-  color: white;
-}
-
-.btn-secondary {
-  background: #f0f0f0;
-  color: #333;
-}
-
-.btn-danger {
-  background: #ff4d4f;
-  color: white;
-}
-
-.btn-success {
-  background: #52c41a;
-  color: white;
-}
-
-.btn-warning {
-  background: #faad14;
-  color: white;
-}
-
-.btn-sm {
-  padding: 4px 12px;
-  font-size: 12px;
-}
-
-.input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+.task-error-text {
+  word-break: break-all;
   font-size: 14px;
+  color: #dc2626;
 }
 
-.dialog-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
+@media (max-width: 960px) {
+  .task-scroll-panel {
+    max-height: 420px;
+  }
 
-.dialog {
-  background: white;
-  border-radius: 8px;
-  padding: 24px;
-  min-width: 400px;
-  max-width: 90vw;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.dialog-large {
-  min-width: 600px;
-}
-
-.dialog-content textarea {
-  resize: vertical;
-  min-height: 120px;
-}
-
-.dialog-title {
-  font-size: 18px;
-  font-weight: bold;
-  margin-bottom: 16px;
-}
-
-.dialog-content {
-  margin-bottom: 24px;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
+  .task-id-text {
+    max-width: 180px;
+    font-size: 15px;
+  }
 }
 </style>

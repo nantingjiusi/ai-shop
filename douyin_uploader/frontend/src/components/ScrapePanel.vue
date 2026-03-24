@@ -1,10 +1,30 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  NAlert,
+  NButton,
+  NCard,
+  NCheckbox,
+  NEmpty,
+  NForm,
+  NFormItem,
+  NGrid,
+  NGi,
+  NInput,
+  NSelect,
+  NSpace,
+  NTag,
+  NThing,
+  useDialog,
+  useMessage,
+  useNotification
+} from 'naive-ui'
 import { useAppStore } from '../stores/app'
-import { createDiscreteApi } from 'naive-ui'
 
 const store = useAppStore()
-const { message, notification } = createDiscreteApi(['message', 'notification'])
+const message = useMessage()
+const dialog = useDialog()
+const notification = useNotification()
 
 const shops = ref({})
 const selectedShopId = ref('')
@@ -15,14 +35,10 @@ const headless = ref(true)
 const inputFile = ref('')
 const fileOffset = ref(0)
 const scrapeMode = ref('links')
-const isRunning = computed(() => store.scraperStatus.running)
-const logs = computed(() => store.scraperStatus.logs || [])
-const uploadLogs = computed(() => store.uploadStatus.logs || [])
 const fileState = ref({})
 const autoUploadEnabled = ref(false)
 const queueStatus = ref({})
 const queueRefreshTimer = ref(null)
-const scraperHeadless = ref(true)
 const uploadHeadless = ref(true)
 const autoPublish = ref(false)
 const lastWarningId = ref('')
@@ -30,7 +46,21 @@ const listPageUrl = ref('')
 const linkOutputFile = ref('')
 const targetDate = ref('')
 const extractingLinks = ref(false)
+const panelCollapsed = ref(false)
 const LAST_SELECTED_SHOP_KEY = 'scrape.last_selected_shop_id'
+
+const isRunning = computed(() => store.scraperStatus.running)
+const logs = computed(() => store.scraperStatus.logs || [])
+const uploadLogs = computed(() => store.uploadStatus.logs || [])
+
+const shopOptions = computed(() => {
+  const items = Object.entries(shops.value || {}).map(([id, item]) => ({
+    label: item.shop_name || id,
+    value: id
+  }))
+  return [{ label: '不选择（兼容旧数据）', value: '' }, ...items]
+})
+
 const listExportText = {
   title: '导出指定日期及之后的商品链接',
   listUrlPlaceholder: '请输入列表页链接',
@@ -43,22 +73,20 @@ const listExportText = {
   needUrl: '请输入列表页链接',
   needDate: '请输入指定日期，例如 03-20',
   selectFileFailed: '选择输出文件失败',
-  exportFailed: '导出失败',
+  exportFailed: '导出失败'
 }
 
 watch(
   () => store.scraperStatus.warning_event,
   (warning) => {
-    if (!warning || !warning.id || warning.id === lastWarningId.value) {
-      return
-    }
+    if (!warning || !warning.id || warning.id === lastWarningId.value) return
     lastWarningId.value = warning.id
     const rawText = warning.detail?.raw_text ? `原始内容：${warning.detail.raw_text}` : ''
     const itemId = warning.detail?.item_id ? `17网商品ID：${warning.detail.item_id}` : ''
     const sku = warning.detail?.sku ? `货号：${warning.detail.sku}` : ''
     const title = warning.detail?.title ? `标题：${warning.detail.title}` : ''
     notification.warning({
-      title: '材质成分告警',
+      title: warning.source === 'upload' ? '上传告警' : '采集告警',
       content: [warning.message, itemId, sku, title, rawText].filter(Boolean).join('\n'),
       duration: 8000
     })
@@ -66,21 +94,25 @@ watch(
   { deep: true }
 )
 
+watch(selectedShopId, (value) => {
+  if (value) localStorage.setItem(LAST_SELECTED_SHOP_KEY, value)
+  else localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
+})
+
 onMounted(async () => {
   const cachedInputFile = localStorage.getItem('scrape.last_input_file') || ''
-  if (cachedInputFile) {
-    inputFile.value = cachedInputFile
-  }
+  if (cachedInputFile) inputFile.value = cachedInputFile
   selectedShopId.value = localStorage.getItem(LAST_SELECTED_SHOP_KEY) || ''
   store.connectScraperWs()
   store.connectWs()
-  await loadFileState()
-  await loadConfig()
-  await loadShops()
-  await loadQueueStatus()
-  await store.fetchUploadStatus()
+  await Promise.all([
+    loadFileState(),
+    loadConfig(),
+    loadShops(),
+    loadQueueStatus(),
+    store.fetchUploadStatus()
+  ])
   startQueueStatusPolling()
-  scraperHeadless.value = store.config.scraper_headless !== undefined ? store.config.scraper_headless : true
 })
 
 onUnmounted(() => {
@@ -108,89 +140,49 @@ async function loadQueueStatus() {
     const res = await store.fetchTaskQueueStatus()
     queueStatus.value = res.status || {}
     autoUploadEnabled.value = queueStatus.value.auto_upload_enabled || false
-  } catch (e) {
-    console.error('加载队列状态失败:', e)
+  } catch (error) {
+    console.error('加载队列状态失败:', error)
   }
 }
 
 async function loadShops() {
   try {
     shops.value = await store.fetchShops()
-    const shopList = Object.values(shops.value || {})
-    if (selectedShopId.value && !shopList.some(item => item.shop_id === selectedShopId.value)) {
+    const list = Object.keys(shops.value || {})
+    if (selectedShopId.value && !list.includes(selectedShopId.value)) {
       selectedShopId.value = ''
       localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
     }
-  } catch (e) {
-    console.error('加载商家失败:', e)
-  }
-}
-
-watch(selectedShopId, (value) => {
-  if (value) {
-    localStorage.setItem(LAST_SELECTED_SHOP_KEY, value)
-  } else {
-    localStorage.removeItem(LAST_SELECTED_SHOP_KEY)
-  }
-})
-
-async function toggleAutoUpload() {
-  try {
-    const newValue = !autoUploadEnabled.value
-    await store.setAutoUpload(newValue)
-    autoUploadEnabled.value = newValue
-    message.success(newValue ? '已开启自动上传' : '已关闭自动上传')
-
-    if (newValue) {
-      await store.startUploadWorker()
-    }
-  } catch (e) {
-    message.error('设置失败: ' + e.message)
-  }
-}
-
-async function clearQueue() {
-  if (!confirm('确定要清空上传队列吗？')) return
-  try {
-    await store.clearTaskQueue()
-    await loadQueueStatus()
-    message.success('队列已清空')
-  } catch (e) {
-    message.error('清空失败：' + e.message)
-  }
-}
-
-async function saveUploadConfig() {
-  try {
-    await store.updateConfig('upload_headless', uploadHeadless.value)
-    await store.updateConfig('auto_publish', autoPublish.value)
-    message.success('上传配置保存成功')
-  } catch (e) {
-    message.error('保存失败：' + e.message)
+  } catch (error) {
+    console.error('加载商家失败:', error)
   }
 }
 
 async function loadConfig() {
   try {
-    // 加载爬取器配置
     const config = await store.fetchScraperConfig()
     cookieInput.value = config.cookie || ''
     outputFolder.value = config.output_folder || '17zwd_output'
     headless.value = config.headless !== false
     inputFile.value = config.last_input_file || inputFile.value || ''
-    if (inputFile.value) {
-      localStorage.setItem('scrape.last_input_file', inputFile.value)
-    }
-    if (inputFile.value && fileState.value[inputFile.value] !== undefined) {
-      fileOffset.value = fileState.value[inputFile.value]
-    }
-    
-    // 加载上传配置
+    if (inputFile.value) localStorage.setItem('scrape.last_input_file', inputFile.value)
     await store.fetchConfig()
     uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
     autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
-  } catch (e) {
-    console.error('加载配置失败:', e)
+  } catch (error) {
+    console.error('加载配置失败:', error)
+  }
+}
+
+async function loadFileState() {
+  try {
+    const res = await store.fetchFileState()
+    fileState.value = res.file_state || {}
+    if (inputFile.value && fileState.value[inputFile.value] !== undefined) {
+      fileOffset.value = fileState.value[inputFile.value]
+    }
+  } catch (error) {
+    console.error('获取文件状态失败:', error)
   }
 }
 
@@ -202,20 +194,8 @@ async function saveCookie() {
   try {
     await store.saveScraperConfig(cookieInput.value.trim(), outputFolder.value, headless.value)
     message.success('Cookie 已保存')
-  } catch (e) {
-    message.error('保存失败: ' + e.message)
-  }
-}
-
-async function loadFileState() {
-  try {
-    const res = await store.fetchFileState()
-    fileState.value = res.file_state || {}
-    if (inputFile.value && fileState.value[inputFile.value] !== undefined) {
-      fileOffset.value = fileState.value[inputFile.value]
-    }
-  } catch (e) {
-    console.error('获取文件状态失败:', e)
+  } catch (error) {
+    message.error(`保存失败: ${error.message}`)
   }
 }
 
@@ -233,68 +213,140 @@ async function selectTaskFile() {
     inputFile.value = file
     localStorage.setItem('scrape.last_input_file', file)
     await store.updateScraperConfig(cookieInput.value, outputFolder.value, file, headless.value)
-    if (fileState.value[file] !== undefined) {
-      fileOffset.value = fileState.value[file]
-    } else {
-      fileOffset.value = 0
-    }
-  }
-}
-
-async function startScrape() {
-  if (scrapeMode.value === 'links') {
-    const links = linksInput.value.split('\n')
-      .map(l => l.trim())
-      .filter(l => l && (l.startsWith('http://') || l.startsWith('https://')))
-
-    if (links.length === 0) {
-      message.warning('请输入至少一个有效的商品链接')
-      return
-    }
-
-    const cookie = cookieInput.value.trim()
-
-    try {
-      const result = await store.startScrape(links, cookie, outputFolder.value, headless.value, selectedShopId.value)
-      if (result.success) {
-        console.log('爬取任务已启动')
-      } else {
-        message.error(result.message || '启动失败')
-      }
-    } catch (e) {
-      message.error('启动失败: ' + e.message)
-    }
-  } else {
-    if (!inputFile.value) {
-      message.warning('请选择任务文件')
-      return
-    }
-
-    localStorage.setItem('scrape.last_input_file', inputFile.value)
-
-    const cookie = cookieInput.value.trim()
-
-    try {
-      const result = await store.startScrapeFromFile(inputFile.value, cookie, outputFolder.value, headless.value, selectedShopId.value)
-      if (result.success) {
-        console.log('文件轮询任务已启动')
-      } else {
-        message.error(result.message || '启动失败')
-      }
-    } catch (e) {
-      message.error('启动失败: ' + e.message)
-    }
+    fileOffset.value = fileState.value[file] !== undefined ? fileState.value[file] : 0
   }
 }
 
 async function selectLinkOutputFile() {
   try {
     const file = await store.selectOutputFile()
-    if (file) {
-      linkOutputFile.value = file
+    if (file) linkOutputFile.value = file
+  } catch (error) {
+    message.error(`${listExportText.selectFileFailed}: ${error.message}`)
+  }
+}
+
+async function startScrape() {
+  if (scrapeMode.value === 'links') {
+    const links = linksInput.value
+      .split('\n')
+      .map((item) => item.trim())
+      .filter((item) => item && /^https?:\/\//.test(item))
+
+    if (!links.length) {
+      message.warning('请输入至少一个有效的商品链接')
+      return
     }
-  } catch (e) {
-    message.error(listExportText.selectFileFailed + ': ' + e.message)
+
+    try {
+      const result = await store.startScrape(
+        links,
+        cookieInput.value.trim(),
+        outputFolder.value,
+        headless.value,
+        selectedShopId.value
+      )
+      if (!result.success) message.error(result.message || '启动失败')
+    } catch (error) {
+      message.error(`启动失败: ${error.message}`)
+    }
+    return
+  }
+
+  if (!inputFile.value) {
+    message.warning('请选择任务文件')
+    return
+  }
+
+  localStorage.setItem('scrape.last_input_file', inputFile.value)
+
+  try {
+    const result = await store.startScrapeFromFile(
+      inputFile.value,
+      cookieInput.value.trim(),
+      outputFolder.value,
+      headless.value,
+      selectedShopId.value
+    )
+    if (!result.success) message.error(result.message || '启动失败')
+  } catch (error) {
+    message.error(`启动失败: ${error.message}`)
+  }
+}
+
+async function stopScrape() {
+  try {
+    await store.stopScrape()
+    message.success('已发送停止请求')
+  } catch (error) {
+    message.error(`停止失败: ${error.message}`)
+  }
+}
+
+function clearLogs() {
+  store.resetScraper()
+}
+
+async function resetOffset() {
+  if (!inputFile.value) {
+    message.warning('请先选择任务文件')
+    return
+  }
+  dialog.warning({
+    title: '重置偏移',
+    content: `确定要重置文件“${inputFile.value}”的偏移量吗？`,
+    positiveText: '确定',
+    negativeText: '取消',
+    async onPositiveClick() {
+      try {
+        await store.resetFileOffset(inputFile.value)
+        fileOffset.value = 0
+        await loadFileState()
+        message.success('偏移量已重置')
+      } catch (error) {
+        message.error(`重置失败: ${error.message}`)
+      }
+    }
+  })
+}
+
+async function toggleAutoUpload() {
+  try {
+    const nextValue = !autoUploadEnabled.value
+    await store.setAutoUpload(nextValue)
+    autoUploadEnabled.value = nextValue
+    message.success(nextValue ? '已开启自动上传' : '已关闭自动上传')
+    if (nextValue) await store.startUploadWorker()
+  } catch (error) {
+    message.error(`设置失败: ${error.message}`)
+  }
+}
+
+async function clearQueue() {
+  dialog.warning({
+    title: '清空上传队列',
+    content: '确定要清空当前上传队列吗？',
+    positiveText: '清空',
+    negativeText: '取消',
+    async onPositiveClick() {
+      try {
+        await store.clearTaskQueue()
+        await loadQueueStatus()
+        message.success('队列已清空')
+      } catch (error) {
+        message.error(`清空失败: ${error.message}`)
+      }
+    }
+  })
+}
+
+async function saveUploadConfig() {
+  try {
+    await store.updateConfig('upload_headless', uploadHeadless.value)
+    await store.updateConfig('auto_publish', autoPublish.value)
+    message.success('上传配置已保存')
+  } catch (error) {
+    message.error(`保存失败: ${error.message}`)
   }
 }
 
@@ -304,7 +356,6 @@ async function extractListLinks() {
     message.warning(listExportText.needUrl)
     return
   }
-
   if (!targetDate.value.trim()) {
     message.warning(listExportText.needDate)
     return
@@ -319,412 +370,301 @@ async function extractListLinks() {
       cookieInput.value.trim(),
       headless.value
     )
-
     if (result.success) {
-      if (result.file_path) {
-        linkOutputFile.value = result.file_path
-      }
+      if (result.file_path) linkOutputFile.value = result.file_path
       message.success(`已导出 ${result.count || 0} 条商品链接`)
     } else {
       message.error(result.message || listExportText.exportFailed)
     }
-  } catch (e) {
-    message.error(listExportText.exportFailed + ': ' + e.message)
+  } catch (error) {
+    message.error(`${listExportText.exportFailed}: ${error.message}`)
   } finally {
     extractingLinks.value = false
   }
 }
 
-async function stopScrape() {
-  console.log('[DEBUG] stopScrape clicked!')
-  try {
-    console.log('[DEBUG] Calling store.stopScrape...')
-    const result = await store.stopScrape()
-    console.log('[DEBUG] store.stopScrape result:', result)
-    message.success('已发送停止请求')
-  } catch (e) {
-    console.error('[DEBUG] stopScrape failed:', e)
-    message.error('停止失败: ' + e.message)
-  }
-}
-
-function clearLogs() {
-  store.resetScraper()
-}
-
-function toggleMode(mode) {
-  scrapeMode.value = mode
-}
-
-function onInputFileChange(e) {
-  inputFile.value = e.target.value
-  if (fileState.value[inputFile.value] !== undefined) {
-    fileOffset.value = fileState.value[inputFile.value]
-  } else {
-    fileOffset.value = 0
-  }
-}
-
-async function resetOffset() {
-  if (!inputFile.value) {
-    message.warning('请先选择任务文件')
-    return
-  }
-  if (confirm(`确定要重置"${inputFile.value}" 的偏移量吗？`)) {
-    try {
-      await store.resetFileOffset(inputFile.value)
-      fileOffset.value = 0
-      await loadFileState()
-      message.success('偏移量已重置')
-    } catch (e) {
-      message.error('重置失败: ' + e.message)
-    }
-  }
+function togglePanelCollapsed() {
+  panelCollapsed.value = !panelCollapsed.value
 }
 </script>
 
 <template>
   <div class="space-y-6">
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-gray-800">17 网商品采集</h2>
-        <div v-if="isRunning" class="flex items-center space-x-2 bg-green-100 px-3 py-1 rounded-full">
-          <div class="animate-spin w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full"></div>
-          <span class="text-sm text-green-700">
-            {{ scrapeMode === 'file' ? '轮询中' : '采集中' }}
-            <span v-if="scrapeMode === 'file' && fileState[inputFile] !== undefined" class="text-green-600">
-              (偏移量：{{ fileState[inputFile] }})
-            </span>
-          </span>
-        </div>
-      </div>
-
-      <div class="mb-4 p-3 bg-gray-50 rounded-lg">
-        <label class="flex items-center space-x-3">
-          <input
-            v-model="scraperHeadless"
-            type="checkbox"
-            class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
-          />
-          <span class="text-sm font-medium text-gray-700">无头模式（爬虫运行时不显示浏览器窗口）</span>
-        </label>
-      </div>
-
-      <div class="space-y-4">
-        <div class="flex gap-2 mb-4">
-          <button
-            @click="toggleMode('links')"
-            :class="[
-              'px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-              scrapeMode === 'links'
-                ? 'bg-orange-100 text-orange-700 border border-orange-300'
-                : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'
-            ]"
-          >
-            链接模式
-          </button>
-          <button
-            @click="toggleMode('file')"
-            :class="[
-              'px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-              scrapeMode === 'file'
-                ? 'bg-orange-100 text-orange-700 border border-orange-300'
-                : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'
-            ]"
-          >
-            文件轮询模式
-          </button>
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">选择商家配置（可选）</label>
-          <select
-            v-model="selectedShopId"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            :disabled="isRunning"
-          >
-            <option value="">不选择（兼容旧数据）</option>
-            <option v-for="(s, id) in shops" :key="id" :value="id">
-              {{ s.shop_name || id }}
-            </option>
-          </select>
-          <p class="text-xs text-gray-500 mt-1">选择后会写入 shop_profile_id，上传时按该商家配置应用标题/属性补充</p>
-        </div>
-
-        <div v-if="scrapeMode === 'links'">
-          <label class="block text-sm font-medium text-gray-700 mb-2">商品链接（每行一个）</label>
-          <textarea
-            v-model="linksInput"
-            rows="6"
-            placeholder="https://xt.17zwd.com/item/xxx"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 font-mono text-sm"
-            :disabled="isRunning"
-          ></textarea>
-          <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 space-y-3">
-            <div class="text-sm font-semibold text-blue-900">{{ listExportText.title }}</div>
-            <input
-              v-model="listPageUrl"
-              type="text"
-              :placeholder="listExportText.listUrlPlaceholder"
-              class="w-full px-4 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              :disabled="isRunning || extractingLinks"
-            />
-            <input
-              v-model="targetDate"
-              type="text"
-              :placeholder="listExportText.datePlaceholder"
-              class="w-full px-4 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              :disabled="isRunning || extractingLinks"
-            />
-            <div class="flex gap-2">
-              <input
-                v-model="linkOutputFile"
-                type="text"
-                :placeholder="listExportText.outputPlaceholder"
-                class="flex-1 px-4 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                :disabled="isRunning || extractingLinks"
-              />
-              <button
-                @click="selectLinkOutputFile"
-                :disabled="isRunning || extractingLinks"
-                class="px-4 py-2 bg-white text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100 disabled:opacity-50"
-              >
-                {{ listExportText.chooseFile }}
-              </button>
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div class="min-w-0 space-y-4">
+        <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+          <template #header>
+            <div class="flex items-start justify-between gap-4">
+              <NThing title="商品爬取" description="支持链接采集与文件轮询，结果自动接入上传队列。" />
+              <NSpace size="small" align="center" wrap>
+                <NTag v-if="isRunning" type="success" round size="small">
+                  {{ scrapeMode === 'file' ? '轮询中' : '采集中' }}
+                </NTag>
+                <NTag v-else type="default" round size="small">空闲</NTag>
+                <NButton size="small" secondary @click="togglePanelCollapsed">
+                  {{ panelCollapsed ? '展开配置' : '收起配置' }}
+                </NButton>
+              </NSpace>
             </div>
-            <div class="flex items-center justify-between gap-3">
-              <p class="text-xs text-blue-800">
-                {{ listExportText.hint }} <code>{"{\"link\":\"url\",\"offset\":0}"}</code>
-              </p>
-              <button
-                @click="extractListLinks"
-                :disabled="isRunning || extractingLinks"
-                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {{ extractingLinks ? listExportText.exporting : listExportText.export }}
-              </button>
+          </template>
+
+          <div v-if="panelCollapsed" class="space-y-4">
+            <NAlert type="info">
+              配置区已收起。当前可以专注查看采集日志和上传日志；需要调整参数时再展开。
+            </NAlert>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="text-xs text-slate-500">采集模式</div>
+                <div class="mt-1 text-sm font-medium text-slate-900">
+                  {{ scrapeMode === 'file' ? '文件轮询模式' : '链接模式' }}
+                </div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="text-xs text-slate-500">商家配置</div>
+                <div class="mt-1 text-sm font-medium text-slate-900">
+                  {{ selectedShopId ? (shops[selectedShopId]?.shop_name || selectedShopId) : '未选择' }}
+                </div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="text-xs text-slate-500">输出目录</div>
+                <div class="mt-1 truncate text-sm font-medium text-slate-900">{{ outputFolder || '-' }}</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="text-xs text-slate-500">运行选项</div>
+                <div class="mt-1 text-sm font-medium text-slate-900">
+                  {{ headless ? '无头模式' : '显示浏览器' }}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div v-else>
-          <label class="block text-sm font-medium text-gray-700 mb-2">任务文件 (JSONL)</label>
-          <div class="flex gap-2">
-            <input
-              type="text"
-              v-model="inputFile"
-              placeholder="输入任务文件路径，或点击选择文件"
-              class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              :disabled="isRunning"
-              @change="onInputFileChange({ target: { value: inputFile } })"
-            />
-            <button
-              @click="selectTaskFile"
-              :disabled="isRunning"
-              class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50"
-            >
-              选择文件
-            </button>
-            <button
-              @click="resetOffset"
-              :disabled="isRunning || !inputFile"
-              class="px-4 py-2 bg-yellow-100 text-yellow-700 rounded-lg hover:bg-yellow-200 disabled:opacity-50"
-            >
-              重置Offset
-            </button>
-          </div>
-          <div v-if="inputFile && fileState[inputFile] !== undefined" class="mt-2 text-sm text-gray-600">
-            当前偏移量 <span class="font-mono text-orange-600">{{ fileState[inputFile] }}</span>
-          </div>
-          <p class="text-xs text-gray-500 mt-1">文件格式：每行一个JSON，包含 link 和 offset 字段</p>
-        </div>
+          <NForm v-else label-placement="top" size="small">
+            <NGrid :cols="24" :x-gap="12">
+              <NGi :span="24" :md="12">
+                <NFormItem label="采集模式">
+                  <NSpace>
+                    <NButton :type="scrapeMode === 'links' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'links'">链接模式</NButton>
+                    <NButton :type="scrapeMode === 'file' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'file'">文件轮询模式</NButton>
+                  </NSpace>
+                </NFormItem>
+              </NGi>
+              <NGi :span="24" :md="12">
+                <NFormItem label="商家配置（可选）">
+                  <NSelect v-model:value="selectedShopId" :options="shopOptions" :disabled="isRunning" />
+                </NFormItem>
+              </NGi>
+            </NGrid>
 
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">
-            Cookie（可选，需要登录时填写）
-            <button
-              @click="saveCookie"
-              :disabled="isRunning"
-              class="ml-2 px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 disabled:opacity-50"
-            >
-              保存
-            </button>
-          </label>
-          <input
-            v-model="cookieInput"
-            type="text"
-            placeholder="登录17网后的Cookie，保存后会自动填写"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            :disabled="isRunning"
-          />
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">输出文件夹</label>
-            <div class="flex gap-2">
-              <input
-                v-model="outputFolder"
-                type="text"
-                placeholder="17zwd_output"
-                class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            <NFormItem v-if="scrapeMode === 'links'" label="商品链接（每行一个）">
+              <NInput
+                v-model:value="linksInput"
+                type="textarea"
+                :autosize="{ minRows: 4, maxRows: 10 }"
+                placeholder="https://xt.17zwd.com/item/xxx"
                 :disabled="isRunning"
               />
-              <button
-                @click="selectOutputFolder"
-                :disabled="isRunning"
-                class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50"
-              >
-                浏览
-              </button>
-            </div>
+            </NFormItem>
+
+            <template v-else>
+              <NFormItem label="任务文件（JSONL）">
+                <NSpace vertical size="small" style="width: 100%">
+                  <NSpace wrap style="width: 100%">
+                    <NInput v-model:value="inputFile" placeholder="输入任务文件路径，或点击选择文件" :disabled="isRunning" style="min-width: 260px; flex: 1" />
+                    <NButton size="small" @click="selectTaskFile" :disabled="isRunning">选择文件</NButton>
+                    <NButton size="small" secondary type="warning" @click="resetOffset" :disabled="isRunning || !inputFile">重置偏移</NButton>
+                  </NSpace>
+                  <div class="text-xs text-slate-500">
+                    当前偏移量：
+                    <span class="font-mono text-orange-600">{{ inputFile && fileState[inputFile] !== undefined ? fileState[inputFile] : fileOffset }}</span>
+                  </div>
+                </NSpace>
+              </NFormItem>
+            </template>
+
+            <NGrid :cols="24" :x-gap="12">
+              <NGi :span="24" :md="16">
+                <NFormItem label="Cookie（可选）">
+                  <NSpace wrap style="width: 100%">
+                    <NInput
+                      v-model:value="cookieInput"
+                      placeholder="登录 17 网后的 Cookie，保存后会自动回填"
+                      :disabled="isRunning"
+                      style="min-width: 280px; flex: 1"
+                    />
+                    <NButton size="small" secondary type="success" @click="saveCookie" :disabled="isRunning">保存 Cookie</NButton>
+                  </NSpace>
+                </NFormItem>
+              </NGi>
+              <NGi :span="24" :md="8">
+                <NFormItem label="输出目录">
+                  <NSpace wrap style="width: 100%">
+                    <NInput v-model:value="outputFolder" :disabled="isRunning" style="min-width: 180px; flex: 1" />
+                    <NButton size="small" @click="selectOutputFolder" :disabled="isRunning">浏览</NButton>
+                  </NSpace>
+                </NFormItem>
+              </NGi>
+            </NGrid>
+
+            <NFormItem>
+              <NCheckbox v-model:checked="headless" :disabled="isRunning">无头模式（采集时不显示浏览器窗口）</NCheckbox>
+            </NFormItem>
+
+            <NSpace wrap>
+              <NButton type="primary" :disabled="isRunning" @click="startScrape">
+                {{ scrapeMode === 'file' ? '开始轮询' : '开始采集' }}
+              </NButton>
+              <NButton type="error" secondary :disabled="!isRunning" @click="stopScrape">停止</NButton>
+              <NButton secondary @click="clearLogs">清空日志</NButton>
+            </NSpace>
+
+            <NAlert
+              v-if="store.scraperStatus.idle_timed_out && store.scraperStatus.idle_message"
+              type="warning"
+              class="mt-4"
+            >
+              {{ store.scraperStatus.idle_message }}
+            </NAlert>
+          </NForm>
+        </NCard>
+
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="min-w-0">
+            <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+              <template #header>
+                <NThing title="采集日志" description="空闲和运行中都保持同样高度，便于对比查看。" />
+              </template>
+              <div class="rounded-2xl bg-slate-950 p-4 text-sm text-slate-100" style="height: 24rem; overflow-y: auto;">
+                <NEmpty
+                  v-if="logs.length === 0"
+                  description="当前没有采集输出"
+                  class="h-full flex items-center justify-center"
+                />
+                <div v-else class="space-y-2 font-mono">
+                  <div v-for="(log, index) in logs" :key="`scrape-${index}`">
+                    <span class="text-slate-500">[{{ log.time }}]</span>
+                    <span class="ml-2 break-all">{{ log.message }}</span>
+                  </div>
+                </div>
+              </div>
+            </NCard>
           </div>
-          <div class="flex items-center pt-6">
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input
-                v-model="headless"
-                type="checkbox"
-                class="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
-                :disabled="isRunning"
-              />
-              <span class="text-sm text-gray-700">无头模式（不显示浏览器）</span>
-            </label>
-          </div>
-        </div>
 
-        <div class="flex gap-3">
-          <button
-            @click="startScrape"
-            :disabled="isRunning"
-            class="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {{ isRunning ? (scrapeMode === 'file' ? '轮询中...' : '采集中...') : (scrapeMode === 'file' ? '开始轮询' : '开始采集') }}
-          </button>
-          <button
-            @click="stopScrape"
-            :disabled="!isRunning"
-            class="px-6 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            停止
-          </button>
-          <button
-            @click="clearLogs"
-            class="px-4 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200"
-          >
-            清空日志
-          </button>
-        </div>
-
-        <div
-          v-if="store.scraperStatus.idle_timed_out && store.scraperStatus.idle_message"
-          class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700"
-        >
-          {{ store.scraperStatus.idle_message }}
-        </div>
-      </div>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm p-4">
-      <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center space-x-2">
-          <h3 class="text-md font-semibold text-gray-800">上传队列</h3>
-          <span v-if="autoUploadEnabled" class="px-2 py-0.5 text-xs bg-green-100 text-green-700 rounded-full">自动上传已开启</span>
-        </div>
-        <div class="flex items-center space-x-2">
-          <button
-            @click="toggleAutoUpload"
-            :class="[
-              'px-3 py-1 rounded-lg text-sm font-medium transition-colors',
-              autoUploadEnabled
-                ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                : 'bg-green-100 text-green-700 hover:bg-green-200'
-            ]"
-          >
-            {{ autoUploadEnabled ? '关闭自动上传' : '开启自动上传' }}
-          </button>
-          <button
-            @click="clearQueue"
-            class="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200"
-          >
-            清空队列
-          </button>
-        </div>
-      </div>
-      <div class="grid grid-cols-4 gap-4 text-sm mb-4">
-        <div class="bg-gray-50 rounded-lg p-3">
-          <div class="text-gray-500">待处理</div>
-          <div class="text-xl font-semibold text-gray-800">{{ queueStatus.pending || 0 }}</div>
-        </div>
-        <div class="bg-gray-50 rounded-lg p-3">
-          <div class="text-gray-500">处理中</div>
-          <div class="text-xl font-semibold text-blue-600">{{ queueStatus.processing || 0 }}</div>
-        </div>
-        <div class="bg-gray-50 rounded-lg p-3">
-          <div class="text-gray-500">失败</div>
-          <div class="text-xl font-semibold text-red-600">{{ queueStatus.failed || 0 }}</div>
-        </div>
-        <div class="bg-gray-50 rounded-lg p-3">
-          <div class="text-gray-500">总计</div>
-          <div class="text-xl font-semibold text-gray-800">{{ queueStatus.total || 0 }}</div>
-        </div>
-      </div>
-
-      <div class="border-t pt-4 space-y-3">
-        <h4 class="text-sm font-semibold text-gray-700">自动上传配置</h4>
-        <div>
-          <label class="flex items-center space-x-3">
-            <input
-              v-model="uploadHeadless"
-              type="checkbox"
-              class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
-            />
-            <span class="text-sm font-medium text-gray-700">无头模式（上传时不显示浏览器窗口）</span>
-          </label>
-        </div>
-        <div>
-          <label class="flex items-center space-x-3">
-            <input
-              v-model="autoPublish"
-              type="checkbox"
-              class="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
-            />
-            <span class="text-sm font-medium text-gray-700">自动发布（上传完成后自动点击发布按钮）</span>
-          </label>
-        </div>
-        <button
-          @click="saveUploadConfig"
-          class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm"
-        >
-          保存上传配置
-        </button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="bg-white rounded-xl shadow-sm p-6">
-        <h3 class="text-md font-semibold text-gray-800 mb-3">采集日志</h3>
-        <div class="bg-gray-900 rounded-lg p-4 h-80 overflow-y-auto font-mono text-sm">
-          <div v-if="logs.length === 0" class="text-gray-500">
-            等待采集任务开始...
-          </div>
-          <div v-for="(log, index) in logs" :key="`scrape-${index}`" class="text-gray-300 mb-1">
-            <span class="text-gray-500">[{{ log.time }}]</span>
-            <span class="ml-2">{{ log.message }}</span>
+          <div class="min-w-0">
+            <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+              <template #header>
+                <NThing title="上传日志" description="与采集日志保持一致高度，单独滚动，不互相影响。" />
+              </template>
+              <div class="rounded-2xl bg-slate-950 p-4 text-sm text-slate-100" style="height: 24rem; overflow-y: auto;">
+                <NEmpty
+                  v-if="uploadLogs.length === 0"
+                  description="当前没有上传输出"
+                  class="h-full flex items-center justify-center"
+                />
+                <div v-else class="space-y-2 font-mono">
+                  <div v-for="(log, index) in uploadLogs" :key="`upload-${index}`">
+                    <span class="text-slate-500">[{{ log.time }}]</span>
+                    <span class="ml-2 break-all">{{ log.message }}</span>
+                  </div>
+                </div>
+              </div>
+            </NCard>
           </div>
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm p-6">
-        <h3 class="text-md font-semibold text-gray-800 mb-3">上传日志</h3>
-        <div class="bg-gray-900 rounded-lg p-4 h-80 overflow-y-auto font-mono text-sm">
-          <div v-if="uploadLogs.length === 0" class="text-gray-500">
-            等待上传任务开始...
-          </div>
-          <div v-for="(log, index) in uploadLogs" :key="`upload-${index}`" class="text-gray-300 mb-1">
-            <span class="text-gray-500">[{{ log.time }}]</span>
-            <span class="ml-2">{{ log.message }}</span>
-          </div>
-        </div>
+      <div class="min-w-0">
+        <NSpace vertical :size="16">
+          <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+            <template #header>
+              <div class="flex items-start justify-between gap-4">
+                <NThing title="上传队列与运行配置" description="查看队列状态，控制自动上传与发布模式。" />
+                <NTag :type="autoUploadEnabled ? 'success' : 'default'" round size="small">
+                  {{ autoUploadEnabled ? '自动上传已开启' : '自动上传已关闭' }}
+                </NTag>
+              </div>
+            </template>
+
+            <NGrid :cols="24" :x-gap="12" :y-gap="12">
+              <NGi :span="12">
+                <div class="rounded-2xl bg-slate-50 p-4">
+                  <div class="text-xs text-slate-500">待处理</div>
+                  <div class="mt-1 text-2xl font-semibold text-slate-900">{{ queueStatus.pending || 0 }}</div>
+                </div>
+              </NGi>
+              <NGi :span="12">
+                <div class="rounded-2xl bg-slate-50 p-4">
+                  <div class="text-xs text-slate-500">处理中</div>
+                  <div class="mt-1 text-2xl font-semibold text-sky-600">{{ queueStatus.processing || 0 }}</div>
+                </div>
+              </NGi>
+              <NGi :span="12">
+                <div class="rounded-2xl bg-slate-50 p-4">
+                  <div class="text-xs text-slate-500">失败</div>
+                  <div class="mt-1 text-2xl font-semibold text-rose-600">{{ queueStatus.failed || 0 }}</div>
+                </div>
+              </NGi>
+              <NGi :span="12">
+                <div class="rounded-2xl bg-slate-50 p-4">
+                  <div class="text-xs text-slate-500">总计</div>
+                  <div class="mt-1 text-2xl font-semibold text-slate-900">{{ queueStatus.total || 0 }}</div>
+                </div>
+              </NGi>
+            </NGrid>
+
+            <NForm label-placement="top" size="small" class="mt-4">
+              <NFormItem>
+                <NCheckbox v-model:checked="uploadHeadless">无头模式（上传时不显示浏览器窗口）</NCheckbox>
+              </NFormItem>
+              <NFormItem>
+                <NCheckbox v-model:checked="autoPublish">自动发布（上传完成后自动点击发布按钮）</NCheckbox>
+              </NFormItem>
+            </NForm>
+
+            <NSpace wrap>
+              <NButton size="small" :type="autoUploadEnabled ? 'error' : 'success'" secondary @click="toggleAutoUpload">
+                {{ autoUploadEnabled ? '关闭自动上传' : '开启自动上传' }}
+              </NButton>
+              <NButton size="small" secondary @click="saveUploadConfig">保存上传配置</NButton>
+              <NButton size="small" secondary type="warning" @click="clearQueue">清空队列</NButton>
+            </NSpace>
+          </NCard>
+
+          <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+            <template #header>
+              <NThing :title="listExportText.title" description="将列表页中指定日期及之后的商品链接导出成任务 txt。" />
+            </template>
+
+            <NForm label-placement="top" size="small">
+              <NFormItem label="列表页链接">
+                <NInput v-model:value="listPageUrl" :placeholder="listExportText.listUrlPlaceholder" :disabled="isRunning || extractingLinks" />
+              </NFormItem>
+              <NFormItem label="指定日期">
+                <NInput v-model:value="targetDate" :placeholder="listExportText.datePlaceholder" :disabled="isRunning || extractingLinks" />
+              </NFormItem>
+              <NFormItem label="输出文件">
+                <NSpace wrap style="width: 100%">
+                  <NInput
+                    v-model:value="linkOutputFile"
+                    :placeholder="listExportText.outputPlaceholder"
+                    :disabled="isRunning || extractingLinks"
+                    style="min-width: 220px; flex: 1"
+                  />
+                  <NButton size="small" @click="selectLinkOutputFile" :disabled="isRunning || extractingLinks">
+                    {{ listExportText.chooseFile }}
+                  </NButton>
+                </NSpace>
+              </NFormItem>
+            </NForm>
+
+            <NAlert type="info" class="mb-4">
+              {{ listExportText.hint }} <code>{"{\"link\":\"url\",\"offset\":0}"}</code>
+            </NAlert>
+
+            <NButton type="primary" size="small" :loading="extractingLinks" :disabled="isRunning || extractingLinks" @click="extractListLinks">
+              {{ extractingLinks ? listExportText.exporting : listExportText.export }}
+            </NButton>
+          </NCard>
+        </NSpace>
       </div>
     </div>
   </div>

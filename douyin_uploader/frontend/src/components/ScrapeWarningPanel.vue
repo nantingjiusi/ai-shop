@@ -1,121 +1,111 @@
-<template>
-  <div class="space-y-6">
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 class="text-lg font-semibold text-gray-800">材质告警记录</h2>
-          <p class="mt-1 text-sm text-gray-500">
-            这里会展示采集过程中落库的材质告警，方便按商品追溯问题。
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <input
-            v-model="keyword"
-            type="text"
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
-            placeholder="搜索 商品ID / 货号 / 标题 / 告警内容"
-            @keyup.enter="loadWarnings"
-          />
-          <button
-            class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200"
-            :disabled="loading"
-            @click="loadWarnings"
-          >
-            {{ loading ? '加载中...' : '刷新记录' }}
-          </button>
-        </div>
-      </div>
-
-      <div class="mt-4 flex items-center justify-between text-sm text-gray-500">
-        <span>共 {{ warnings.length }} 条记录</span>
-        <span>默认展示最近 {{ limit }} 条</span>
-      </div>
-
-      <div v-if="warnings.length" class="mt-4 overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 text-sm">
-          <thead class="bg-gray-50">
-            <tr>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">时间</th>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">17网商品ID</th>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">货号</th>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">标题</th>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">告警</th>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">原始材质</th>
-              <th class="px-3 py-3 text-left font-medium text-gray-600">解析结果</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 bg-white">
-            <tr v-for="item in warnings" :key="item.id" class="align-top">
-              <td class="px-3 py-3 text-gray-500 whitespace-nowrap">{{ formatTime(item.created_at) }}</td>
-              <td class="px-3 py-3 text-gray-700 whitespace-nowrap">{{ item.item_id || '-' }}</td>
-              <td class="px-3 py-3 text-gray-700 whitespace-nowrap">{{ item.sku || '-' }}</td>
-              <td class="px-3 py-3 text-gray-700 min-w-[240px]">
-                <div class="font-medium">{{ item.title || '-' }}</div>
-                <div v-if="item.url" class="mt-1 break-all text-xs text-gray-400">{{ item.url }}</div>
-              </td>
-              <td class="px-3 py-3 min-w-[220px]">
-                <div class="font-medium text-amber-700">{{ item.message || item.code || '-' }}</div>
-                <div v-if="item.code" class="mt-1 text-xs text-gray-400">{{ item.code }}</div>
-              </td>
-              <td class="px-3 py-3 min-w-[220px] text-gray-700 break-all">
-                {{ item.detail?.raw_text || '-' }}
-              </td>
-              <td class="px-3 py-3 min-w-[240px]">
-                <div v-if="formatParsed(item.detail?.parsed)" class="whitespace-pre-wrap break-all text-gray-700">
-                  {{ formatParsed(item.detail?.parsed) }}
-                </div>
-                <span v-else class="text-gray-400">-</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div v-else class="mt-6 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
-        暂无材质告警记录
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { onMounted, ref } from 'vue'
-import { createDiscreteApi } from 'naive-ui'
+import { computed, h, onMounted, ref } from 'vue'
+import {
+  NButton,
+  NCard,
+  NDataTable,
+  NEmpty,
+  NInput,
+  NSelect,
+  NSpace,
+  NTag,
+  useMessage
+} from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
-const { message } = createDiscreteApi(['message'])
+const message = useMessage()
 
 const warnings = ref([])
 const keyword = ref('')
+const sourceFilter = ref('')
 const loading = ref(false)
 const limit = 200
+
+const sourceOptions = [
+  { label: '全部告警', value: '' },
+  { label: '采集告警', value: 'scrape' },
+  { label: '上传告警', value: 'upload' }
+]
+
+const sourceSummary = computed(() => {
+  const counts = { scrape: 0, upload: 0 }
+  for (const item of warnings.value) {
+    if (item.source === 'upload') counts.upload += 1
+    else counts.scrape += 1
+  }
+  return counts
+})
 
 function formatTime(value) {
   if (!value) return '-'
   return String(value).replace('T', ' ').slice(0, 19)
 }
 
-function formatParsed(parsed) {
-  if (!Array.isArray(parsed) || !parsed.length) return ''
-  return parsed
-    .map((item) => {
-      const name = item?.name || ''
-      const percent = item?.percent || ''
-      return percent ? `${name} ${percent}%` : name
-    })
-    .filter(Boolean)
-    .join('\n')
+function sourceLabel(source) {
+  return source === 'upload' ? '上传告警' : '采集告警'
 }
+
+function sourceTagType(source) {
+  return source === 'upload' ? 'error' : 'warning'
+}
+
+function categoryLabel(category) {
+  if (category === 'upload_error') return '上传失败'
+  if (category === 'scrape_error') return '采集异常'
+  return category || '-'
+}
+
+const columns = [
+  {
+    title: '时间',
+    key: 'created_at',
+    minWidth: 168,
+    render: (row) => formatTime(row.created_at)
+  },
+  {
+    title: '来源',
+    key: 'source',
+    minWidth: 110,
+    render: (row) => h(NTag, { round: true, size: 'small', type: sourceTagType(row.source) }, { default: () => sourceLabel(row.source) })
+  },
+  {
+    title: '分类',
+    key: 'category',
+    minWidth: 120,
+    render: (row) => categoryLabel(row.category)
+  },
+  {
+    title: '任务 / 商品',
+    key: 'target',
+    minWidth: 220,
+    render: (row) => row.task_id || row.item_id || row.sku || '-'
+  },
+  {
+    title: '标题',
+    key: 'title',
+    minWidth: 260,
+    render: (row) => row.title || '-'
+  },
+  {
+    title: '告警内容',
+    key: 'message',
+    minWidth: 320,
+    render: (row) => row.message || row.code || '-'
+  }
+]
 
 async function loadWarnings() {
   loading.value = true
   try {
-    const res = await store.fetchScrapeWarnings({ limit, keyword: keyword.value })
+    const res = await store.fetchScrapeWarnings({
+      limit,
+      keyword: keyword.value,
+      source: sourceFilter.value || undefined
+    })
     warnings.value = res.items || []
-  } catch (e) {
-    message.error(`加载材质告警失败: ${e.message}`)
+  } catch (error) {
+    message.error(`加载告警记录失败: ${error.message}`)
   } finally {
     loading.value = false
   }
@@ -123,3 +113,56 @@ async function loadWarnings() {
 
 onMounted(loadWarnings)
 </script>
+
+<template>
+  <div class="space-y-6">
+    <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+      <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <div class="text-2xl font-semibold text-slate-900">告警中心</div>
+          <p class="mt-1 text-sm text-slate-500">
+            集中查看采集告警与上传最终失败告警。上传过程中可通过重试自动恢复的错误，不会落到这里。
+          </p>
+        </div>
+
+        <NSpace wrap :size="[10, 10]">
+          <NSelect
+            v-model:value="sourceFilter"
+            :options="sourceOptions"
+            size="small"
+            class="min-w-[140px]"
+          />
+          <NInput
+            v-model:value="keyword"
+            clearable
+            size="small"
+            placeholder="搜索任务 ID / 商品 ID / 货号 / 标题 / 告警内容"
+            class="min-w-[240px]"
+            @keyup.enter="loadWarnings"
+          />
+          <NButton type="primary" size="small" :loading="loading" @click="loadWarnings">刷新记录</NButton>
+        </NSpace>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+        <span>共 {{ warnings.length }} 条记录</span>
+        <NTag round type="warning">采集告警 {{ sourceSummary.scrape }}</NTag>
+        <NTag round type="error">上传告警 {{ sourceSummary.upload }}</NTag>
+        <NTag round type="info">默认显示最近 {{ limit }} 条</NTag>
+      </div>
+
+      <div class="mt-4">
+        <NEmpty v-if="!warnings.length && !loading" description="暂无告警记录" />
+        <NDataTable
+          v-else
+          :columns="columns"
+          :data="warnings"
+          :loading="loading"
+          size="small"
+          :pagination="{ pageSize: 20 }"
+          scroll-x="1320"
+        />
+      </div>
+    </NCard>
+  </div>
+</template>

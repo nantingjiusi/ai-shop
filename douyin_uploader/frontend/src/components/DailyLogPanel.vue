@@ -1,10 +1,22 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { createDiscreteApi } from 'naive-ui'
+import {
+  NAlert,
+  NButton,
+  NCard,
+  NEmpty,
+  NInput,
+  NSpace,
+  NTag,
+  NThing,
+  useDialog,
+  useMessage
+} from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
-const { message } = createDiscreteApi(['message'])
+const message = useMessage()
+const dialog = useDialog()
 
 const selectedDate = ref(formatDate(new Date()))
 const content = ref('')
@@ -56,13 +68,13 @@ function renderMarkdown(source) {
 
   const flushList = () => {
     if (!listItems.length) return
-    html.push(`<ul>${listItems.map(item => `<li>${renderInline(item)}</li>`).join('')}</ul>`)
+    html.push(`<ul>${listItems.map((item) => `<li>${renderInline(item)}</li>`).join('')}</ul>`)
     listItems = []
   }
 
   const flushOrderedList = () => {
     if (!orderedItems.length) return
-    html.push(`<ol>${orderedItems.map(item => `<li>${renderInline(item)}</li>`).join('')}</ol>`)
+    html.push(`<ol>${orderedItems.map((item) => `<li>${renderInline(item)}</li>`).join('')}</ol>`)
     orderedItems = []
   }
 
@@ -148,10 +160,7 @@ function renderMarkdown(source) {
   return html.join('')
 }
 
-const sortedLogs = computed(() => {
-  return [...(store.dailyLogs || [])].sort((a, b) => b.date.localeCompare(a.date))
-})
-
+const sortedLogs = computed(() => [...(store.dailyLogs || [])].sort((a, b) => b.date.localeCompare(a.date)))
 const previewHtml = computed(() => renderMarkdown(content.value))
 
 async function loadLogList() {
@@ -160,8 +169,18 @@ async function loadLogList() {
 
 async function loadLog(date, { silent = false } = {}) {
   if (!silent && dirty.value) {
-    const ok = window.confirm('当前日志还没有保存，确定切换吗？')
-    if (!ok) return
+    const confirmed = await new Promise((resolve) => {
+      dialog.warning({
+        title: '切换日志',
+        content: '当前日志还没有保存，继续切换会丢失未保存内容，是否继续？',
+        positiveText: '继续切换',
+        negativeText: '取消',
+        onPositiveClick: () => resolve(true),
+        onNegativeClick: () => resolve(false),
+        onClose: () => resolve(false)
+      })
+    })
+    if (!confirmed) return
   }
 
   loading.value = true
@@ -205,8 +224,18 @@ async function removeLog() {
     message.warning('请先选择要删除的日志')
     return
   }
-  const ok = window.confirm(`确定删除 ${selectedDate.value} 的日志吗？`)
-  if (!ok) return
+  const confirmed = await new Promise((resolve) => {
+    dialog.error({
+      title: '删除日志',
+      content: `确定删除 ${selectedDate.value} 的日志吗？`,
+      positiveText: '删除',
+      negativeText: '取消',
+      onPositiveClick: () => resolve(true),
+      onNegativeClick: () => resolve(false),
+      onClose: () => resolve(false)
+    })
+  })
+  if (!confirmed) return
 
   try {
     await store.deleteDailyLog(selectedDate.value)
@@ -224,7 +253,7 @@ async function removeLog() {
 
 onMounted(async () => {
   await loadLogList()
-  const existing = sortedLogs.value.find(item => item.date === selectedDate.value)
+  const existing = sortedLogs.value.find((item) => item.date === selectedDate.value)
   if (existing) {
     await loadLog(existing.date, { silent: true })
   } else {
@@ -236,94 +265,162 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <h2 class="text-lg font-semibold text-gray-800">日志管理</h2>
-          <p class="text-sm text-gray-500 mt-1">按天记录，内容直接保存为 Markdown 文件。</p>
-        </div>
-        <div class="flex gap-2">
-          <button class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm" @click="createTodayLog">
-            打开今日日志
-          </button>
-          <button class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm disabled:opacity-60" :disabled="saving" @click="saveLog">
-            {{ saving ? '保存中...' : '保存日志' }}
-          </button>
-        </div>
+    <NCard :bordered="false" size="large" class="rounded-3xl shadow-sm">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <NThing>
+          <template #header>
+            <div class="text-2xl font-semibold text-slate-900">日志管理</div>
+          </template>
+          <template #description>
+            <div class="text-sm text-slate-500">按天记录工作内容，正文使用 Markdown 保存并实时预览。</div>
+          </template>
+        </NThing>
+
+        <NSpace wrap>
+          <NButton secondary @click="createTodayLog">打开今日日志</NButton>
+          <NButton type="primary" :loading="saving" @click="saveLog">保存日志</NButton>
+        </NSpace>
       </div>
 
-      <div class="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)] gap-6">
-        <aside class="border border-gray-200 rounded-xl p-4 bg-gray-50">
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-2">日志日期</label>
-            <input
-              v-model="selectedDate"
-              type="date"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              @change="loadLog(selectedDate)"
-            />
-          </div>
-
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-medium text-gray-700">历史日志</h3>
-            <button class="text-xs text-red-600 hover:text-red-700" @click="removeLog">删除当前</button>
-          </div>
-
-          <div v-if="!sortedLogs.length" class="text-sm text-gray-400 py-8 text-center">
-            还没有日志，先写第一篇吧。
-          </div>
-
-          <div v-else class="space-y-2 max-h-[560px] overflow-y-auto">
-            <button
-              v-for="item in sortedLogs"
-              :key="item.date"
-              class="w-full text-left p-3 rounded-lg border transition-colors"
-              :class="item.date === selectedDate ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white hover:bg-gray-100'"
-              @click="loadLog(item.date)"
-            >
-              <div class="text-sm font-medium text-gray-800">{{ item.date }}</div>
-              <div class="text-xs text-gray-500 mt-1 truncate">{{ item.preview || '空日志' }}</div>
-            </button>
-          </div>
-        </aside>
-
-        <section class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div class="text-sm text-gray-500">
-              当前文件：<span class="font-medium text-gray-700">{{ selectedDate }}.md</span>
+      <div class="daily-log-layout">
+        <NCard embedded class="rounded-2xl daily-log-sidebar">
+          <NSpace vertical :size="14" class="daily-log-sidebar-inner">
+            <div>
+              <label class="mb-2 block text-sm font-medium text-slate-700">日志日期</label>
+              <NInput v-model:value="selectedDate" type="date" @update:value="loadLog(selectedDate)" />
             </div>
-            <div class="text-sm" :class="dirty ? 'text-orange-600' : 'text-emerald-600'">
+
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-medium text-slate-700">历史日志</div>
+              <NButton text type="error" @click="removeLog">删除当前</NButton>
+            </div>
+
+            <NEmpty v-if="!sortedLogs.length" description="还没有日志，先写第一篇吧。" />
+
+            <div v-else class="daily-log-history-scroll">
+              <NSpace vertical :size="8">
+                <NCard
+                  v-for="item in sortedLogs"
+                  :key="item.date"
+                  size="small"
+                  embedded
+                  class="cursor-pointer rounded-2xl transition-all"
+                  :class="item.date === selectedDate ? 'ring-2 ring-blue-500' : ''"
+                  @click="loadLog(item.date)"
+                >
+                  <div class="space-y-1">
+                    <div class="text-sm font-medium text-slate-800">{{ item.date }}</div>
+                    <div class="truncate text-xs text-slate-500">{{ item.preview || '空日志' }}</div>
+                  </div>
+                </NCard>
+              </NSpace>
+            </div>
+          </NSpace>
+        </NCard>
+
+        <div class="space-y-4 min-w-0">
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="text-sm text-slate-500">
+              当前文件：
+              <span class="font-medium text-slate-700">{{ selectedDate }}.md</span>
+            </div>
+            <NTag :type="dirty ? 'warning' : 'success'" round>
               {{ dirty ? '有未保存改动' : '已保存' }}
-            </div>
+            </NTag>
           </div>
 
-          <div v-if="loading" class="rounded-xl border border-gray-200 bg-gray-50 p-6 text-sm text-gray-500">
+          <NAlert v-if="loading" type="info" :show-icon="false" class="rounded-2xl">
             正在加载日志内容...
-          </div>
+          </NAlert>
 
-          <div v-else class="grid grid-cols-1 2xl:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Markdown 编辑区</label>
-              <textarea
-                v-model="content"
-                class="w-full min-h-[560px] px-4 py-3 border border-gray-300 rounded-xl font-mono text-sm leading-6 focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="在这里写今天的日志，支持 Markdown。"
-                @input="dirty = true"
-              />
-            </div>
+          <div v-else class="editor-preview-grid">
+            <NCard embedded class="rounded-2xl daily-log-panel">
+              <template #header>Markdown 编辑区</template>
+              <div class="daily-log-panel-body">
+                <NInput
+                  class="daily-log-editor-input"
+                  v-model:value="content"
+                  type="textarea"
+                  :autosize="false"
+                  placeholder="在这里写今天的日志，支持 Markdown。"
+                  @update:value="dirty = true"
+                />
+              </div>
+            </NCard>
 
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">预览</label>
-              <div class="markdown-preview min-h-[560px] border border-gray-200 rounded-xl bg-white px-6 py-4 overflow-y-auto" v-html="previewHtml" />
-            </div>
+            <NCard embedded class="rounded-2xl daily-log-panel">
+              <template #header>预览</template>
+              <div class="daily-log-panel-body">
+                <div class="markdown-preview" v-html="previewHtml" />
+              </div>
+            </NCard>
           </div>
-        </section>
+        </div>
       </div>
-    </div>
+    </NCard>
   </div>
 </template>
 
 <style scoped>
+.daily-log-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.daily-log-sidebar {
+  min-height: 620px;
+}
+
+.daily-log-sidebar-inner {
+  height: 100%;
+}
+
+.daily-log-history-scroll {
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.editor-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.daily-log-panel {
+  min-height: 620px;
+}
+
+.daily-log-panel-body {
+  height: 560px;
+  overflow-y: auto;
+}
+
+.daily-log-editor-input {
+  height: 100%;
+}
+
+.daily-log-editor-input :deep(.n-input-wrapper),
+.daily-log-editor-input :deep(.n-input__textarea),
+.daily-log-editor-input :deep(textarea) {
+  height: 100%;
+}
+
+.daily-log-editor-input :deep(textarea) {
+  min-height: 100%;
+  resize: none;
+}
+
+.markdown-preview {
+  min-height: 100%;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding: 1rem 1.25rem;
+}
+
 .markdown-preview :deep(h1),
 .markdown-preview :deep(h2),
 .markdown-preview :deep(h3),
@@ -381,21 +478,68 @@ onMounted(async () => {
 }
 
 .markdown-preview :deep(pre) {
-  background: #111827;
-  color: #f9fafb;
-  padding: 1rem;
-  border-radius: 0.75rem;
+  background: linear-gradient(180deg, #0f172a, #111827);
+  color: #e5eefc;
+  padding: 1rem 1.1rem;
+  border-radius: 0.9rem;
   overflow-x: auto;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px rgba(15, 23, 42, 0.18);
+  position: relative;
 }
 
 .markdown-preview :deep(pre code) {
   background: transparent;
   color: inherit;
   padding: 0;
+  display: block;
+  font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  tab-size: 2;
+}
+
+.markdown-preview :deep(pre::before) {
+  content: 'code';
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.72);
 }
 
 .markdown-preview :deep(a) {
   color: #2563eb;
   text-decoration: underline;
+}
+
+@media (max-width: 1280px) {
+  .editor-preview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .daily-log-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .daily-log-sidebar {
+    min-height: auto;
+  }
+
+  .daily-log-history-scroll {
+    max-height: 320px;
+  }
+
+  .daily-log-panel {
+    min-height: auto;
+  }
+
+  .daily-log-panel-body {
+    height: 420px;
+  }
 }
 </style>

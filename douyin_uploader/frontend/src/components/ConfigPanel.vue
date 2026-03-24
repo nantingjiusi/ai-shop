@@ -1,10 +1,32 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  NButton,
+  NCard,
+  NDescriptions,
+  NDescriptionsItem,
+  NEmpty,
+  NForm,
+  NFormItem,
+  NGrid,
+  NGridItem,
+  NInput,
+  NInputNumber,
+  NModal,
+  NSpace,
+  NSwitch,
+  NTag,
+  useDialog,
+  useMessage
+} from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
+const message = useMessage()
+const dialog = useDialog()
 
 const saving = ref(false)
+const activeEditor = ref('')
 
 const pricingStrategies = ref([])
 const editingStrategyId = ref(null)
@@ -17,6 +39,7 @@ const strategyForm = ref({
 })
 
 const cookiePreview = ref('')
+const cookieDraft = ref('')
 
 const doubanApiKey = ref('')
 const doubanModel = ref('')
@@ -36,6 +59,7 @@ const keepBrowserOpenAfterPublish = ref(false)
 const keepBrowserOpenOnFailure = ref(true)
 const defaultPantsTypeFallback = ref('直筒裤')
 const pantsTypeMappings = ref([{ key: '', value: '' }])
+
 const maxMainImages = ref(10)
 const maxDetailImages = ref(20)
 const uploadRetryTimes = ref(3)
@@ -68,6 +92,36 @@ function editStrategy(item) {
   }
 }
 
+function openEditor(name) {
+  activeEditor.value = name
+}
+
+function closeEditor() {
+  activeEditor.value = ''
+}
+
+function isEditorVisible(name) {
+  return activeEditor.value === name
+}
+
+function updateEditorVisible(name, visible) {
+  activeEditor.value = visible ? name : ''
+}
+
+function confirmAction(title, content) {
+  return new Promise((resolve) => {
+    dialog.warning({
+      title,
+      content,
+      positiveText: '确认',
+      negativeText: '取消',
+      onPositiveClick: () => resolve(true),
+      onNegativeClick: () => resolve(false),
+      onClose: () => resolve(false)
+    })
+  })
+}
+
 async function loadPricingStrategies() {
   pricingStrategies.value = await store.fetchPricingStrategies()
 }
@@ -78,6 +132,7 @@ async function loadConfig() {
   const upload = cfg.upload || {}
 
   cookiePreview.value = getCookiePreview(cfg.cookies || '')
+  cookieDraft.value = cfg.cookies || ''
 
   autoPublish.value = upload.auto_publish ?? cfg.auto_publish ?? false
   uploadHeadless.value = upload.headless ?? cfg.upload_headless ?? true
@@ -97,6 +152,11 @@ async function loadConfig() {
     pantsTypeMappings.value = [{ key: '', value: '' }]
   }
 
+  maxMainImages.value = Number(cfg.images?.max_main || 10)
+  maxDetailImages.value = Number(cfg.images?.max_detail || 20)
+  uploadRetryTimes.value = Number(upload.retry_times || 3)
+  uploadDelayBetweenItems.value = Number(upload.delay_between_items || 3000)
+
   doubanExtraPrompt.value = cfg.douban?.extra_prompt || ''
   doubanRequiredKeywords.value = (cfg.douban?.required_keywords || []).join(', ')
 }
@@ -111,7 +171,7 @@ async function loadDoubanConfig() {
 
 async function saveStrategyItem() {
   if (!strategyForm.value.name.trim()) {
-    alert('请输入策略名称')
+    message.warning('请输入策略名称')
     return
   }
   saving.value = true
@@ -125,22 +185,24 @@ async function saveStrategyItem() {
     }
     if (editingStrategyId.value) {
       await store.updatePricingStrategyItem(editingStrategyId.value, payload)
-      alert('策略已更新')
+      message.success('策略已更新')
     } else {
       await store.createPricingStrategy(payload)
-      alert('策略已创建')
+      message.success('策略已创建')
     }
     await loadPricingStrategies()
     resetStrategyForm()
-  } catch (e) {
-    alert(`保存策略失败: ${e.message}`)
+  } catch (error) {
+    message.error(`保存策略失败：${error.message}`)
   } finally {
     saving.value = false
   }
 }
 
 async function removeStrategy(item) {
-  if (!confirm(`确定删除策略“${item.name}”吗？`)) return
+  const confirmed = await confirmAction(`删除策略：${item.name}`, '删除后无法恢复，确定继续吗？')
+  if (!confirmed) return
+
   saving.value = true
   try {
     await store.deletePricingStrategy(item.id)
@@ -148,44 +210,51 @@ async function removeStrategy(item) {
     if (editingStrategyId.value === item.id) {
       resetStrategyForm()
     }
-    alert('策略已删除')
-  } catch (e) {
-    alert(`删除策略失败: ${e.message}`)
+    message.success('策略已删除')
+  } catch (error) {
+    message.error(`删除策略失败：${error.message}`)
   } finally {
     saving.value = false
   }
 }
 
 async function saveCookie() {
-  const cookie = prompt('请输入抖音 Cookie 字符串')
-  if (!cookie) return
+  if (!cookieDraft.value.trim()) {
+    message.warning('请输入抖音 Cookie')
+    return
+  }
 
   saving.value = true
   try {
-    await store.updateConfig('cookies', cookie)
-    cookiePreview.value = getCookiePreview(cookie)
-    alert('Cookie 保存成功')
-  } catch (e) {
-    alert(`保存 Cookie 失败: ${e.message}`)
+    await store.updateConfig('cookies', cookieDraft.value.trim())
+    cookiePreview.value = getCookiePreview(cookieDraft.value.trim())
+    message.success('Cookie 保存成功')
+    closeEditor()
+  } catch (error) {
+    message.error(`保存 Cookie 失败：${error.message}`)
   } finally {
     saving.value = false
   }
 }
 
 async function interactiveLogin() {
-  if (!confirm('将打开浏览器窗口，请扫码登录抖音商家后台。登录完成后系统会自动保存 Cookie，是否继续？')) return
+  const confirmed = await confirmAction(
+    '扫码登录抖音商家后台',
+    '将打开浏览器窗口，登录完成后系统会自动保存 Cookie，是否继续？'
+  )
+  if (!confirmed) return
 
   saving.value = true
   try {
     const result = await store.login('', true)
     if (result.success) {
       await loadConfig()
-      alert('登录成功')
+      message.success('登录成功')
     } else {
-      alert('登录失败或超时')
+      message.warning('登录失败或超时')
     }
-  } catch (e) {
-    alert(`登录失败: ${e.message}`)
+  } catch (error) {
+    message.error(`登录失败：${error.message}`)
   } finally {
     saving.value = false
   }
@@ -197,12 +266,12 @@ async function refreshCookie() {
     const result = await store.refreshCookie()
     if (result.success) {
       await loadConfig()
-      alert('Cookie 刷新成功')
+      message.success('Cookie 刷新成功')
     } else {
-      alert('Cookie 刷新失败')
+      message.warning('Cookie 刷新失败')
     }
-  } catch (e) {
-    alert(`刷新失败: ${e.message}`)
+  } catch (error) {
+    message.error(`刷新失败：${error.message}`)
   } finally {
     saving.value = false
   }
@@ -210,11 +279,11 @@ async function refreshCookie() {
 
 async function saveDoubanConfig() {
   if (!doubanApiKey.value) {
-    alert('请输入豆包 API Key')
+    message.warning('请输入豆包 API Key')
     return
   }
   if (!doubanModel.value) {
-    alert('请输入模型 ID')
+    message.warning('请输入模型 ID')
     return
   }
 
@@ -232,9 +301,10 @@ async function saveDoubanConfig() {
       .filter(Boolean)
     await store.updateConfig('douban.required_keywords', keywords)
     await loadDoubanConfig()
-    alert('豆包配置保存成功')
-  } catch (e) {
-    alert(`保存豆包配置失败: ${e.message}`)
+    message.success('豆包配置保存成功')
+    closeEditor()
+  } catch (error) {
+    message.error(`保存豆包配置失败：${error.message}`)
   } finally {
     saving.value = false
   }
@@ -274,9 +344,10 @@ async function saveUploadConfig() {
     }
     await store.updateConfig('upload.pants_type_fallback', fallbackObj)
     await loadConfig()
-    alert('上传配置保存成功')
-  } catch (e) {
-    alert(`保存上传配置失败: ${e.message}`)
+    message.success('上传配置保存成功')
+    closeEditor()
+  } catch (error) {
+    message.error(`保存上传配置失败：${error.message}`)
   } finally {
     saving.value = false
   }
@@ -290,244 +361,531 @@ async function saveLimitConfig() {
     await store.updateConfig('upload.retry_times', parseInt(uploadRetryTimes.value, 10))
     await store.updateConfig('upload.delay_between_items', parseInt(uploadDelayBetweenItems.value, 10))
     await loadConfig()
-    alert('数量限制保存成功')
-  } catch (e) {
-    alert(`数量限制保存失败: ${e.message}`)
+    message.success('数量限制保存成功')
+    closeEditor()
+  } catch (error) {
+    message.error(`数量限制保存失败：${error.message}`)
   } finally {
     saving.value = false
   }
 }
 
+const strategySummary = computed(() => {
+  if (!pricingStrategies.value.length) return '暂无定价策略'
+  return `共 ${pricingStrategies.value.length} 套策略，当前可用 ${pricingStrategies.value.filter((item) => item.enabled).length} 套`
+})
+
+const doubanSummary = computed(() => ({
+  hasKey: doubanHasKey.value ? '已配置' : '未配置',
+  model: doubanModel.value || '-',
+  keywords: doubanRequiredKeywords.value || '-'
+}))
+
+const uploadSummary = computed(() => ({
+  autoPublish: autoPublish.value ? '开启' : '关闭',
+  headless: uploadHeadless.value ? '开启' : '关闭',
+  pageLoadWaitMs: `${pageLoadWaitMs.value} ms`,
+  retry: `${uploadRetryTimes.value} 次`
+}))
+
+const limitSummary = computed(() => ({
+  main: `${maxMainImages.value} 张`,
+  detail: `${maxDetailImages.value} 张`,
+  retry: `${uploadRetryTimes.value} 次`,
+  delay: `${uploadDelayBetweenItems.value} ms`
+}))
+
 onMounted(async () => {
-  await Promise.all([
-    loadConfig(),
-    loadPricingStrategies(),
-    loadDoubanConfig()
-  ])
+  await Promise.all([loadConfig(), loadPricingStrategies(), loadDoubanConfig()])
 })
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <h2 class="text-lg font-semibold text-gray-800 mb-4">定价策略管理</h2>
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div class="space-y-3">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">策略名称</label>
-            <input v-model="strategyForm.name" type="text" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="例如：春装加价方案" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">加价百分比 (%)</label>
-              <input v-model="strategyForm.percentage" type="number" step="0.1" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">固定加价 (元)</label>
-              <input v-model="strategyForm.fixed_fee" type="number" step="0.1" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">最低利润 (元)</label>
-            <input v-model="strategyForm.min_profit" type="number" step="0.1" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-          <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input v-model="strategyForm.enabled" type="checkbox" />
-            启用此策略
-          </label>
-          <div class="flex gap-3">
-            <button @click="saveStrategyItem" :disabled="saving" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
-              {{ editingStrategyId ? '更新策略' : '新增策略' }}
-            </button>
-            <button @click="resetStrategyForm" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
-              清空表单
-            </button>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <div
-            v-for="item in pricingStrategies"
-            :key="item.id"
-            class="rounded-lg border border-gray-200 p-4"
-          >
-            <div class="flex items-start justify-between gap-3">
+  <div class="config-panel">
+    <NGrid :cols="24" :x-gap="16" :y-gap="16" responsive="screen">
+      <NGridItem :span="24" :m-span="12" :xl-span="8">
+        <NCard :bordered="false" class="config-card">
+          <template #header>
+            <div class="config-card__header">
               <div>
-                <div class="font-medium text-gray-800">{{ item.name }}</div>
-                <div class="text-sm text-gray-500 mt-1">
-                  加价 {{ item.percentage }}%，固定 {{ item.fixed_fee }} 元，最低利润 {{ item.min_profit }} 元
-                </div>
-                <div class="text-xs mt-2" :class="item.enabled ? 'text-green-600' : 'text-gray-400'">
-                  {{ item.enabled ? '已启用' : '已停用' }}
-                </div>
+                <div class="config-card__kicker">定价策略</div>
+                <div class="config-card__title">管理策略集合</div>
               </div>
-              <div class="flex gap-2">
-                <button @click="editStrategy(item)" class="px-3 py-1.5 text-sm bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200">编辑</button>
-                <button @click="removeStrategy(item)" class="px-3 py-1.5 text-sm bg-red-100 text-red-700 rounded-lg hover:bg-red-200">删除</button>
+              <NButton size="small" type="primary" secondary @click="openEditor('strategy')">编辑</NButton>
+            </div>
+          </template>
+          <div class="config-card__summary">{{ strategySummary }}</div>
+        </NCard>
+      </NGridItem>
+
+      <NGridItem :span="24" :m-span="12" :xl-span="8">
+        <NCard :bordered="false" class="config-card">
+          <template #header>
+            <div class="config-card__header">
+              <div>
+                <div class="config-card__kicker">登录凭证</div>
+                <div class="config-card__title">Cookie 与扫码登录</div>
               </div>
+              <NButton size="small" type="primary" secondary @click="openEditor('cookie')">编辑</NButton>
             </div>
-          </div>
-          <div v-if="!pricingStrategies.length" class="text-sm text-gray-400">暂无定价策略，请先新增。</div>
-        </div>
-      </div>
-    </div>
+          </template>
+          <NDescriptions :column="1" size="small" label-placement="left">
+            <NDescriptionsItem label="Cookie 预览">{{ cookiePreview || '未设置 Cookie' }}</NDescriptionsItem>
+          </NDescriptions>
+        </NCard>
+      </NGridItem>
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <h2 class="text-lg font-semibold text-gray-800 mb-4">豆包 AI 标题生成</h2>
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">API Key</label>
-          <input v-model="doubanApiKey" type="password" placeholder="请输入豆包 API Key" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">模型 ID</label>
-          <input v-model="doubanModel" type="text" placeholder="例如：ep-20260312161454-vzs4x" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">全局提示词模板</label>
-          <textarea v-model="doubanPromptTemplate" class="w-full min-h-[180px] px-4 py-2 border border-gray-300 rounded-lg" placeholder="支持占位符：{product_types}、{source_text}、{price}、{sizes}、{shop_prompt}" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">标题必含词（逗号分隔）</label>
-          <input v-model="doubanRequiredKeywords" type="text" placeholder="例如：男装，春季，新款" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">补充提示词</label>
-          <input v-model="doubanExtraPrompt" type="text" placeholder="例如：强调宽松版型、春季新款" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-        </div>
-        <div class="text-sm" :class="doubanHasKey ? 'text-green-600' : 'text-gray-500'">
-          {{ doubanHasKey ? '已配置' : '未配置' }}
-        </div>
-        <button @click="saveDoubanConfig" :disabled="saving" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50">
-          {{ saving ? '保存中...' : '保存豆包配置' }}
-        </button>
-      </div>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <h2 class="text-lg font-semibold text-gray-800 mb-4">登录凭证</h2>
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Cookie 状态</label>
-          <div class="flex items-center gap-2">
-            <div class="flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-600 text-sm truncate">
-              {{ cookiePreview || '未设置 Cookie' }}
+      <NGridItem :span="24" :m-span="12" :xl-span="8">
+        <NCard :bordered="false" class="config-card">
+          <template #header>
+            <div class="config-card__header">
+              <div>
+                <div class="config-card__kicker">豆包 AI</div>
+                <div class="config-card__title">标题生成配置</div>
+              </div>
+              <NButton size="small" type="primary" secondary @click="openEditor('douban')">编辑</NButton>
             </div>
-            <button @click="refreshCookie" :disabled="saving" class="px-4 py-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 disabled:opacity-50">
-              刷新
-            </button>
-          </div>
-        </div>
-        <div class="flex gap-3">
-          <button @click="saveCookie" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">手动输入 Cookie</button>
-          <button @click="interactiveLogin" :disabled="saving" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50">
-            {{ saving ? '登录中...' : '扫码登录' }}
-          </button>
-        </div>
-      </div>
-    </div>
+          </template>
+          <NDescriptions :column="1" size="small" label-placement="left">
+            <NDescriptionsItem label="API Key">{{ doubanSummary.hasKey }}</NDescriptionsItem>
+            <NDescriptionsItem label="模型">{{ doubanSummary.model }}</NDescriptionsItem>
+            <NDescriptionsItem label="必含词">{{ doubanSummary.keywords }}</NDescriptionsItem>
+          </NDescriptions>
+        </NCard>
+      </NGridItem>
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <h2 class="text-lg font-semibold text-gray-800 mb-4">上传配置</h2>
-      <div class="space-y-4">
-        <label class="flex items-center space-x-3">
-          <input v-model="uploadHeadless" type="checkbox" class="w-5 h-5 text-primary-600 rounded" />
-          <span class="text-sm font-medium text-gray-700">无头模式（不显示浏览器窗口）</span>
-        </label>
-        <label class="flex items-center space-x-3">
-          <input v-model="autoPublish" type="checkbox" class="w-5 h-5 text-primary-600 rounded" />
-          <span class="text-sm font-medium text-gray-700">自动发布</span>
-        </label>
-        <label class="flex items-center space-x-3">
-          <input v-model="keepBrowserOpenAfterPublish" type="checkbox" class="w-5 h-5 text-primary-600 rounded" />
-          <span class="text-sm font-medium text-gray-700">发布成功后保留浏览器</span>
-        </label>
-        <label class="flex items-center space-x-3">
-          <input v-model="keepBrowserOpenOnFailure" type="checkbox" class="w-5 h-5 text-primary-600 rounded" />
-          <span class="text-sm font-medium text-gray-700">上传失败后保留浏览器</span>
-        </label>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">详情图上传后等待 (ms)</label>
-            <input v-model="detailUploadWaitMs" type="number" min="0" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">自动发布前等待 (ms)</label>
-            <input v-model="autoPublishWaitMs" type="number" min="0" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">关闭浏览器延迟 (ms)</label>
-            <input v-model="closeBrowserDelayMs" type="number" min="0" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">属性选择延迟 (ms)</label>
-            <input v-model="attributeDelayMs" type="number" min="100" max="5000" step="100" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">页面加载等待 (ms)</label>
-            <input v-model="pageLoadWaitMs" type="number" min="1000" max="30000" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">默认兜底裤型</label>
-            <input v-model="defaultPantsTypeFallback" type="text" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="例如：直筒裤" />
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <label class="block text-sm font-medium text-gray-700">裤型兜底映射</label>
-            <button @click="addPantsTypeMapping" class="text-sm text-blue-600 hover:text-blue-800">+ 添加映射</button>
-          </div>
-          <div class="space-y-2">
-            <div v-for="(item, index) in pantsTypeMappings" :key="index" class="flex gap-2 items-center">
-              <input v-model="item.key" type="text" placeholder="原裤型，例如：弯刀裤" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm" />
-              <span class="text-gray-400">→</span>
-              <input v-model="item.value" type="text" placeholder="兜底裤型，例如：阔腿裤" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm" />
-              <button @click="removePantsTypeMapping(index)" class="text-red-500 hover:text-red-700 px-2">删</button>
+      <NGridItem :span="24" :m-span="12" :xl-span="12">
+        <NCard :bordered="false" class="config-card">
+          <template #header>
+            <div class="config-card__header">
+              <div>
+                <div class="config-card__kicker">上传配置</div>
+                <div class="config-card__title">上传流程与浏览器行为</div>
+              </div>
+              <NButton size="small" type="primary" secondary @click="openEditor('upload')">编辑</NButton>
             </div>
-          </div>
-        </div>
+          </template>
+          <NDescriptions :column="2" size="small" label-placement="left">
+            <NDescriptionsItem label="自动发布">{{ uploadSummary.autoPublish }}</NDescriptionsItem>
+            <NDescriptionsItem label="无头模式">{{ uploadSummary.headless }}</NDescriptionsItem>
+            <NDescriptionsItem label="页面等待">{{ uploadSummary.pageLoadWaitMs }}</NDescriptionsItem>
+            <NDescriptionsItem label="重试次数">{{ uploadSummary.retry }}</NDescriptionsItem>
+          </NDescriptions>
+        </NCard>
+      </NGridItem>
 
-        <button @click="saveUploadConfig" :disabled="saving" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
-          {{ saving ? '保存中...' : '保存上传配置' }}
-        </button>
-      </div>
-    </div>
+      <NGridItem :span="24" :m-span="12" :xl-span="12">
+        <NCard :bordered="false" class="config-card">
+          <template #header>
+            <div class="config-card__header">
+              <div>
+                <div class="config-card__kicker">数量限制</div>
+                <div class="config-card__title">图片数量与重试间隔</div>
+              </div>
+              <NButton size="small" type="primary" secondary @click="openEditor('limits')">编辑</NButton>
+            </div>
+          </template>
+          <NDescriptions :column="2" size="small" label-placement="left">
+            <NDescriptionsItem label="主图">{{ limitSummary.main }}</NDescriptionsItem>
+            <NDescriptionsItem label="详情图">{{ limitSummary.detail }}</NDescriptionsItem>
+            <NDescriptionsItem label="重试">{{ limitSummary.retry }}</NDescriptionsItem>
+            <NDescriptionsItem label="间隔">{{ limitSummary.delay }}</NDescriptionsItem>
+          </NDescriptions>
+        </NCard>
+      </NGridItem>
+    </NGrid>
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-      <h2 class="text-lg font-semibold text-gray-800 mb-4">数量限制</h2>
-      <div class="space-y-4">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">主图数量限制</label>
-            <input v-model="maxMainImages" type="number" min="1" max="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+    <NModal
+      :show="isEditorVisible('strategy')"
+      @update:show="(value) => updateEditorVisible('strategy', value)"
+      preset="card"
+      title="编辑定价策略"
+      :bordered="false"
+      :style="{ width: 'min(760px, calc(100vw - 40px))' }"
+      content-style="max-height: calc(100vh - 140px); overflow: auto;"
+      @close="closeEditor"
+    >
+      <NGrid :cols="24" :x-gap="16" :y-gap="16" responsive="screen">
+        <NGridItem :span="24" :xl-span="12">
+          <NForm label-placement="top">
+            <NFormItem label="策略名称" size="small">
+              <NInput v-model:value="strategyForm.name" placeholder="例如：春装加价方案" />
+            </NFormItem>
+            <NGrid :cols="2" :x-gap="12">
+              <NGridItem>
+                <NFormItem label="加价百分比 (%)" size="small">
+                  <NInputNumber v-model:value="strategyForm.percentage" :precision="1" :step="0.1" class="full-width" />
+                </NFormItem>
+              </NGridItem>
+              <NGridItem>
+                <NFormItem label="固定加价 (元)" size="small">
+                  <NInputNumber v-model:value="strategyForm.fixed_fee" :precision="1" :step="0.1" class="full-width" />
+                </NFormItem>
+              </NGridItem>
+            </NGrid>
+            <NFormItem label="最低利润 (元)" size="small">
+              <NInputNumber v-model:value="strategyForm.min_profit" :precision="1" :step="0.1" class="full-width" />
+            </NFormItem>
+            <NFormItem label="启用状态" size="small">
+              <NSwitch v-model:value="strategyForm.enabled">
+                <template #checked>启用</template>
+                <template #unchecked>停用</template>
+              </NSwitch>
+            </NFormItem>
+            <NSpace>
+              <NButton type="primary" @click="saveStrategyItem" :loading="saving">
+                {{ editingStrategyId ? '更新策略' : '新增策略' }}
+              </NButton>
+              <NButton secondary @click="resetStrategyForm">清空表单</NButton>
+            </NSpace>
+          </NForm>
+        </NGridItem>
+        <NGridItem :span="24" :xl-span="12">
+          <div class="strategy-list">
+            <NCard v-for="item in pricingStrategies" :key="item.id" size="small" class="nested-card">
+              <div class="strategy-item">
+                <div>
+                  <div class="strategy-item__title">{{ item.name }}</div>
+                  <div class="strategy-item__desc">加价 {{ item.percentage }}%，固定 {{ item.fixed_fee }} 元，最低利润 {{ item.min_profit }} 元</div>
+                  <NTag size="small" :type="item.enabled ? 'success' : 'default'" round>{{ item.enabled ? '已启用' : '已停用' }}</NTag>
+                </div>
+                <NSpace>
+                  <NButton size="small" secondary type="info" @click="editStrategy(item)">编辑</NButton>
+                  <NButton size="small" secondary type="error" @click="removeStrategy(item)">删除</NButton>
+                </NSpace>
+              </div>
+            </NCard>
+            <NEmpty v-if="!pricingStrategies.length" description="暂无定价策略" />
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">详情图数量限制</label>
-            <input v-model="maxDetailImages" type="number" min="1" max="20" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+        </NGridItem>
+      </NGrid>
+    </NModal>
+
+    <NModal
+      :show="isEditorVisible('cookie')"
+      @update:show="(value) => updateEditorVisible('cookie', value)"
+      preset="card"
+      title="编辑登录凭证"
+      :bordered="false"
+      :style="{ width: 'min(680px, calc(100vw - 40px))' }"
+      content-style="max-height: calc(100vh - 140px); overflow: auto;"
+      @close="closeEditor"
+    >
+      <NForm label-placement="top">
+        <NFormItem label="Cookie 状态" size="small">
+          <div class="cookie-row">
+            <div class="cookie-preview">{{ cookiePreview || '未设置 Cookie' }}</div>
+            <NButton secondary @click="refreshCookie" :loading="saving">刷新</NButton>
           </div>
-        </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">上传重试次数</label>
-            <input v-model="uploadRetryTimes" type="number" min="1" max="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">商品间隔时间 (ms)</label>
-            <input v-model="uploadDelayBetweenItems" type="number" min="1000" step="500" class="w-full px-4 py-2 border border-gray-300 rounded-lg" />
-          </div>
-        </div>
-        <button @click="saveLimitConfig" :disabled="saving" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
-          {{ saving ? '保存中...' : '保存数量限制' }}
-        </button>
-      </div>
-    </div>
+        </NFormItem>
+        <NFormItem label="手动输入 Cookie" size="small">
+          <NInput
+            v-model:value="cookieDraft"
+            type="textarea"
+            :autosize="{ minRows: 5, maxRows: 10 }"
+            placeholder="请输入抖音商家后台 Cookie"
+          />
+        </NFormItem>
+        <NSpace wrap>
+          <NButton secondary @click="saveCookie" :loading="saving">保存 Cookie</NButton>
+          <NButton type="primary" @click="interactiveLogin" :loading="saving">扫码登录</NButton>
+        </NSpace>
+      </NForm>
+    </NModal>
+
+    <NModal
+      :show="isEditorVisible('douban')"
+      @update:show="(value) => updateEditorVisible('douban', value)"
+      preset="card"
+      title="编辑豆包 AI 配置"
+      :bordered="false"
+      :style="{ width: 'min(760px, calc(100vw - 40px))' }"
+      content-style="max-height: calc(100vh - 140px); overflow: auto;"
+      @close="closeEditor"
+    >
+      <NForm label-placement="top">
+        <NFormItem label="API Key" size="small">
+          <NInput v-model:value="doubanApiKey" type="password" placeholder="请输入豆包 API Key" />
+        </NFormItem>
+        <NFormItem label="模型 ID" size="small">
+          <NInput v-model:value="doubanModel" placeholder="例如：ep-20260312161454-vzs4x" />
+        </NFormItem>
+        <NFormItem label="全局提示词模板" size="small">
+          <NInput
+            v-model:value="doubanPromptTemplate"
+            type="textarea"
+            :autosize="{ minRows: 8, maxRows: 14 }"
+            placeholder="支持占位符：{product_types}、{source_text}、{price}、{sizes}、{shop_prompt}"
+          />
+        </NFormItem>
+        <NFormItem label="标题必含词（逗号分隔）" size="small">
+          <NInput v-model:value="doubanRequiredKeywords" placeholder="例如：男装，春季，新款" />
+        </NFormItem>
+        <NFormItem label="补充提示词" size="small">
+          <NInput v-model:value="doubanExtraPrompt" placeholder="例如：强调宽松版型、春季新款" />
+        </NFormItem>
+        <NSpace align="center" justify="space-between" wrap>
+          <NTag :type="doubanHasKey ? 'success' : 'warning'" round>{{ doubanHasKey ? '已配置' : '未配置' }}</NTag>
+          <NButton type="primary" @click="saveDoubanConfig" :loading="saving">保存豆包配置</NButton>
+        </NSpace>
+      </NForm>
+    </NModal>
+
+    <NModal
+      :show="isEditorVisible('upload')"
+      @update:show="(value) => updateEditorVisible('upload', value)"
+      preset="card"
+      title="编辑上传配置"
+      :bordered="false"
+      :style="{ width: 'min(860px, calc(100vw - 40px))' }"
+      content-style="max-height: calc(100vh - 140px); overflow: auto;"
+      @close="closeEditor"
+    >
+      <NForm label-placement="top">
+        <NGrid :cols="24" :x-gap="16" :y-gap="12" responsive="screen">
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="无头模式" size="small">
+              <NSwitch v-model:value="uploadHeadless">
+                <template #checked>开启</template>
+                <template #unchecked>关闭</template>
+              </NSwitch>
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="自动发布" size="small">
+              <NSwitch v-model:value="autoPublish">
+                <template #checked>开启</template>
+                <template #unchecked>关闭</template>
+              </NSwitch>
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="发布成功后保留浏览器" size="small">
+              <NSwitch v-model:value="keepBrowserOpenAfterPublish" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="上传失败后保留浏览器" size="small">
+              <NSwitch v-model:value="keepBrowserOpenOnFailure" />
+            </NFormItem>
+          </NGridItem>
+
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="详情图上传后等待 (ms)" size="small">
+              <NInputNumber v-model:value="detailUploadWaitMs" :min="0" :step="500" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="自动发布前等待 (ms)" size="small">
+              <NInputNumber v-model:value="autoPublishWaitMs" :min="0" :step="500" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="关闭浏览器延迟 (ms)" size="small">
+              <NInputNumber v-model:value="closeBrowserDelayMs" :min="0" :step="500" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="属性选择延迟 (ms)" size="small">
+              <NInputNumber v-model:value="attributeDelayMs" :min="100" :max="5000" :step="100" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="页面加载等待 (ms)" size="small">
+              <NInputNumber v-model:value="pageLoadWaitMs" :min="1000" :max="30000" :step="500" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="默认兜底裤型" size="small">
+              <NInput v-model:value="defaultPantsTypeFallback" placeholder="例如：直筒裤" />
+            </NFormItem>
+          </NGridItem>
+
+          <NGridItem :span="24">
+            <NFormItem label="裤型兜底映射" size="small">
+              <div class="mapping-list">
+                <div v-for="(item, index) in pantsTypeMappings" :key="index" class="mapping-row">
+                  <NInput v-model:value="item.key" placeholder="原裤型，例如：弯刀裤" />
+                  <span class="mapping-arrow">→</span>
+                  <NInput v-model:value="item.value" placeholder="兜底裤型，例如：阔腿裤" />
+                  <NButton text type="error" @click="removePantsTypeMapping(index)">删除</NButton>
+                </div>
+                <NButton dashed @click="addPantsTypeMapping">添加映射</NButton>
+              </div>
+            </NFormItem>
+          </NGridItem>
+        </NGrid>
+        <NButton type="primary" @click="saveUploadConfig" :loading="saving">保存上传配置</NButton>
+      </NForm>
+    </NModal>
+
+    <NModal
+      :show="isEditorVisible('limits')"
+      @update:show="(value) => updateEditorVisible('limits', value)"
+      preset="card"
+      title="编辑数量限制"
+      :bordered="false"
+      :style="{ width: 'min(680px, calc(100vw - 40px))' }"
+      content-style="max-height: calc(100vh - 140px); overflow: auto;"
+      @close="closeEditor"
+    >
+      <NForm label-placement="top">
+        <NGrid :cols="24" :x-gap="16" :y-gap="12">
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="主图数量限制" size="small">
+              <NInputNumber v-model:value="maxMainImages" :min="1" :max="10" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="详情图数量限制" size="small">
+              <NInputNumber v-model:value="maxDetailImages" :min="1" :max="20" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="上传重试次数" size="small">
+              <NInputNumber v-model:value="uploadRetryTimes" :min="1" :max="10" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="商品间隔时间 (ms)" size="small">
+              <NInputNumber v-model:value="uploadDelayBetweenItems" :min="1000" :step="500" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+        </NGrid>
+        <NButton type="primary" @click="saveLimitConfig" :loading="saving">保存数量限制</NButton>
+      </NForm>
+    </NModal>
   </div>
 </template>
+
+<style scoped>
+.config-panel {
+  width: 100%;
+}
+
+.config-card {
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+.config-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.config-card__kicker {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #64748b;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.config-card__title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.config-card__summary {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.strategy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nested-card {
+  background: #f8fafc;
+}
+
+.strategy-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.strategy-item__title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.strategy-item__desc {
+  margin: 6px 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #64748b;
+}
+
+.cookie-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.cookie-preview {
+  flex: 1;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapping-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.mapping-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.mapping-arrow {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .config-card__header,
+  .strategy-item,
+  .cookie-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 640px) {
+  .mapping-row {
+    grid-template-columns: 1fr;
+  }
+
+  .mapping-arrow {
+    display: none;
+  }
+}
+</style>

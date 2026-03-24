@@ -105,6 +105,8 @@ class Database:
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS scrape_warnings (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source TEXT DEFAULT 'scrape',
+                category TEXT DEFAULT '',
                 code TEXT,
                 message TEXT,
                 item_id TEXT,
@@ -112,6 +114,8 @@ class Database:
                 title TEXT,
                 url TEXT,
                 folder_path TEXT,
+                task_id TEXT,
+                json_path TEXT,
                 detail_json TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -239,6 +243,24 @@ class Database:
         except Exception as e:
             print(f'[Database] products migration failed: {e}')
 
+        try:
+            cursor.execute('PRAGMA table_info(scrape_warnings)')
+            columns = [row[1] for row in cursor.fetchall()]
+            if columns and 'source' not in columns:
+                cursor.execute("ALTER TABLE scrape_warnings ADD COLUMN source TEXT DEFAULT 'scrape'")
+                print('[Database] added source column to scrape_warnings')
+            if columns and 'category' not in columns:
+                cursor.execute("ALTER TABLE scrape_warnings ADD COLUMN category TEXT DEFAULT ''")
+                print('[Database] added category column to scrape_warnings')
+            if columns and 'task_id' not in columns:
+                cursor.execute('ALTER TABLE scrape_warnings ADD COLUMN task_id TEXT')
+                print('[Database] added task_id column to scrape_warnings')
+            if columns and 'json_path' not in columns:
+                cursor.execute('ALTER TABLE scrape_warnings ADD COLUMN json_path TEXT')
+                print('[Database] added json_path column to scrape_warnings')
+        except Exception as e:
+            print(f'[Database] scrape_warnings migration failed: {e}')
+
     def execute(self, query: str, parameters: tuple = ()) -> sqlite3.Cursor:
         """Execute SQL and commit."""
         conn = self._get_connection()
@@ -348,7 +370,7 @@ def parse_price_value(value: Any) -> Optional[float]:
     text = str(value).strip()
     if not text:
         return None
-    text = text.replace("￥", "").replace(",", "").strip()
+    text = text.replace("¥", "").replace(",", "").strip()
     try:
         return float(text)
     except Exception:
@@ -620,7 +642,7 @@ class ScrapeLogDAO:
 
 
 class ScrapeWarningDAO:
-    """Persist scraper warning records for traceability."""
+    """Persist warning records for traceability."""
 
     @staticmethod
     def log(
@@ -631,15 +653,21 @@ class ScrapeWarningDAO:
         title: str = "",
         url: str = "",
         folder_path: str = "",
-        detail: Optional[Dict[str, Any]] = None
+        detail: Optional[Dict[str, Any]] = None,
+        source: str = "scrape",
+        category: str = "",
+        task_id: str = "",
+        json_path: str = ""
     ):
         db.execute(
             '''
             INSERT INTO scrape_warnings
-            (code, message, item_id, sku, title, url, folder_path, detail_json, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (source, category, code, message, item_id, sku, title, url, folder_path, task_id, json_path, detail_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''',
             (
+                source or "scrape",
+                category or "",
                 code,
                 message,
                 item_id or "",
@@ -647,6 +675,8 @@ class ScrapeWarningDAO:
                 title or "",
                 url or "",
                 folder_path or "",
+                task_id or "",
+                json_path or "",
                 json.dumps(detail or {}, ensure_ascii=False),
                 datetime.now().isoformat(),
             )
@@ -1012,3 +1042,4 @@ def migrate_from_json():
 
 # cleaned comment
 migrate_from_json()
+
