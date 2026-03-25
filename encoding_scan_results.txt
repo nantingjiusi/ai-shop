@@ -1,0 +1,1954 @@
+正在扫描 e:\code\ai-shop 中的编码问题...
+
+共发现 261 个文件有编码问题：
+
+e:\code\ai-shop\scan_encoding.py:
+  - 发现 2 处 ??? 问号乱码
+  - 发现 1 处 � 替换字符
+
+e:\code\ai-shop\scan_encoding2.py:
+  - 发现 2 处 ??? 问号乱码
+  - 发现 1 处 � 替换字符
+
+e:\code\ai-shop\douyin_uploader\douyin_report_repair.py:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 22: "”“’..."
+
+e:\code\ai-shop\douyin_uploader\frontend\dist\assets\index-D_sv95lF.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 3384: "···..."
+  -   行 3384: "···..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\async-validator\dist-node\index.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 566: "𠮷𠮷𠮷..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\async-validator\dist-web\index.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 562: "𠮷𠮷𠮷..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\cdn.js:
+  - 发现 2542 处疑似 GBK 编码乱码
+  -   行 932: "قبل..."
+  -   行 932: "بعد..."
+  -   行 932: "الميلاد..."
+  -   行 935: "قبل..."
+  -   行 935: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\cdn.min.js:
+  - 发现 2542 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "بعد..."
+  -   行 1: "الميلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\cdn.js:
+  - 发现 100 处疑似 GBK 编码乱码
+  -   行 411: "قبل..."
+  -   行 411: "بعد..."
+  -   行 411: "الميلاد..."
+  -   行 414: "قبل..."
+  -   行 414: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\cdn.min.js:
+  - 发现 100 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "بعد..."
+  -   行 1: "الميلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\_lib\formatDistance.js:
+  - 发现 108 处疑似 GBK 编码乱码
+  -   行 3: "أقل..."
+  -   行 3: "ثانية..."
+  -   行 4: "أقل..."
+  -   行 4: "ثانيتين..."
+  -   行 5: "أقل..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\_lib\formatLong.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 18: "عند..."
+  -   行 18: "الساعة..."
+  -   行 19: "عند..."
+  -   行 19: "الساعة..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\_lib\formatRelative.js:
+  - 发现 15 处疑似 GBK 编码乱码
+  -   行 2: "الماضي..."
+  -   行 2: "عند..."
+  -   行 2: "الساعة..."
+  -   行 3: "الأمس..."
+  -   行 3: "عند..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\_lib\localize.js:
+  - 发现 105 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "الميلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "الميلاد..."
+  -   行 12: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar\_lib\match.js:
+  - 发现 100 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "بعد..."
+  -   行 10: "الميلاد..."
+  -   行 13: "قبل..."
+  -   行 13: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\cdn.js:
+  - 发现 77 处疑似 GBK 编码乱码
+  -   行 416: "قبل..."
+  -   行 416: "الميلاد..."
+  -   行 416: "قبل..."
+  -   行 416: "الميلاد..."
+  -   行 416: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\cdn.min.js:
+  - 发现 77 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\_lib\formatDistance.js:
+  - 发现 109 处疑似 GBK 编码乱码
+  -   行 3: "أقل..."
+  -   行 3: "ثانية..."
+  -   行 3: "واحدة..."
+  -   行 4: "أقل..."
+  -   行 4: "ثانتين..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "عند..."
+  -   行 19: "عند..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\_lib\formatRelative.js:
+  - 发现 9 处疑似 GBK 编码乱码
+  -   行 2: "أخر..."
+  -   行 2: "عند..."
+  -   行 3: "أمس..."
+  -   行 3: "عند..."
+  -   行 4: "اليوم..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\_lib\localize.js:
+  - 发现 99 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "الميلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "الميلاد..."
+  -   行 12: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-DZ\_lib\match.js:
+  - 发现 77 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\cdn.js:
+  - 发现 107 处疑似 GBK 编码乱码
+  -   行 413: "قبل..."
+  -   行 413: "الميلاد..."
+  -   行 413: "بعد..."
+  -   行 413: "الميلاد..."
+  -   行 421: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\cdn.min.js:
+  - 发现 107 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "بعد..."
+  -   行 1: "الميلاد..."
+  -   行 1: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\_lib\formatDistance.js:
+  - 发现 95 处疑似 GBK 编码乱码
+  -   行 3: "أقل..."
+  -   行 3: "ثانية..."
+  -   行 4: "أقل..."
+  -   行 4: "ثانيتين..."
+  -   行 5: "أقل..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "الساعة..."
+  -   行 19: "الساعة..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\_lib\formatRelative.js:
+  - 发现 10 处疑似 GBK 编码乱码
+  -   行 2: "اللي..."
+  -   行 2: "جاي..."
+  -   行 2: "الساعة..."
+  -   行 3: "إمبارح..."
+  -   行 3: "الساعة..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\_lib\localize.js:
+  - 发现 99 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "الميلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "الميلاد..."
+  -   行 12: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-EG\_lib\match.js:
+  - 发现 107 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "بعد..."
+  -   行 10: "الميلاد..."
+  -   行 18: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\cdn.js:
+  - 发现 54 处疑似 GBK 编码乱码
+  -   行 416: "قبل..."
+  -   行 416: "الميلاد..."
+  -   行 416: "قبل..."
+  -   行 416: "الميلاد..."
+  -   行 416: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\cdn.min.js:
+  - 发现 54 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\_lib\formatDistance.js:
+  - 发现 109 处疑似 GBK 编码乱码
+  -   行 3: "أقل..."
+  -   行 3: "ثانية..."
+  -   行 3: "واحدة..."
+  -   行 4: "أقل..."
+  -   行 4: "ثانتين..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "عند..."
+  -   行 19: "عند..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\_lib\formatRelative.js:
+  - 发现 9 处疑似 GBK 编码乱码
+  -   行 2: "أخر..."
+  -   行 2: "عند..."
+  -   行 3: "أمس..."
+  -   行 3: "عند..."
+  -   行 4: "اليوم..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\_lib\localize.js:
+  - 发现 99 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "الميلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "الميلاد..."
+  -   行 12: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-MA\_lib\match.js:
+  - 发现 54 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\cdn.js:
+  - 发现 53 处疑似 GBK 编码乱码
+  -   行 413: "قبل..."
+  -   行 413: "الميلاد..."
+  -   行 413: "قبل..."
+  -   行 413: "الميلاد..."
+  -   行 413: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\cdn.min.js:
+  - 发现 53 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "الميلاد..."
+  -   行 1: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\_lib\formatDistance.js:
+  - 发现 109 处疑似 GBK 编码乱码
+  -   行 3: "أقل..."
+  -   行 3: "ثانية..."
+  -   行 3: "واحدة..."
+  -   行 4: "أقل..."
+  -   行 4: "ثانتين..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "عند..."
+  -   行 19: "عند..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\_lib\formatRelative.js:
+  - 发现 9 处疑似 GBK 编码乱码
+  -   行 2: "أخر..."
+  -   行 2: "عند..."
+  -   行 3: "أمس..."
+  -   行 3: "عند..."
+  -   行 4: "اليوم..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\_lib\localize.js:
+  - 发现 99 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "الميلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "الميلاد..."
+  -   行 12: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-SA\_lib\match.js:
+  - 发现 53 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "قبل..."
+  -   行 10: "الميلاد..."
+  -   行 10: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-TN\cdn.js:
+  - 发现 93 处疑似 GBK 编码乱码
+  -   行 411: "قبل..."
+  -   行 411: "بعد..."
+  -   行 411: "الميلاد..."
+  -   行 414: "قبل..."
+  -   行 414: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-TN\cdn.min.js:
+  - 发现 93 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "بعد..."
+  -   行 1: "الميلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-TN\_lib\formatDistance.js:
+  - 发现 96 处疑似 GBK 编码乱码
+  -   行 3: "أقل..."
+  -   行 3: "ثانية..."
+  -   行 4: "أقل..."
+  -   行 4: "زوز..."
+  -   行 4: "ثواني..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-TN\_lib\formatRelative.js:
+  - 发现 8 处疑似 GBK 编码乱码
+  -   行 2: "إلي..."
+  -   行 2: "فات..."
+  -   行 3: "البارح..."
+  -   行 4: "اليوم..."
+  -   行 5: "غدوة..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-TN\_lib\localize.js:
+  - 发现 99 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "الميلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "الميلاد..."
+  -   行 12: "الربع..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ar-TN\_lib\match.js:
+  - 发现 93 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "بعد..."
+  -   行 10: "الميلاد..."
+  -   行 13: "قبل..."
+  -   行 13: "بعد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be\cdn.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 708: "нашай..."
+  -   行 708: "эры..."
+  -   行 708: "нашай..."
+  -   行 708: "эры..."
+  -   行 708: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be\cdn.min.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 1: "нашай..."
+  -   行 1: "эры..."
+  -   行 1: "нашай..."
+  -   行 1: "эры..."
+  -   行 1: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be\_lib\formatDistance.js:
+  - 发现 205 处疑似 GBK 编码乱码
+  -   行 31: "праз..."
+  -   行 37: "таму..."
+  -   行 49: "праз..."
+  -   行 49: "паўхвіліны..."
+  -   行 51: "паўхвіліны..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be\_lib\formatRelative.js:
+  - 发现 14 处疑似 GBK 编码乱码
+  -   行 5: "нядзелю..."
+  -   行 6: "панядзелак..."
+  -   行 7: "аўторак..."
+  -   行 8: "сераду..."
+  -   行 9: "чацвер..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be\_lib\localize.js:
+  - 发现 112 处疑似 GBK 编码乱码
+  -   行 6: "нашай..."
+  -   行 6: "эры..."
+  -   行 6: "нашай..."
+  -   行 6: "эры..."
+  -   行 12: "квартал..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be\_lib\match.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 11: "нашай..."
+  -   行 11: "эры..."
+  -   行 11: "нашай..."
+  -   行 11: "эры..."
+  -   行 11: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be-tarask\cdn.js:
+  - 发现 83 处疑似 GBK 编码乱码
+  -   行 708: "нашай..."
+  -   行 708: "эры..."
+  -   行 708: "нашай..."
+  -   行 708: "эры..."
+  -   行 708: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be-tarask\cdn.min.js:
+  - 发现 83 处疑似 GBK 编码乱码
+  -   行 1: "нашай..."
+  -   行 1: "эры..."
+  -   行 1: "нашай..."
+  -   行 1: "эры..."
+  -   行 1: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be-tarask\_lib\formatDistance.js:
+  - 发现 205 处疑似 GBK 编码乱码
+  -   行 31: "праз..."
+  -   行 37: "таму..."
+  -   行 49: "праз..."
+  -   行 49: "паўхвіліны..."
+  -   行 51: "паўхвіліны..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be-tarask\_lib\formatRelative.js:
+  - 发现 14 处疑似 GBK 编码乱码
+  -   行 5: "нядзелю..."
+  -   行 6: "панядзелак..."
+  -   行 7: "аўторак..."
+  -   行 8: "сераду..."
+  -   行 9: "чацьвер..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be-tarask\_lib\localize.js:
+  - 发现 112 处疑似 GBK 编码乱码
+  -   行 6: "нашай..."
+  -   行 6: "эры..."
+  -   行 6: "нашай..."
+  -   行 6: "эры..."
+  -   行 12: "квартал..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\be-tarask\_lib\match.js:
+  - 发现 83 处疑似 GBK 编码乱码
+  -   行 11: "нашай..."
+  -   行 11: "эры..."
+  -   行 11: "нашай..."
+  -   行 11: "эры..."
+  -   行 11: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bg\cdn.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 496: "врмт..."
+  -   行 496: "ева..."
+  -   行 501: "преди..."
+  -   行 501: "новата..."
+  -   行 501: "ера..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bg\cdn.min.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 1: "врмт..."
+  -   行 1: "ева..."
+  -   行 1: "преди..."
+  -   行 1: "новата..."
+  -   行 1: "ера..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bg\_lib\formatDistance.js:
+  - 发现 50 处疑似 GBK 编码乱码
+  -   行 3: "малко..."
+  -   行 3: "секунда..."
+  -   行 4: "малко..."
+  -   行 4: "секунди..."
+  -   行 8: "секунда..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bg\_lib\formatRelative.js:
+  - 发现 15 处疑似 GBK 编码乱码
+  -   行 7: "неделя..."
+  -   行 8: "понеделник..."
+  -   行 9: "вторник..."
+  -   行 10: "сряда..."
+  -   行 11: "четвъртък..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bg\_lib\localize.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 5: "преди..."
+  -   行 6: "преди..."
+  -   行 6: "новата..."
+  -   行 6: "ера..."
+  -   行 6: "новата..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bg\_lib\match.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 5: "врмт..."
+  -   行 5: "ева..."
+  -   行 11: "преди..."
+  -   行 11: "новата..."
+  -   行 11: "ера..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\cdn.js:
+  - 发现 134 处疑似 GBK 编码乱码
+  -   行 454: "র্থ..."
+  -   行 454: "ষ্ঠ..."
+  -   行 457: "খ্রিঃপূঃ..."
+  -   行 457: "খ্রিঃ..."
+  -   行 458: "খ্রিঃপূর্ব..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\cdn.min.js:
+  - 发现 134 处疑似 GBK 编码乱码
+  -   行 1: "র্থ..."
+  -   行 1: "ষ্ঠ..."
+  -   行 1: "খ্রিঃপূঃ..."
+  -   行 1: "খ্রিঃ..."
+  -   行 1: "খ্রিঃপূর্ব..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\_lib\formatDistance.js:
+  - 发现 49 处疑似 GBK 编码乱码
+  -   行 5: "প্রায়..."
+  -   行 5: "সেকেন্ড..."
+  -   行 6: "প্রায়..."
+  -   行 6: "সেকেন্ড..."
+  -   行 10: "সেকেন্ড..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "সময়..."
+  -   行 19: "সময়..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\_lib\formatRelative.js:
+  - 发现 7 处疑似 GBK 编码乱码
+  -   行 2: "সময়..."
+  -   行 3: "গতকাল..."
+  -   行 3: "সময়..."
+  -   行 4: "সময়..."
+  -   行 5: "আগামীকাল..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\_lib\localize.js:
+  - 发现 116 处疑似 GBK 编码乱码
+  -   行 31: "খ্রিঃপূঃ..."
+  -   行 31: "খ্রিঃ..."
+  -   行 32: "খ্রিঃপূর্ব..."
+  -   行 32: "খ্রিঃ..."
+  -   行 33: "খ্রিস্টপূর্ব..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\bn\_lib\match.js:
+  - 发现 134 处疑似 GBK 编码乱码
+  -   行 4: "র্থ..."
+  -   行 4: "ষ্ঠ..."
+  -   行 8: "খ্রিঃপূঃ..."
+  -   行 8: "খ্রিঃ..."
+  -   行 9: "খ্রিঃপূর্ব..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\cdn.js:
+  - 发现 116 处疑似 GBK 编码乱码
+  -   行 400: "پێش..."
+  -   行 400: "زاین..."
+  -   行 400: "دوای..."
+  -   行 400: "زاین..."
+  -   行 408: "یەکەم..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\cdn.min.js:
+  - 发现 116 处疑似 GBK 编码乱码
+  -   行 1: "پێش..."
+  -   行 1: "زاین..."
+  -   行 1: "دوای..."
+  -   行 1: "زاین..."
+  -   行 1: "یەکەم..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\_lib\formatDistance.js:
+  - 发现 53 处疑似 GBK 编码乱码
+  -   行 3: "کەمتر..."
+  -   行 3: "یەک..."
+  -   行 3: "چرکە..."
+  -   行 4: "کەمتر..."
+  -   行 4: "چرکە..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "کاتژمێر..."
+  -   行 19: "کاتژمێر..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\_lib\formatRelative.js:
+  - 发现 10 处疑似 GBK 编码乱码
+  -   行 2: "هەفتەی..."
+  -   行 2: "ڕابردوو..."
+  -   行 2: "کاتژمێر..."
+  -   行 3: "دوێنێ..."
+  -   行 3: "کاتژمێر..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\_lib\localize.js:
+  - 发现 116 处疑似 GBK 编码乱码
+  -   行 6: "پێش..."
+  -   行 6: "زاین..."
+  -   行 6: "دوای..."
+  -   行 6: "زاین..."
+  -   行 12: "چارەگی..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ckb\_lib\match.js:
+  - 发现 116 处疑似 GBK 编码乱码
+  -   行 10: "پێش..."
+  -   行 10: "زاین..."
+  -   行 10: "دوای..."
+  -   行 10: "زاین..."
+  -   行 19: "یەکەم..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\cs\_lib\localize.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 42: "áří..."
+  -   行 75: "áří..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\el\cdn.js:
+  - 发现 61 处疑似 GBK 编码乱码
+  -   行 400: "προ..."
+  -   行 400: "Χριστο..."
+  -   行 400: "πριν..."
+  -   行 400: "την..."
+  -   行 400: "Κοιν..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\el\cdn.min.js:
+  - 发现 61 处疑似 GBK 编码乱码
+  -   行 1: "προ..."
+  -   行 1: "Χριστο..."
+  -   行 1: "πριν..."
+  -   行 1: "την..."
+  -   行 1: "Κοιν..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\el\_lib\formatDistance.js:
+  - 发现 57 处疑似 GBK 编码乱码
+  -   行 3: "λιγότερο..."
+  -   行 3: "από..."
+  -   行 3: "ένα..."
+  -   行 3: "δευτερόλεπτο..."
+  -   行 4: "λιγότερο..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\el\_lib\formatRelative.js:
+  - 发现 13 处疑似 GBK 编码乱码
+  -   行 4: "Σάββατο..."
+  -   行 5: "προηγούμενο..."
+  -   行 5: "στις..."
+  -   行 7: "την..."
+  -   行 7: "προηγούμενη..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\el\_lib\localize.js:
+  - 发现 88 处疑似 GBK 编码乱码
+  -   行 6: "προ..."
+  -   行 6: "Χριστού..."
+  -   行 6: "μετά..."
+  -   行 6: "Χριστόν..."
+  -   行 12: "τρίμηνο..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\el\_lib\match.js:
+  - 发现 61 处疑似 GBK 编码乱码
+  -   行 10: "προ..."
+  -   行 10: "Χριστο..."
+  -   行 10: "πριν..."
+  -   行 10: "την..."
+  -   行 10: "Κοιν..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\fa-IR\cdn.js:
+  - 发现 111 处疑似 GBK 编码乱码
+  -   行 379: "قبل..."
+  -   行 379: "میلاد..."
+  -   行 379: "قبل..."
+  -   行 379: "دوران..."
+  -   行 379: "مشترک..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\fa-IR\cdn.min.js:
+  - 发现 111 处疑似 GBK 编码乱码
+  -   行 1: "قبل..."
+  -   行 1: "میلاد..."
+  -   行 1: "قبل..."
+  -   行 1: "دوران..."
+  -   行 1: "مشترک..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\fa-IR\_lib\formatDistance.js:
+  - 发现 49 处疑似 GBK 编码乱码
+  -   行 3: "کمتر..."
+  -   行 3: "ثانیه..."
+  -   行 4: "کمتر..."
+  -   行 4: "ثانیه..."
+  -   行 8: "ثانیه..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\fa-IR\_lib\formatRelative.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 2: "گذشته..."
+  -   行 3: "دیروز..."
+  -   行 4: "امروز..."
+  -   行 5: "فردا..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\fa-IR\_lib\localize.js:
+  - 发现 72 处疑似 GBK 编码乱码
+  -   行 6: "قبل..."
+  -   行 6: "میلاد..."
+  -   行 6: "بعد..."
+  -   行 6: "میلاد..."
+  -   行 11: "س‌م..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\fa-IR\_lib\match.js:
+  - 发现 111 处疑似 GBK 编码乱码
+  -   行 10: "قبل..."
+  -   行 10: "میلاد..."
+  -   行 10: "قبل..."
+  -   行 10: "دوران..."
+  -   行 10: "مشترک..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\gu\cdn.js:
+  - 发现 50 处疑似 GBK 编码乱码
+  -   行 374: "ઠ્ઠ..."
+  -   行 377: "ઈસપૂ..."
+  -   行 378: "પૂર્વે..."
+  -   行 379: "ઈસવીસન..."
+  -   行 379: "પૂર્વે..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\gu\cdn.min.js:
+  - 发现 50 处疑似 GBK 编码乱码
+  -   行 1: "ઠ્ઠ..."
+  -   行 1: "ઈસપૂ..."
+  -   行 1: "પૂર્વે..."
+  -   行 1: "ઈસવીસન..."
+  -   行 1: "પૂર્વે..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\gu\_lib\formatDistance.js:
+  - 发现 48 处疑似 GBK 编码乱码
+  -   行 4: "હમણાં..."
+  -   行 5: "​આશરે..."
+  -   行 5: "સેકંડ..."
+  -   行 9: "સેકંડ..."
+  -   行 10: "સેકંડ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\gu\_lib\formatRelative.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 4: "પાછલા..."
+  -   行 5: "ગઈકાલે..."
+  -   行 6: "આજે..."
+  -   行 7: "આવતીકાલે..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\gu\_lib\localize.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 6: "ઈસપૂ..."
+  -   行 7: "પૂર્વે..."
+  -   行 8: "ઈસવીસન..."
+  -   行 8: "પૂર્વે..."
+  -   行 8: "ઈસવીસન..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\gu\_lib\match.js:
+  - 发现 50 处疑似 GBK 编码乱码
+  -   行 4: "ઠ્ઠ..."
+  -   行 8: "ઈસપૂ..."
+  -   行 9: "પૂર્વે..."
+  -   行 10: "ઈસવીસન..."
+  -   行 10: "પૂર્વે..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\cdn.js:
+  - 发现 83 处疑似 GBK 编码乱码
+  -   行 435: "ראשון..."
+  -   行 435: "שני..."
+  -   行 435: "שלישי..."
+  -   行 435: "רביעי..."
+  -   行 435: "חמישי..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\cdn.min.js:
+  - 发现 83 处疑似 GBK 编码乱码
+  -   行 1: "ראשון..."
+  -   行 1: "שני..."
+  -   行 1: "שלישי..."
+  -   行 1: "רביעי..."
+  -   行 1: "חמישי..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\_lib\formatDistance.js:
+  - 发现 69 处疑似 GBK 编码乱码
+  -   行 3: "פחות..."
+  -   行 3: "משנייה..."
+  -   行 4: "פחות..."
+  -   行 4: "משתי..."
+  -   行 4: "שניות..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "בשעה..."
+  -   行 19: "בשעה..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\_lib\formatRelative.js:
+  - 发现 9 处疑似 GBK 编码乱码
+  -   行 2: "שעבר..."
+  -   行 2: "בשעה..."
+  -   行 3: "אתמול..."
+  -   行 3: "בשעה..."
+  -   行 4: "היום..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\_lib\localize.js:
+  - 发现 129 处疑似 GBK 编码乱码
+  -   行 4: "לפנה״ס..."
+  -   行 4: "לספירה..."
+  -   行 5: "לפנה״ס..."
+  -   行 5: "לספירה..."
+  -   行 6: "לפני..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\he\_lib\match.js:
+  - 发现 83 处疑似 GBK 编码乱码
+  -   行 5: "ראשון..."
+  -   行 5: "שני..."
+  -   行 5: "שלישי..."
+  -   行 5: "רביעי..."
+  -   行 5: "חמישי..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hi\cdn.js:
+  - 发现 86 处疑似 GBK 编码乱码
+  -   行 34: "१२३४५६७८९०..."
+  -   行 425: "०१२३४५६७८९..."
+  -   行 426: "०१२३४५६७८९..."
+  -   行 428: "ईसा..."
+  -   行 428: "पूर्व..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hi\cdn.min.js:
+  - 发现 86 处疑似 GBK 编码乱码
+  -   行 1: "१२३४५६७८९०..."
+  -   行 1: "०१२३४५६७८९..."
+  -   行 1: "०१२३४५६७८९..."
+  -   行 1: "ईसा..."
+  -   行 1: "पूर्व..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hi\_lib\formatDistance.js:
+  - 发现 45 处疑似 GBK 编码乱码
+  -   行 7: "सेकंड..."
+  -   行 8: "सेकंड..."
+  -   行 12: "सेकंड..."
+  -   行 13: "सेकंड..."
+  -   行 16: "आधा..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hi\_lib\formatRelative.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 2: "पिछले..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hi\_lib\localize.js:
+  - 发现 100 处疑似 GBK 编码乱码
+  -   行 32: "ईसा..."
+  -   行 32: "पूर्व..."
+  -   行 32: "ईस्वी..."
+  -   行 33: "ईसा..."
+  -   行 33: "पूर्व..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hi\_lib\match.js:
+  - 发现 85 处疑似 GBK 编码乱码
+  -   行 5: "०१२३४५६७८९..."
+  -   行 6: "०१२३४५६७८९..."
+  -   行 9: "ईसा..."
+  -   行 9: "पूर्व..."
+  -   行 9: "ईस्वी..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hy\cdn.js:
+  - 发现 81 处疑似 GBK 编码乱码
+  -   行 386: "քրիստոսից..."
+  -   行 386: "առաջ..."
+  -   行 386: "մեր..."
+  -   行 386: "թվարկությունից..."
+  -   行 386: "առաջ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hy\cdn.min.js:
+  - 发现 81 处疑似 GBK 编码乱码
+  -   行 1: "քրիստոսից..."
+  -   行 1: "առաջ..."
+  -   行 1: "մեր..."
+  -   行 1: "թվարկությունից..."
+  -   行 1: "առաջ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hy\_lib\formatDistance.js:
+  - 发现 58 处疑似 GBK 编码乱码
+  -   行 3: "ավելի..."
+  -   行 3: "քիչ..."
+  -   行 3: "քան..."
+  -   行 3: "վայրկյան..."
+  -   行 4: "ավելի..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hy\_lib\formatRelative.js:
+  - 发现 10 处疑似 GBK 编码乱码
+  -   行 2: "նախորդ..."
+  -   行 2: "֊ին..."
+  -   行 3: "երեկ..."
+  -   行 3: "֊ին..."
+  -   行 4: "այսօր..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hy\_lib\localize.js:
+  - 发现 89 处疑似 GBK 编码乱码
+  -   行 6: "Քրիստոսից..."
+  -   行 6: "առաջ..."
+  -   行 6: "Մեր..."
+  -   行 6: "թվարկության..."
+  -   行 12: "֊ին..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\hy\_lib\match.js:
+  - 发现 81 处疑似 GBK 编码乱码
+  -   行 10: "քրիստոսից..."
+  -   行 10: "առաջ..."
+  -   行 10: "մեր..."
+  -   行 10: "թվարկությունից..."
+  -   行 10: "առաջ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\cdn.js:
+  - 发现 21 处疑似 GBK 编码乱码
+  -   行 410: "しはんき..."
+  -   行 410: "しゅう..."
+  -   行 410: "びょう..."
+  -   行 414: "きげん..."
+  -   行 414: "せいれき..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\cdn.min.js:
+  - 发现 21 处疑似 GBK 编码乱码
+  -   行 1: "しはんき..."
+  -   行 1: "しゅう..."
+  -   行 1: "びょう..."
+  -   行 1: "きげん..."
+  -   行 1: "せいれき..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\_lib\formatDistance.js:
+  - 发现 25 处疑似 GBK 编码乱码
+  -   行 3: "びょうみまん..."
+  -   行 4: "びょうみまん..."
+  -   行 5: "びょう..."
+  -   行 6: "びょう..."
+  -   行 10: "びょう..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\_lib\formatLong.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 11: "びょう..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\_lib\formatRelative.js:
+  - 发现 5 处疑似 GBK 编码乱码
+  -   行 2: "せんしゅうの..."
+  -   行 3: "きのうの..."
+  -   行 4: "きょうの..."
+  -   行 5: "あしたの..."
+  -   行 6: "よくしゅうの..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\_lib\localize.js:
+  - 发现 42 处疑似 GBK 编码乱码
+  -   行 5: "きげんぜん..."
+  -   行 5: "せいれき..."
+  -   行 6: "きげんぜん..."
+  -   行 6: "せいれき..."
+  -   行 12: "しはんき..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ja-Hira\_lib\match.js:
+  - 发现 21 处疑似 GBK 编码乱码
+  -   行 5: "しはんき..."
+  -   行 5: "しゅう..."
+  -   行 5: "びょう..."
+  -   行 10: "きげん..."
+  -   行 10: "せいれき..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ka\cdn.js:
+  - 发现 37 处疑似 GBK 编码乱码
+  -   行 410: "ჩვენს..."
+  -   行 410: "წელთაღრიცხვამდე..."
+  -   行 410: "ქრისტეშობამდე..."
+  -   行 410: "ჩვენი..."
+  -   行 410: "წელთაღრიცხვით..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ka\cdn.min.js:
+  - 发现 37 处疑似 GBK 编码乱码
+  -   行 1: "ჩვენს..."
+  -   行 1: "წელთაღრიცხვამდე..."
+  -   行 1: "ქრისტეშობამდე..."
+  -   行 1: "ჩვენი..."
+  -   行 1: "წელთაღრიცხვით..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ka\_lib\formatDistance.js:
+  - 发现 96 处疑似 GBK 编码乱码
+  -   行 3: "წამზე..."
+  -   行 3: "ნაკლები..."
+  -   行 3: "ხნის..."
+  -   行 3: "წინ..."
+  -   行 4: "წამზე..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ka\_lib\formatRelative.js:
+  - 发现 5 处疑似 GBK 编码乱码
+  -   行 2: "წინა..."
+  -   行 3: "გუშინ..."
+  -   行 4: "დღეს..."
+  -   行 5: "ხვალ..."
+  -   行 6: "შემდეგი..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ka\_lib\localize.js:
+  - 发现 91 处疑似 GBK 编码乱码
+  -   行 4: "მდე..."
+  -   行 5: "მდე..."
+  -   行 6: "ჩვენს..."
+  -   行 6: "წელთაღრიცხვამდე..."
+  -   行 6: "ჩვენი..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ka\_lib\match.js:
+  - 发现 37 处疑似 GBK 编码乱码
+  -   行 10: "ჩვენს..."
+  -   行 10: "წელთაღრიცხვამდე..."
+  -   行 10: "ქრისტეშობამდე..."
+  -   行 10: "ჩვენი..."
+  -   行 10: "წელთაღრიცხვით..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kk\cdn.js:
+  - 发现 105 处疑似 GBK 编码乱码
+  -   行 669: "біздің..."
+  -   行 669: "заманымызға..."
+  -   行 669: "дейін..."
+  -   行 669: "біздің..."
+  -   行 669: "заманымыз..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kk\cdn.min.js:
+  - 发现 105 处疑似 GBK 编码乱码
+  -   行 1: "біздің..."
+  -   行 1: "заманымызға..."
+  -   行 1: "дейін..."
+  -   行 1: "біздің..."
+  -   行 1: "заманымыз..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kk\_lib\formatDistance.js:
+  - 发现 158 处疑似 GBK 编码乱码
+  -   行 4: "секундтан..."
+  -   行 5: "секундтан..."
+  -   行 6: "секундтан..."
+  -   行 7: "секундтан..."
+  -   行 10: "бір..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kk\_lib\formatRelative.js:
+  - 发现 18 处疑似 GBK 编码乱码
+  -   行 4: "жексенбіде..."
+  -   行 5: "дүйсенбіде..."
+  -   行 6: "сейсенбіде..."
+  -   行 7: "сәрсенбіде..."
+  -   行 8: "бейсенбіде..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kk\_lib\localize.js:
+  - 发现 96 处疑似 GBK 编码乱码
+  -   行 6: "біздің..."
+  -   行 6: "заманымызға..."
+  -   行 6: "дейін..."
+  -   行 6: "біздің..."
+  -   行 6: "заманымыз..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kk\_lib\match.js:
+  - 发现 105 处疑似 GBK 编码乱码
+  -   行 10: "біздің..."
+  -   行 10: "заманымызға..."
+  -   行 10: "дейін..."
+  -   行 10: "біздің..."
+  -   行 10: "заманымыз..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\cdn.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 335: "មុន..."
+  -   行 336: "មុន..."
+  -   行 336: "គ្រិស្តសករាជ..."
+  -   行 339: "មុន..."
+  -   行 344: "ត្រីមាស..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\cdn.min.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 1: "មុន..."
+  -   行 1: "មុន..."
+  -   行 1: "គ្រិស្តសករាជ..."
+  -   行 1: "មុន..."
+  -   行 1: "ត្រីមាស..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\_lib\formatDistance.js:
+  - 发现 24 处疑似 GBK 编码乱码
+  -   行 2: "តិចជាង..."
+  -   行 2: "វិនាទី..."
+  -   行 3: "វិនាទី..."
+  -   行 4: "កន្លះនាទី..."
+  -   行 5: "តិចជាង..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\_lib\formatLong.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 18: "ម៉ោង..."
+  -   行 19: "ម៉ោង..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\_lib\formatRelative.js:
+  - 发现 7 处疑似 GBK 编码乱码
+  -   行 2: "ថ្ងៃ..."
+  -   行 2: "ស​ប្តា​ហ៍​មុនម៉ោង..."
+  -   行 3: "ម្សិលមិញនៅម៉ោង..."
+  -   行 4: "ថ្ងៃនេះម៉ោង..."
+  -   行 5: "ថ្ងៃស្អែកម៉ោង..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\_lib\localize.js:
+  - 发现 89 处疑似 GBK 编码乱码
+  -   行 5: "មុនគ..."
+  -   行 6: "មុនគ្រិស្តសករាជ..."
+  -   行 6: "នៃគ្រិស្តសករាជ..."
+  -   行 12: "ត្រីមាសទី..."
+  -   行 12: "ត្រីមាសទី..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\km\_lib\match.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 9: "មុន..."
+  -   行 10: "មុន..."
+  -   行 10: "គ្រិស្តសករាជ..."
+  -   行 13: "មុន..."
+  -   行 19: "ត្រីមាស..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kn\cdn.js:
+  - 发现 75 处疑似 GBK 编码乱码
+  -   行 481: "ಕ್ರಿ..."
+  -   行 481: "ಕ್ರಿ..."
+  -   行 482: "ಕ್ರಿ..."
+  -   行 482: "ಕ್ರಿ..."
+  -   行 482: "ಪ್ರ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kn\cdn.min.js:
+  - 发现 75 处疑似 GBK 编码乱码
+  -   行 1: "ಕ್ರಿ..."
+  -   行 1: "ಕ್ರಿ..."
+  -   行 1: "ಕ್ರಿ..."
+  -   行 1: "ಕ್ರಿ..."
+  -   行 1: "ಪ್ರ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kn\_lib\formatDistance.js:
+  - 发现 145 处疑似 GBK 编码乱码
+  -   行 6: "ಸೆಕೆಂಡ್‌ಗಿಂತ..."
+  -   行 6: "ಕಡಿಮೆ..."
+  -   行 7: "ಸೆಕೆಂಡ್‌ಗಿಂತ..."
+  -   行 7: "ಕಡಿಮೆ..."
+  -   行 8: "ಸೆಕೆಂಡ್‌ಗಿಂತ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kn\_lib\formatRelative.js:
+  - 发现 9 处疑似 GBK 编码乱码
+  -   行 2: "ಕಳೆದ..."
+  -   行 2: "ಕ್ಕೆ..."
+  -   行 3: "ನಿನ್ನೆ..."
+  -   行 3: "ಕ್ಕೆ..."
+  -   行 4: "ಇಂದು..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kn\_lib\localize.js:
+  - 发现 104 处疑似 GBK 编码乱码
+  -   行 6: "ಕ್ರಿ..."
+  -   行 6: "ಕ್ರಿ..."
+  -   行 7: "ಕ್ರಿ..."
+  -   行 7: "ಕ್ರಿ..."
+  -   行 8: "ಕ್ರಿಸ್ತ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\kn\_lib\match.js:
+  - 发现 75 处疑似 GBK 编码乱码
+  -   行 8: "ಕ್ರಿ..."
+  -   行 8: "ಕ್ರಿ..."
+  -   行 9: "ಕ್ರಿ..."
+  -   行 9: "ಕ್ರಿ..."
+  -   行 9: "ಪ್ರ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ko\cdn.js:
+  - 发现 6 处疑似 GBK 编码乱码
+  -   行 381: "기원전..."
+  -   行 384: "기원전..."
+  -   行 416: "일월화수목금토..."
+  -   行 417: "일월화수목금토..."
+  -   行 418: "일월화수목금토..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ko\cdn.min.js:
+  - 发现 6 处疑似 GBK 编码乱码
+  -   行 1: "기원전..."
+  -   行 1: "기원전..."
+  -   行 1: "일월화수목금토..."
+  -   行 1: "일월화수목금토..."
+  -   行 1: "일월화수목금토..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ko\_lib\localize.js:
+  - 发现 8 处疑似 GBK 编码乱码
+  -   行 6: "기원전..."
+  -   行 53: "일요일..."
+  -   行 53: "월요일..."
+  -   行 53: "화요일..."
+  -   行 53: "수요일..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ko\_lib\match.js:
+  - 发现 6 处疑似 GBK 编码乱码
+  -   行 10: "기원전..."
+  -   行 13: "기원전..."
+  -   行 48: "일월화수목금토..."
+  -   行 49: "일월화수목금토..."
+  -   行 50: "일월화수목금토..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\lv\_lib\formatDistance.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 99: "ēļā..."
+  -   行 110: "ēļā..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mk\cdn.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 475: "врмт..."
+  -   行 480: "пред..."
+  -   行 480: "нашата..."
+  -   行 480: "ера..."
+  -   行 480: "нашата..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mk\cdn.min.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 1: "врмт..."
+  -   行 1: "пред..."
+  -   行 1: "нашата..."
+  -   行 1: "ера..."
+  -   行 1: "нашата..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mk\_lib\formatDistance.js:
+  - 发现 49 处疑似 GBK 编码乱码
+  -   行 3: "помалку..."
+  -   行 3: "секунда..."
+  -   行 4: "помалку..."
+  -   行 4: "секунди..."
+  -   行 8: "секунда..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mk\_lib\formatRelative.js:
+  - 发现 16 处疑似 GBK 编码乱码
+  -   行 4: "недела..."
+  -   行 5: "понеделник..."
+  -   行 6: "вторник..."
+  -   行 7: "среда..."
+  -   行 8: "четврток..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mk\_lib\localize.js:
+  - 发现 56 处疑似 GBK 编码乱码
+  -   行 5: "пред..."
+  -   行 6: "пред..."
+  -   行 6: "нашата..."
+  -   行 6: "ера..."
+  -   行 6: "нашата..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mk\_lib\match.js:
+  - 发现 68 处疑似 GBK 编码乱码
+  -   行 4: "врмт..."
+  -   行 10: "пред..."
+  -   行 10: "нашата..."
+  -   行 10: "ера..."
+  -   行 10: "нашата..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\cdn.js:
+  - 发现 103 处疑似 GBK 编码乱码
+  -   行 436: "нтө..."
+  -   行 437: "нтө..."
+  -   行 438: "нийтийн..."
+  -   行 438: "тооллын..."
+  -   行 438: "өмнө..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\cdn.min.js:
+  - 发现 103 处疑似 GBK 编码乱码
+  -   行 1: "нтө..."
+  -   行 1: "нтө..."
+  -   行 1: "нийтийн..."
+  -   行 1: "тооллын..."
+  -   行 1: "өмнө..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\_lib\formatDistance.js:
+  - 发现 73 处疑似 GBK 编码乱码
+  -   行 3: "секунд..."
+  -   行 3: "хүрэхгүй..."
+  -   行 4: "секунд..."
+  -   行 4: "хүрэхгүй..."
+  -   行 8: "секунд..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\_lib\formatLong.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 4: "оны..."
+  -   行 4: "гараг..."
+  -   行 5: "оны..."
+  -   行 6: "оны..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\_lib\formatRelative.js:
+  - 发现 12 处疑似 GBK 编码乱码
+  -   行 2: "өнгөрсөн..."
+  -   行 2: "гарагийн..."
+  -   行 2: "цагт..."
+  -   行 3: "өчигдөр..."
+  -   行 3: "цагт..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\_lib\localize.js:
+  - 发现 138 处疑似 GBK 编码乱码
+  -   行 4: "НТӨ..."
+  -   行 5: "НТӨ..."
+  -   行 6: "нийтийн..."
+  -   行 6: "тооллын..."
+  -   行 6: "өмнөх..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\mn\_lib\match.js:
+  - 发现 103 处疑似 GBK 编码乱码
+  -   行 8: "нтө..."
+  -   行 9: "нтө..."
+  -   行 10: "нийтийн..."
+  -   行 10: "тооллын..."
+  -   行 10: "өмнө..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ru\cdn.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 698: "нашей..."
+  -   行 698: "эры..."
+  -   行 698: "нашей..."
+  -   行 698: "эры..."
+  -   行 698: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ru\cdn.min.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 1: "нашей..."
+  -   行 1: "эры..."
+  -   行 1: "нашей..."
+  -   行 1: "эры..."
+  -   行 1: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ru\_lib\formatDistance.js:
+  - 发现 193 处疑似 GBK 编码乱码
+  -   行 31: "через..."
+  -   行 37: "назад..."
+  -   行 49: "меньше..."
+  -   行 49: "секунды..."
+  -   行 50: "меньше..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ru\_lib\formatRelative.js:
+  - 发现 16 处疑似 GBK 编码乱码
+  -   行 4: "воскресенье..."
+  -   行 5: "понедельник..."
+  -   行 6: "вторник..."
+  -   行 7: "среду..."
+  -   行 8: "четверг..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ru\_lib\localize.js:
+  - 发现 106 处疑似 GBK 编码乱码
+  -   行 6: "нашей..."
+  -   行 6: "эры..."
+  -   行 6: "нашей..."
+  -   行 6: "эры..."
+  -   行 12: "квартал..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ru\_lib\match.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 10: "нашей..."
+  -   行 10: "эры..."
+  -   行 10: "нашей..."
+  -   行 10: "эры..."
+  -   行 10: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\sr\cdn.js:
+  - 发现 95 处疑似 GBK 编码乱码
+  -   行 554: "Пре..."
+  -   行 554: "Христа..."
+  -   行 554: "пре..."
+  -   行 554: "нове..."
+  -   行 554: "ере..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\sr\cdn.min.js:
+  - 发现 95 处疑似 GBK 编码乱码
+  -   行 1: "Пре..."
+  -   行 1: "Христа..."
+  -   行 1: "пре..."
+  -   行 1: "нове..."
+  -   行 1: "ере..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\sr\_lib\formatDistance.js:
+  - 发现 118 处疑似 GBK 编码乱码
+  -   行 4: "мање..."
+  -   行 4: "секунде..."
+  -   行 5: "мање..."
+  -   行 5: "секунде..."
+  -   行 6: "мање..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\sr\_lib\formatRelative.js:
+  - 发现 17 处疑似 GBK 编码乱码
+  -   行 7: "прошле..."
+  -   行 7: "недеље..."
+  -   行 9: "прошле..."
+  -   行 9: "среде..."
+  -   行 11: "прошле..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\sr\_lib\localize.js:
+  - 发现 115 处疑似 GBK 编码乱码
+  -   行 6: "Пре..."
+  -   行 6: "Христа..."
+  -   行 6: "После..."
+  -   行 6: "Христа..."
+  -   行 12: "квартал..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\sr\_lib\match.js:
+  - 发现 95 处疑似 GBK 编码乱码
+  -   行 10: "Пре..."
+  -   行 10: "Христа..."
+  -   行 10: "пре..."
+  -   行 10: "нове..."
+  -   行 10: "ере..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ta\cdn.js:
+  - 发现 74 处疑似 GBK 编码乱码
+  -   行 498: "வது..."
+  -   行 503: "கிறிஸ்துவுக்கு..."
+  -   行 503: "முன்..."
+  -   行 503: "அன்னோ..."
+  -   行 503: "டோமினி..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ta\cdn.min.js:
+  - 发现 74 处疑似 GBK 编码乱码
+  -   行 1: "வது..."
+  -   行 1: "கிறிஸ்துவுக்கு..."
+  -   行 1: "முன்..."
+  -   行 1: "அன்னோ..."
+  -   行 1: "டோமினி..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ta\_lib\formatDistance.js:
+  - 发现 182 处疑似 GBK 编码乱码
+  -   行 8: "ஒரு..."
+  -   行 8: "வினாடிக்கு..."
+  -   行 8: "குறைவாக..."
+  -   行 9: "ஒரு..."
+  -   行 9: "வினாடிக்குள்..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ta\_lib\formatRelative.js:
+  - 发现 9 处疑似 GBK 编码乱码
+  -   行 2: "கடந்த..."
+  -   行 2: "மணிக்கு..."
+  -   行 3: "நேற்று..."
+  -   行 3: "மணிக்கு..."
+  -   行 4: "இன்று..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ta\_lib\localize.js:
+  - 发现 87 处疑似 GBK 编码乱码
+  -   行 8: "கிறிஸ்துவுக்கு..."
+  -   行 8: "முன்..."
+  -   行 8: "அன்னோ..."
+  -   行 8: "டோமினி..."
+  -   行 15: "காலா..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ta\_lib\match.js:
+  - 发现 74 处疑似 GBK 编码乱码
+  -   行 4: "வது..."
+  -   行 10: "கிறிஸ்துவுக்கு..."
+  -   行 10: "முன்..."
+  -   行 10: "அன்னோ..."
+  -   行 10: "டோமினி..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\te\cdn.js:
+  - 发现 86 处疑似 GBK 编码乱码
+  -   行 471: "క్రీ..."
+  -   行 471: "క్రీ..."
+  -   行 472: "క్రీ..."
+  -   行 472: "ప్ర..."
+  -   行 472: "క్రీ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\te\cdn.min.js:
+  - 发现 86 处疑似 GBK 编码乱码
+  -   行 1: "క్రీ..."
+  -   行 1: "క్రీ..."
+  -   行 1: "క్రీ..."
+  -   行 1: "ప్ర..."
+  -   行 1: "క్రీ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\te\_lib\formatDistance.js:
+  - 发现 93 处疑似 GBK 编码乱码
+  -   行 6: "సెకను..."
+  -   行 6: "కన్నా..."
+  -   行 6: "తక్కువ..."
+  -   行 7: "సెకన్ల..."
+  -   行 7: "కన్నా..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\te\_lib\formatRelative.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 5: "నిన్న..."
+  -   行 6: "రోజు..."
+  -   行 7: "రేపు..."
+  -   行 8: "తదుపరి..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\te\_lib\localize.js:
+  - 发现 104 处疑似 GBK 编码乱码
+  -   行 8: "క్రీ..."
+  -   行 8: "క్రీ..."
+  -   行 9: "క్రీ..."
+  -   行 9: "క్రీ..."
+  -   行 10: "క్రీస్తు..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\te\_lib\match.js:
+  - 发现 86 处疑似 GBK 编码乱码
+  -   行 8: "క్రీ..."
+  -   行 8: "క్రీ..."
+  -   行 10: "క్రీ..."
+  -   行 10: "ప్ర..."
+  -   行 10: "క్రీ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\cdn.js:
+  - 发现 55 处疑似 GBK 编码乱码
+  -   行 388: "ก่อนคริสตกาล..."
+  -   行 388: "คริสต์ศักราช..."
+  -   行 388: "คริสตกาล..."
+  -   行 391: "คริสตกาล..."
+  -   行 391: "คริสต์ศักราช..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\cdn.min.js:
+  - 发现 55 处疑似 GBK 编码乱码
+  -   行 1: "ก่อนคริสตกาล..."
+  -   行 1: "คริสต์ศักราช..."
+  -   行 1: "คริสตกาล..."
+  -   行 1: "คริสตกาล..."
+  -   行 1: "คริสต์ศักราช..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\_lib\formatDistance.js:
+  - 发现 40 处疑似 GBK 编码乱码
+  -   行 3: "น้อยกว่า..."
+  -   行 3: "วินาที..."
+  -   行 4: "น้อยกว่า..."
+  -   行 4: "วินาที..."
+  -   行 8: "วินาที..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\_lib\formatLong.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 4: "วัน..."
+  -   行 4: "ที่..."
+  -   行 18: "เวลา..."
+  -   行 19: "เวลา..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\_lib\formatRelative.js:
+  - 发现 5 处疑似 GBK 编码乱码
+  -   行 2: "ที่แล้วเวลา..."
+  -   行 3: "เมื่อวานนี้เวลา..."
+  -   行 4: "วันนี้เวลา..."
+  -   行 5: "พรุ่งนี้เวลา..."
+  -   行 6: "เวลา..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\_lib\localize.js:
+  - 发现 73 处疑似 GBK 编码乱码
+  -   行 6: "ปีก่อนคริสตกาล..."
+  -   行 6: "คริสต์ศักราช..."
+  -   行 12: "ไตรมาสแรก..."
+  -   行 12: "ไตรมาสที่สอง..."
+  -   行 12: "ไตรมาสที่สาม..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\th\_lib\match.js:
+  - 发现 55 处疑似 GBK 编码乱码
+  -   行 11: "ก่อนคริสตกาล..."
+  -   行 11: "คริสต์ศักราช..."
+  -   行 11: "คริสตกาล..."
+  -   行 14: "คริสตกาล..."
+  -   行 14: "คริสต์ศักราช..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\tr\cdn.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 388: "üçü..."
+  -   行 396: "üçü..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\tr\cdn.min.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 1: "üçü..."
+  -   行 1: "üçü..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\tr\_lib\localize.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 12: "Üçü..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\tr\_lib\match.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 19: "üçü..."
+  -   行 27: "üçü..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ug\cdn.js:
+  - 发现 69 处疑似 GBK 编码乱码
+  -   行 386: "مىيلادىدىن..."
+  -   行 386: "بۇرۇن..."
+  -   行 386: "مىيلادىدىن..."
+  -   行 386: "كىيىن..."
+  -   行 389: "بۇرۇن..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ug\cdn.min.js:
+  - 发现 69 处疑似 GBK 编码乱码
+  -   行 1: "مىيلادىدىن..."
+  -   行 1: "بۇرۇن..."
+  -   行 1: "مىيلادىدىن..."
+  -   行 1: "كىيىن..."
+  -   行 1: "بۇرۇن..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ug\_lib\formatDistance.js:
+  - 发现 62 处疑似 GBK 编码乱码
+  -   行 3: "بىر..."
+  -   行 3: "سىكۇنت..."
+  -   行 3: "ئىچىدە..."
+  -   行 4: "سىكۇنت..."
+  -   行 4: "ئىچىدە..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ug\_lib\formatRelative.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 2: "ئ‍ۆتكەن..."
+  -   行 3: "تۈنۈگۈن..."
+  -   行 4: "بۈگۈن..."
+  -   行 5: "ئەتە..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ug\_lib\localize.js:
+  - 发现 80 处疑似 GBK 编码乱码
+  -   行 6: "مىيلادىدىن..."
+  -   行 6: "بۇرۇن..."
+  -   行 6: "مىيلادىدىن..."
+  -   行 6: "كىيىن..."
+  -   行 12: "بىرىنجى..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\ug\_lib\match.js:
+  - 发现 69 处疑似 GBK 编码乱码
+  -   行 9: "مىيلادىدىن..."
+  -   行 9: "بۇرۇن..."
+  -   行 9: "مىيلادىدىن..."
+  -   行 9: "كىيىن..."
+  -   行 12: "بۇرۇن..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uk\cdn.js:
+  - 发现 90 处疑似 GBK 编码乱码
+  -   行 705: "нашої..."
+  -   行 705: "ери..."
+  -   行 705: "нашої..."
+  -   行 705: "ери..."
+  -   行 705: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uk\cdn.min.js:
+  - 发现 90 处疑似 GBK 编码乱码
+  -   行 1: "нашої..."
+  -   行 1: "ери..."
+  -   行 1: "нашої..."
+  -   行 1: "ери..."
+  -   行 1: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uk\_lib\formatDistance.js:
+  - 发现 158 处疑似 GBK 编码乱码
+  -   行 37: "тому..."
+  -   行 49: "півхвилини..."
+  -   行 51: "півхвилини..."
+  -   行 51: "тому..."
+  -   行 55: "півхвилини..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uk\_lib\formatRelative.js:
+  - 发现 14 处疑似 GBK 编码乱码
+  -   行 5: "неділю..."
+  -   行 6: "понеділок..."
+  -   行 7: "вівторок..."
+  -   行 8: "середу..."
+  -   行 9: "четвер..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uk\_lib\localize.js:
+  - 发现 107 处疑似 GBK 编码乱码
+  -   行 6: "нашої..."
+  -   行 6: "ери..."
+  -   行 6: "нашої..."
+  -   行 6: "ери..."
+  -   行 12: "квартал..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uk\_lib\match.js:
+  - 发现 90 处疑似 GBK 编码乱码
+  -   行 10: "нашої..."
+  -   行 10: "ери..."
+  -   行 10: "нашої..."
+  -   行 10: "ери..."
+  -   行 10: "наша..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uz-Cyrl\cdn.js:
+  - 发现 71 处疑似 GBK 编码乱码
+  -   行 336: "милоддан..."
+  -   行 336: "аввал..."
+  -   行 336: "милоддан..."
+  -   行 336: "кейин..."
+  -   行 343: "чор..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uz-Cyrl\cdn.min.js:
+  - 发现 71 处疑似 GBK 编码乱码
+  -   行 1: "милоддан..."
+  -   行 1: "аввал..."
+  -   行 1: "милоддан..."
+  -   行 1: "кейин..."
+  -   行 1: "чор..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uz-Cyrl\_lib\formatDistance.js:
+  - 发现 47 处疑似 GBK 编码乱码
+  -   行 3: "сониядан..."
+  -   行 3: "кам..."
+  -   行 4: "сониядан..."
+  -   行 4: "кам..."
+  -   行 8: "сония..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uz-Cyrl\_lib\formatRelative.js:
+  - 发现 4 处疑似 GBK 编码乱码
+  -   行 2: "ўтган..."
+  -   行 3: "кеча..."
+  -   行 4: "бугун..."
+  -   行 5: "эртага..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uz-Cyrl\_lib\localize.js:
+  - 发现 65 处疑似 GBK 编码乱码
+  -   行 6: "Милоддан..."
+  -   行 6: "Аввалги..."
+  -   行 6: "Милодий..."
+  -   行 11: "чор..."
+  -   行 11: "чор..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\date-fns\locale\uz-Cyrl\_lib\match.js:
+  - 发现 71 处疑似 GBK 编码乱码
+  -   行 10: "милоддан..."
+  -   行 10: "аввал..."
+  -   行 10: "милоддан..."
+  -   行 10: "кейин..."
+  -   行 18: "чор..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\highlight.js\es\languages\1c.js:
+  - 发现 1362 处疑似 GBK 编码乱码
+  -   行 9: "общий..."
+  -   行 9: "паттерн..."
+  -   行 9: "для..."
+  -   行 9: "определения..."
+  -   行 9: "идентификаторов..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\highlight.js\es\languages\isbl.js:
+  - 发现 306 处疑似 GBK 编码乱码
+  -   行 9: "Определение..."
+  -   行 9: "идентификаторов..."
+  -   行 10: "яёЁ..."
+  -   行 10: "яёЁ..."
+  -   行 12: "Определение..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\highlight.js\lib\languages\1c.js:
+  - 发现 1362 处疑似 GBK 编码乱码
+  -   行 9: "общий..."
+  -   行 9: "паттерн..."
+  -   行 9: "для..."
+  -   行 9: "определения..."
+  -   行 9: "идентификаторов..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\highlight.js\lib\languages\isbl.js:
+  - 发现 306 处疑似 GBK 编码乱码
+  -   行 9: "Определение..."
+  -   行 9: "идентификаторов..."
+  -   行 10: "яёЁ..."
+  -   行 10: "яёЁ..."
+  -   行 12: "Определение..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\jiti\dist\babel.js:
+  - 发现 250 处疑似 GBK 编码乱码
+  -   行 191: "ªµºÀ..."
+  -   行 191: "ˤˬˮͰ..."
+  -   行 191: "ʹͶͷͺ..."
+  -   行 191: "ͽͿΆΈ..."
+  -   行 191: "ΊΌΎ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\jiti\dist\jiti.js:
+  - 发现 126 处疑似 GBK 编码乱码
+  -   行 1: "ªµºÀ..."
+  -   行 1: "ˤˬˮͰ..."
+  -   行 1: "ʹͶͷͺ..."
+  -   行 1: "ͽͿΆΈ..."
+  -   行 1: "ΊΌΎ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\dist\index.js:
+  - 发现 1898 处疑似 GBK 编码乱码
+  -   行 10092: "أقل..."
+  -   行 10092: "ثانية..."
+  -   行 10092: "واحدة..."
+  -   行 10093: "أقل..."
+  -   行 10093: "ثانتين..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\dist\index.prod.js:
+  - 发现 2601 处疑似 GBK 编码乱码
+  -   行 1: "أقل..."
+  -   行 1: "ثانية..."
+  -   行 1: "واحدة..."
+  -   行 1: "أقل..."
+  -   行 1: "ثانتين..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\arDZ.js:
+  - 发现 130 处疑似 GBK 编码乱码
+  -   行 6: "تراجع..."
+  -   行 7: "إعادة..."
+  -   行 8: "تأكيد..."
+  -   行 9: "مسح..."
+  -   行 12: "تأكيد..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\azAZ.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 107: "ışı..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\faIR.js:
+  - 发现 153 处疑似 GBK 编码乱码
+  -   行 6: "لغو..."
+  -   行 6: "انجام..."
+  -   行 6: "شده..."
+  -   行 7: "انجام..."
+  -   行 7: "دوباره..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\jaJP.js:
+  - 发现 31 处疑似 GBK 编码乱码
+  -   行 9: "クリア..."
+  -   行 13: "キャンセル..."
+  -   行 16: "してください..."
+  -   行 17: "ロード..."
+  -   行 18: "すべての..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\kmKH.js:
+  - 发现 74 处疑似 GBK 编码乱码
+  -   行 6: "បោះបង់..."
+  -   行 7: "ធ្វើឡើងវិញ..."
+  -   行 8: "បញ្ជាក់..."
+  -   行 9: "ច្បាស់..."
+  -   行 12: "បញ្ជាក់..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\koKR.js:
+  - 发现 31 处疑似 GBK 编码乱码
+  -   行 9: "지우기..."
+  -   行 16: "선택해..."
+  -   行 16: "주세요..."
+  -   行 17: "불러오는..."
+  -   行 18: "항목을..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\ruRU.js:
+  - 发现 117 处疑似 GBK 编码乱码
+  -   行 6: "Отменить..."
+  -   行 7: "Вернуть..."
+  -   行 8: "Подтвердить..."
+  -   行 9: "Очистить..."
+  -   行 12: "Подтвердить..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\thTH.js:
+  - 发现 59 处疑似 GBK 编码乱码
+  -   行 6: "เลิกทำ..."
+  -   行 7: "ทำซ้ำ..."
+  -   行 8: "ยืนยัน..."
+  -   行 9: "ล้าง..."
+  -   行 12: "ยืนยัน..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\ugCN.js:
+  - 发现 122 处疑似 GBK 编码乱码
+  -   行 6: "قالدۇرۇش..."
+  -   行 7: "قايتا..."
+  -   行 8: "جەزملەش..."
+  -   行 9: "تازلاش..."
+  -   行 12: "جەزملەش..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\ukUA.js:
+  - 发现 106 处疑似 GBK 编码乱码
+  -   行 6: "Відмінити..."
+  -   行 7: "Повторити..."
+  -   行 8: "Підтвердити..."
+  -   行 9: "Стерти..."
+  -   行 12: "Підтвердити..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\naive-ui\lib\locales\common\viVN.js:
+  - 发现 1 处疑似 GBK 编码乱码
+  -   行 70: "đượ..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\lib\lib\defaultExtractor.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 209: "┬┬┬┬┬┬┬..."
+  -   行 211: "╰────┴──────────┴───..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\lib\util\formatVariantSelector.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 139: "╰──..."
+  -   行 140: "╰──┴─────┴──────────..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\lib\util\splitAtTopLevelOnly.js:
+  - 发现 3 处疑似 GBK 编码乱码
+  -   行 9: "─┬─..."
+  -   行 10: "╰────────..."
+  -   行 11: "╰──────────────┴──┴─..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\peers\index.js:
+  - 发现 15 处 ??? 问号乱码
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\src\lib\defaultExtractor.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 173: "┬┬┬┬┬┬┬..."
+  -   行 175: "╰────┴──────────┴───..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\src\util\formatVariantSelector.js:
+  - 发现 2 处疑似 GBK 编码乱码
+  -   行 161: "╰──..."
+  -   行 162: "╰──┴─────┴──────────..."
+
+e:\code\ai-shop\douyin_uploader\frontend\node_modules\tailwindcss\src\util\splitAtTopLevelOnly.js:
+  - 发现 3 处疑似 GBK 编码乱码
+  -   行 9: "─┬─..."
+  -   行 10: "╰────────..."
+  -   行 11: "╰──────────────┴──┴─..."
+
+e:\code\ai-shop\douyin_uploader\venv\click\utils.py:
+  - 发现 1 处 � 替换字符
+
+e:\code\ai-shop\douyin_uploader\venv\idna\uts46data.py:
+  - 发现 213 处疑似 GBK 编码乱码
+  -   行 1415: "ྲཱྀ..."
+  -   行 1417: "ླཱྀ..."
+  -   行 2277: "′′′..."
+  -   行 2280: "‵‵‵..."
+  -   行 2290: "′′′′..."
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\idna\uts46data.py:
+  - 发现 213 处疑似 GBK 编码乱码
+  -   行 1415: "ྲཱྀ..."
+  -   行 1417: "ླཱྀ..."
+  -   行 2243: "′′′..."
+  -   行 2246: "‵‵‵..."
+  -   行 2256: "′′′′..."
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\pkg_resources\__init__.py:
+  - 发现 1 处 � 替换字符
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\rich\box.py:
+  - 发现 51 处疑似 GBK 编码乱码
+  -   行 13: "┌─┬┐..."
+  -   行 15: "├─┼┤..."
+  -   行 17: "├─┼┤..."
+  -   行 18: "├─┼┤..."
+  -   行 20: "└─┴┘..."
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\rich\tree.py:
+  - 发现 6 处疑似 GBK 编码乱码
+  -   行 32: "├──..."
+  -   行 32: "└──..."
+  -   行 33: "┣━━..."
+  -   行 33: "┗━━..."
+  -   行 34: "╠══..."
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\rich\_spinners.py:
+  - 发现 153 处疑似 GBK 编码乱码
+  -   行 25: "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏..."
+  -   行 27: "⣾⣽⣻⢿⡿⣟⣯⣷..."
+  -   行 30: "⠋⠙⠚⠞⠖⠦⠴⠲⠳⠓..."
+  -   行 34: "⠄⠆⠇⠋⠙⠸⠰⠠⠰⠸⠙⠋⠇⠆..."
+  -   行 38: "⠋⠙⠚⠒⠂⠂⠒⠲⠴⠦⠖⠒⠐⠐⠒⠓⠋..."
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\rich\_wrap.py:
+  - 发现 3 处疑似 GBK 编码乱码
+  -   行 90: "アプリケーション..."
+  -   行 90: "フレームワークです..."
+  -   行 93: "アプリケーションは..."
+
+e:\code\ai-shop\douyin_uploader\venv\Lib\site-packages\pip\_vendor\rich\__main__.py:
+  - 发现 8 处疑似 GBK 编码乱码
+  -   行 99: "ライブラリは..."
+  -   行 99: "のテキストをサポートしています..."
+  -   行 99: "라이브러리는..."
+  -   行 99: "중국어..."
+  -   行 99: "일본어..."
+
+e:\code\ai-shop\douyin_uploader\venv\pydantic\networks.py:
+  - 发现 6 处疑似 GBK 编码乱码
+  -   行 161: "£££..."
+  -   行 171: "£££..."
+  -   行 172: "£££..."
+  -   行 218: "£££..."
+  -   行 219: "£££..."
+
+e:\code\ai-shop\douyin_uploader\venv\pydantic\type_adapter.py:
+  - 发现 2 处 ??? 问号乱码
+
+e:\code\ai-shop\douyin_uploader\venv\pydantic\v1\utils.py:
+  - 发现 1 处 ??? 问号乱码
+
+e:\code\ai-shop\douyin_uploader\venv\pydantic\_internal\_utils.py:
+  - 发现 1 处 ??? 问号乱码
+

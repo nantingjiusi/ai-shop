@@ -421,43 +421,35 @@ onMounted(refreshData)
 
         <NCard title="失败任务" size="small" class="section-card failed-panel">
           <template #header-extra>
-            <NSpace :size="8" wrap>
-              <NButton size="small" tertiary :loading="loadingFailed" @click="loadFailedTasks">刷新失败任务</NButton>
-              <NButton size="small" type="error" secondary :loading="deletingFailed" @click="confirmDeleteFilteredFailedTasks">一键删除当前筛选</NButton>
+            <NSpace :size="8">
+              <NSelect
+                v-model:value="failedCategoryFilter"
+                :options="failedCategoryOptions.map(o => ({ label: `${o.label}（${o.count}）`, value: o.key }))"
+                size="small"
+                style="width: 120px;"
+                placeholder="筛选"
+                class="failed-category-select"
+              />
+              <NTag size="small" type="error">{{ filteredFailedTasks.length }} 条</NTag>
+              <NButton size="tiny" tertiary :loading="loadingFailed" @click="loadFailedTasks">刷新</NButton>
+              <NButton size="tiny" type="error" secondary :loading="deletingFailed" @click="confirmDeleteFilteredFailedTasks">删除</NButton>
             </NSpace>
           </template>
+          <div class="task-list-panel failed-list-panel">
+            <NEmpty v-if="!filteredFailedTasks.length" description="当前筛选下没有失败任务" />
+            <div v-else class="task-list">
+              <div v-for="task in filteredFailedTasks" :key="task.task_id" class="task-item task-item-error">
+                <div class="task-header">
+                  <span class="task-title">{{ taskPrimaryText(task) }}</span>
 
-          <div class="failed-content-wrapper">
-            <div class="category-bar">
-              <NTag
-                v-for="item in failedCategoryOptions"
-                :key="item.key"
-                round
-                checkable
-                :checked="failedCategoryFilter === item.key"
-                :class="{ 'error-tag': true, 'is-checked': failedCategoryFilter === item.key }"
-                @click="failedCategoryFilter = item.key"
-              >
-                {{ item.label }}（{{ item.count }}）
-              </NTag>
-            </div>
-
-            <div class="failed-list-panel">
-              <NEmpty v-if="!filteredFailedTasks.length" description="当前筛选下没有失败任务" />
-              <div v-else class="task-list">
-                <div v-for="task in filteredFailedTasks" :key="task.task_id" class="task-item task-item-error">
-                  <div class="task-header">
-                    <span class="task-title">{{ taskPrimaryText(task) }}</span>
-                
-                  </div>
-                  <div class="task-desc">{{ taskSecondaryText(task) }}</div>
-                  <div class="task-meta">任务ID：{{ task.task_id }}</div>
-                  <div class="task-meta">失败时间：{{ formatTime(task.updated_at || task.created_at) }}</div>
-                  <div class="task-error">{{ task.error || '未记录错误原因' }}</div>
-                  <div class="task-actions">
-                    <NButton size="tiny" tertiary type="primary" @click="retryTask(task.task_id)">重试</NButton>
-                    <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条失败任务')">删除</NButton>
-                  </div>
+                </div>
+                <div class="task-desc">{{ taskSecondaryText(task) }}</div>
+                <div class="task-meta">任务ID：{{ task.task_id }}</div>
+                <div class="task-meta">失败时间：{{ formatTime(task.updated_at || task.created_at) }}</div>
+                <div class="task-error">{{ task.error || '未记录错误原因' }}</div>
+                <div class="task-actions">
+                  <NButton size="tiny" tertiary type="primary" @click="retryTask(task.task_id)">重试</NButton>
+                  <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条失败任务')">删除</NButton>
                 </div>
               </div>
             </div>
@@ -657,36 +649,46 @@ onMounted(refreshData)
 .failed-panel {
   height: 540px !important;
   max-height: 540px !important;
-  overflow: hidden !important;
 }
 
 .failed-panel :deep(.n-card__content) {
   height: 100% !important;
   max-height: 100% !important;
   padding: 0 !important;
-  overflow: hidden !important;
 }
 
-.failed-content-wrapper {
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 16px;
+.failed-list-panel {
+  height: 480px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.failed-category-select {
+  --n-height: 20px !important;
+}
+
+.failed-category-select :deep(.n-base-selection) {
+  padding: 0 6px !important;
+  line-height: 18px !important;
+  min-height: 18px !important;
+}
+
+.failed-category-select :deep(.n-base-selection .n-base-loading) {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+.failed-category-select :deep(.n-base-selection .n-base-select-placeholder) {
+  line-height: 18px !important;
+}
+
+.failed-category-select :deep(.n-base-select .n-base-select-peer) {
+  height: 20px !important;
+}
+
+.failed-panel :deep(.n-card-header__extra) {
+  flex-wrap: nowrap;
   overflow: hidden;
-}
-
-.failed-content-wrapper .category-bar {
-  flex-shrink: 0;
-  margin-bottom: 12px;
-}
-
-.failed-content-wrapper .failed-list-panel {
-  flex: 1;
-  height: 0;
-  min-height: 0;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
 }
 
 .processed-panel {

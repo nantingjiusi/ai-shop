@@ -228,22 +228,22 @@ upload_broadcast_lock = None
 
 SCRAPER_IDLE_TIMEOUT_SECONDS = 30 * 60
 AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS = 30 * 60
-DEFAULT_DOUBAN_PROMPT_TEMPLATE = """浣犳槸涓€涓數鍟嗘爣棰樹紭鍖栦笓瀹躲€傝鏍规嵁浠ヤ笅鍟嗗搧淇℃伅锛屼负鍟嗗搧鐢熸垚涓€涓?0瀛椾互鍐呯殑鍚稿紩浜虹殑鎶栭煶鍟嗗搧鏍囬銆?
+DEFAULT_DOUBAN_PROMPT_TEMPLATE = """你是一个电商标题优化专家。请根据以下商品信息，为商品生成一个30字以内的吸引人的抖音商品标题。
 
-瑕佹眰锛?
-1. 鏍囬涓嶈秴杩?0涓瓧
-2. 蹇呴』鍖呭惈鍟嗗搧绫诲瀷锛堝锛歿product_types}绛夛級
-3. 鍖呭惈鍟嗗搧鏍稿績鍗栫偣锛堥潰鏂欍€佹寮忋€佸姛鑳界瓑锛?
-4. 璇█绠€娲佹湁鍔涳紝閫傚悎鎶栭煶椋庢牸
-5. 涓嶈鍑虹幇鍝佺墝鍚嶃€佹棗鑸板簵绛夎繚瑙勮瘝
-6. 鐩存帴杈撳嚭鏍囬锛屼笉瑕佹湁浠讳綍瑙ｉ噴
+要求：
+1. 标题不超过30个字
+2. 必须包含商品类型（如：{product_types}等）
+3. 包含商品核心卖点（面料、款式、功能等）
+4. 语言简洁有力，适合抖音风格
+5. 不要出现品牌名、旗舰店等违规词
+6. 直接输出标题，不要有任何解释
 
-鍟嗗搧淇℃伅鏉ユ簮锛?
+商品信息来源：
 {source_text}
 
-鍟嗗搧浠锋牸锛歿price}
-鍙€夊昂鐮侊細{sizes}
-鍟嗗琛ュ厖瑕佹眰锛歿shop_prompt}"""
+商品价格：{price}
+可选尺码：{sizes}
+商家补充要求：{shop_prompt}"""
 
 
 async def handle_browser_after_upload_result(browser, result, *, auto_publish, headless, cookie_str, log_prefix, recreate_after_close):
@@ -265,12 +265,12 @@ async def handle_browser_after_upload_result(browser, result, *, auto_publish, h
         should_close = not keep_browser_on_failure
 
     if should_keep:
-        state_text = '??' if result.get('success') else '??'
+        state_text = '成功' if result.get('success') else '失败'
         print(f"{log_prefix}上传{state_text}，按配置保留浏览器")
         return browser
 
     if should_close:
-        state_text = '??' if result.get('success') else '??'
+        state_text = '成功' if result.get('success') else '失败'
         if close_delay_ms > 0:
             print(f"{log_prefix}上传{state_text}，将于 {close_delay_ms}ms 后关闭浏览器")
             await asyncio.sleep(close_delay_ms / 1000)
@@ -335,9 +335,9 @@ async def get_config():
             upload["headless"] = cfg.get("upload_headless", False)
         # ensure pants type fallback config exists
         if "pants_type_fallback" not in upload:
-            upload["pants_type_fallback"] = {"??": "??"}
+            upload["pants_type_fallback"] = {"默认": "休闲裤"}
         if "default_pants_type_fallback" not in upload:
-            upload["default_pants_type_fallback"] = "??"
+            upload["default_pants_type_fallback"] = "休闲裤"
             
         cfg["upload"] = upload
         
@@ -583,7 +583,7 @@ async def run_upload_task(json_dir: str, start_index: int, strategy_binding: Dic
         append_upload_log(f"上传目录: {json_dir}")
         append_upload_log(f"无头模式: {headless}")
         append_upload_log(f"定价策略: {strategy_snapshot.get('name') or '未命名策略'}")
-        append_upload_log(f"Cookie ??: {len(cookie_str) if cookie_str else 0}")
+        append_upload_log(f"Cookie 长度: {len(cookie_str) if cookie_str else 0}")
 
         browser = None
 
@@ -839,7 +839,7 @@ async def export_products_excel(
         "id",
         "抖音商品ID",
         "商家名称",
-        "??",
+        "SKU",
         "供货价",
         "商品标题",
         "抖音价格",
@@ -1437,8 +1437,8 @@ def _scan_color_folder(folder_path: str) -> List[Dict[str, Any]]:
                 "sku": sku
             })
     except Exception as e:
-        print(f"[ColorOptions] 璇诲彇鍟嗗搧鍒楄〃澶辫触: {e}")
-        print(f"[ColorOptions] 寮傚父璇︽儏: {e}")
+        print(f"[ColorOptions] 读取商品列表失败: {e}")
+        print(f"[ColorOptions] 异常详情: {e}")
 
 async def broadcast_scraper_status():
     status = {
@@ -1691,7 +1691,7 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                             continue
 
                         log_msg(f"寮€濮嬭ˉ鍐欓鑹插浘缁撴灉: {json_path}")
-                        log_msg(f"棰滆壊鍥炬潵婧愰摼鎺? {url}")
+                        log_msg(f"颜色图来源链接 {url}")
 
                         # 灏嗘柊鑾峰彇鐨?color_options 鍥炲啓鍒?info.json
                         if json_path and os.path.exists(json_path):
@@ -1706,8 +1706,8 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                                     with open(json_path, "w", encoding="utf-8") as f:
                                         json.dump(data, f, ensure_ascii=False, indent=2)
                                 except Exception as e:
-                                    log_msg(f"鍐欏洖 JSON 澶辫触: {json_path}, error={e}")
-                                    log_msg(f"淇濆瓨 JSON 澶辫触: {json_path}, error={e}")
+                                    log_msg(f"写回 JSON 失败: {json_path}, error={e}")
+                                    log_msg(f"保存 JSON 失败: {json_path}, error={e}")
                         color_options_status["current"] = idx + 1
                         color_options_status["results"].append({
                             "url": url,
@@ -1813,8 +1813,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
                             with open(info_path, "w", encoding="utf-8") as f:
                                 json.dump(data, f, ensure_ascii=False, indent=2)
                         except Exception as e:
-                            log_msg(f"鍐欏叆 info.json 澶辫触: {info_path}, error={e}")
-                            log_msg(f"淇濆瓨 info.json 澶辫触: {info_path}, error={e}")
+                            log_msg(f"写入 info.json 失败: {info_path}, error={e}")
+                            log_msg(f"保存 info.json 失败: {info_path}, error={e}")
                         color_options_status["current"] = idx + 1
                         color_options_status["results"].append({
                             "url": url,
@@ -1823,8 +1823,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
                         })
                     browser.close()
             except Exception as e:
-                log_msg(f"閾炬帴妯″紡棰滆壊鍥句换鍔″紓甯? {e}")
-                log_msg(f"棰滆壊鍥鹃摼鎺ヤ换鍔″け璐ヨ鎯? {e}")
+                log_msg(f"链接模式颜色图任务异常: {e}")
+                log_msg(f"颜色图链接任务失败详情: {e}")
         t = threading.Thread(target=run_in_thread, daemon=True)
         t.start()
 
@@ -1838,8 +1838,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
             color_options_status["logs"].append(log_queue.get())
 
     except Exception as e:
-        color_options_status["logs"].append(f"棰滆壊鍥句换鍔″紓甯? {e}")
-        color_options_status["logs"].append(f"棰滆壊鍥句换鍔¤鎯? {e}")
+        color_options_status["logs"].append(f"颜色图任务异常: {e}")
+        color_options_status["logs"].append(f"颜色图任务详情: {e}")
         color_options_status["running"] = False
         await broadcast_color_options_status()
 
@@ -1949,16 +1949,16 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                     scraper.shop_profile_id = shop_id or ""
 
                     if input_file:
-                        log_msg(f"寮€濮嬭鍙栦换鍔℃枃浠? {input_file}")
-                        log_msg(f"姝ｅ湪璇诲彇浠诲姟鏂囦欢: {input_file}")
+                        log_msg(f"开始读取任务文件: {input_file}")
+                        log_msg(f"正在读取任务文件: {input_file}")
                         last_offset = -1
                         idle_since = None
                         file_state = saved_config.get("file_state", {})
                         if input_file in file_state:
                             last_offset = file_state[input_file]
-                            log_msg(f"缁х画浠庝笂娆″亸绉诲紑濮嬭鍙? {last_offset}")
-                            log_msg(f"鏂囦欢鐘舵€佸紓甯革紝閲嶇疆鍋忕Щ: {last_offset}")
-                            log_msg(f"鍋忕Щ閲嶇疆涓? {last_offset}")
+                            log_msg(f"继续从上次偏移开始读取: {last_offset}")
+                            log_msg(f"文件状态异常，重置偏移: {last_offset}")
+                            log_msg(f"偏移重置中: {last_offset}")
                             log_msg(f"恢复文件偏移: {last_offset}")
                         
                         print(f"[DEBUG] input_file: {input_file}")
@@ -2103,23 +2103,23 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                             "folder_path": result.get("folder", ""),
                                         },
                                     })
-                                    log_msg(f"閲囬泦澶辫触: {result}")
+                                    log_msg(f"采集失败: {result}")
                             except Exception as ex:
                                 warn_msg({
                                     "code": "scrape_exception",
-                                    "message": f"閲囬泦寮傚父: {str(ex)}",
+                                    "message": f"采集异常: {str(ex)}",
                                     "detail": {"url": url},
                                 })
-                                log_msg(f"閲囬泦澶辫触: {str(ex)}")
-                                log_msg(f"閲囬泦寮傚父璇︽儏: {str(ex)}")
+                                log_msg(f"采集失败: {str(ex)}")
+                                log_msg(f"采集异常详情: {str(ex)}")
                             time.sleep(2)
 
                     browser.close()
                     # repaired corrupted line
                     # repaired corrupted line
             except Exception as e:
-                log_msg(f"鏂囦欢杞閲囬泦寮傚父: {str(e)}")
-                log_msg(f"杞寮傚父璇︽儏: {str(e)}")
+                log_msg(f"文件轮询采集异常: {str(e)}")
+                log_msg(f"轮询异常详情: {str(e)}")
                 log_msg(traceback.format_exc())
 
         thread = threading.Thread(target=run_in_thread)
@@ -2146,8 +2146,8 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
         asyncio.create_task(process_logs())
 
     except Exception as e:
-        await _log_scraper(f"閲囬泦璇锋眰鎵ц寮傚父: {str(e)}")
-        await _log_scraper(f"閲囬泦寮傚父璇︽儏: {str(e)}")
+        await _log_scraper(f"采集请求执行异常: {str(e)}")
+        await _log_scraper(f"采集异常详情: {str(e)}")
 async def _log_scraper(message: str):
     scraper_status["logs"].append({
         "time": time.strftime("%H:%M:%S"),
@@ -2185,7 +2185,7 @@ async def _warn_scraper(warning: dict):
         "source": warning.get("source", "scrape"),
         "category": warning.get("category", ""),
         "code": warning.get("code", "scraper_warning"),
-        "message": warning.get("message", "閲囬泦鍛婅"),
+        "message": warning.get("message", "采集警告"),
         "detail": detail,
     }
     _persist_warning_record(
@@ -2380,7 +2380,7 @@ def select_save_file_gui():
     root.withdraw()
     root.attributes('-topmost', True)
     file_path = filedialog.asksaveasfilename(
-        title="淇濆瓨浠诲姟鏂囦欢",
+        title="保存任务文件",
         defaultextension=".txt",
         filetypes=[("Text files", "*.txt"), ("JSONL files", "*.jsonl"), ("All files", "*.*")]
     )
@@ -2436,7 +2436,7 @@ async def select_folders_batch():
                 if os.path.exists(info_json_path):
                     folders.append(item_path)
     except Exception as e:
-        print(f"鍟嗗搧鏁版嵁鍏ュ簱澶辫触: {e}")
+        print(f"商品数据入库失败: {e}")
         print(f"鍏ュ簱寮傚父璇︽儏: {e}")
     return {"folders": folders, "parent_folder": parent_folder}
 
@@ -2551,7 +2551,7 @@ async def reset_processed_by_id(task_id: str):
 
 @app.post("/api/task-queue/repair-processed-task-ids")
 async def repair_processed_task_ids():
-    """鏍规嵁鏂囦欢澶广€乻hop_name銆乻ku 鍜?item_id 鐢熸垚 task_id"""
+    """根据文件夹、shop_name、sku 和 item_id 生成 task_id"""
     manager = get_task_queue()
     result = manager.repair_processed_task_ids()
     return {"success": True, **result}
@@ -2568,7 +2568,7 @@ async def add_to_queue(folder_path: str, price_strategy_id: Optional[int] = None
 def _build_failed_task_category(error: str) -> str:
     raw = (error or '').strip()
     if not raw:
-        return '?????'
+        return '未知错误'
 
     first_line = next((line.strip() for line in raw.splitlines() if line.strip()), raw)
     return f"{first_line[:30]}..." if len(first_line) > 30 else first_line
@@ -2743,7 +2743,7 @@ def run_upload_worker():
             if not _has_valid_fabric_entries(fabric):
                 dom_fabric = dom.get("fabric")
                 if not _has_valid_fabric_entries(dom_fabric):
-                    return False, "闈㈡枡淇℃伅缂哄け锛宖abric 涓嶅瓨鍦ㄦ垨涓虹┖"
+                    return False, "面料信息缺失，fabric 不存在或为空"
 
             return True, ""
 
@@ -2766,11 +2766,11 @@ def run_upload_worker():
                 if task is None:
                     if idle_since is None:
                         idle_since = time.time()
-                        append_upload_log("褰撳墠娌℃湁寰呬笂浼犱换鍔★紝缁х画杞闃熷垪...")
+                        append_upload_log("当前没有待上传任务，继续轮询队列...")
                     idle_seconds = time.time() - idle_since
                     if idle_seconds >= AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS:
                         timeout_minutes = AUTO_UPLOAD_IDLE_TIMEOUT_SECONDS // 60
-                        append_upload_log(f"闃熷垪宸茶繛缁?{timeout_minutes} 鍒嗛挓娌℃湁鏂颁换鍔★紝鑷姩鍋滄涓婁紶")
+                        append_upload_log(f"队列已连续{timeout_minutes} 分钟没有新任务，自动停止上传")
                         manager.set_auto_upload(False)
                         if browser is not None:
                             try:
@@ -2798,7 +2798,7 @@ def run_upload_worker():
                             "folder_path": folder_path,
                             "json_path": json_path,
                         })
-                        append_upload_log(f"涓婁紶澶辫触: {folder_path}, error: {validation_error}")
+                        append_upload_log(f"上传失败: {folder_path}, error: {validation_error}")
                         time.sleep(2)
                         continue
 
@@ -2830,7 +2830,7 @@ def run_upload_worker():
                             try:
                                 await browser.page.evaluate("1")
                             except Exception as health_err:
-                                append_upload_log(f"娴忚鍣ㄥ仴搴锋鏌ュけ璐? {health_err}")
+                                append_upload_log(f"浏览器健康检查失败: {health_err}")
                                 old_browser = browser
                                 browser = None
                                 browser_headless = None
@@ -2871,7 +2871,7 @@ def run_upload_worker():
                             else:
                                 browser_headless = None
                         except Exception as exc:
-                            append_upload_log(f"鍙戝竷鍚庢祻瑙堝櫒澶勭悊澶辫触: {exc}")
+                            append_upload_log(f"发布后浏览器处理失败: {exc}")
                         return result
 
                     result = asyncio.run(do_upload())
@@ -2879,7 +2879,7 @@ def run_upload_worker():
                     if result.get("success"):
                         manager.mark_completed(task_id)
                         if result.get("pending"):
-                            append_upload_log(f"鍟嗗搧澶勪簬寰呮墜鍔ㄥ彂甯冪姸鎬? {folder_path}")
+                            append_upload_log(f"商品处于待手动发布状态? {folder_path}")
                             append_upload_log(f"宸叉爣璁板畬鎴? {folder_path}")
                             if browser is not None:
                                 try:
@@ -2894,7 +2894,7 @@ def run_upload_worker():
                             "folder_path": folder_path,
                             "json_path": json_path,
                         })
-                        append_upload_log(f"涓婁紶澶辫触: {folder_path}, error: {error_msg}")
+                        append_upload_log(f"上传失败: {folder_path}, error: {error_msg}")
                         if browser is not None:
                             try:
                                 asyncio.run(browser.__aexit__(None, None, None))
@@ -2910,7 +2910,7 @@ def run_upload_worker():
                         "folder_path": folder_path,
                         "json_path": json_path if "json_path" in locals() else "",
                     })
-                    append_upload_log(f"涓婁紶澶辫触: {folder_path}, error: {exc}")
+                    append_upload_log(f"上传失败: {folder_path}, error: {exc}")
                     if browser is not None:
                         try:
                             asyncio.run(browser.__aexit__(None, None, None))
