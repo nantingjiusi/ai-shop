@@ -25,6 +25,7 @@ const loading = ref(false)
 const loadingFailed = ref(false)
 const deletingFailed = ref(false)
 const addingTasks = ref(false)
+const prioritizingTaskId = ref('')
 
 const processedTasks = ref({})
 const processedCount = ref(0)
@@ -39,6 +40,7 @@ const failedCategoryFilter = ref('all')
 
 const taskQueueStatus = computed(() => store.taskQueueStatus || {})
 const taskQueueTasks = computed(() => store.taskQueueTasks || [])
+const autoUploadEnabled = computed(() => !!taskQueueStatus.value.auto_upload_enabled)
 
 const pendingTasks = computed(() =>
   taskQueueTasks.value.filter((task) => ['pending', 'processing'].includes(task.status))
@@ -193,6 +195,27 @@ async function removeTaskItem(taskId, tip = '任务已删除') {
   }
 }
 
+async function prioritizeTaskItem(task) {
+  if (!task || task.status !== 'pending') {
+    return
+  }
+
+  prioritizingTaskId.value = task.task_id
+  try {
+    const result = await store.prioritizeTask(task.task_id)
+    if (!result?.success) {
+      message.warning('插队失败，任务可能已经开始处理')
+      return
+    }
+    message.success('已插队，下一条将优先处理')
+    await refreshData()
+  } catch (error) {
+    message.error(`插队失败：${error.message || error}`)
+  } finally {
+    prioritizingTaskId.value = ''
+  }
+}
+
 function confirmRemoveTask(taskId, label) {
   dialog.warning({
     title: '删除任务',
@@ -344,10 +367,18 @@ async function startWorker() {
 async function stopWorker() {
   try {
     await store.stopUploadWorker()
-    message.success('自动上传已停止')
+    message.success('正在强制中断当前上传')
     await refreshData()
   } catch (error) {
     message.error(`停止自动上传失败：${error.message || error}`)
+  }
+}
+
+async function toggleWorker() {
+  if (autoUploadEnabled.value) {
+    await stopWorker()
+  } else {
+    await startWorker()
   }
 }
 
@@ -377,8 +408,14 @@ onMounted(refreshData)
             <NButton size="small" :loading="loading" @click="refreshData">刷新</NButton>
             <NButton size="small" secondary @click="showAddDialog = true">批量添加任务</NButton>
             <NButton size="small" tertiary @click="importFoldersFromPicker">选择目录批量导入</NButton>
-            <NButton size="small" type="primary" @click="startWorker">启动自动上传</NButton>
-            <NButton size="small" type="warning" secondary @click="stopWorker">停止自动上传</NButton>
+            <NButton
+              size="small"
+              :type="autoUploadEnabled ? 'warning' : 'primary'"
+              :secondary="autoUploadEnabled"
+              @click="toggleWorker"
+            >
+              {{ autoUploadEnabled ? '停止自动上传' : '启动自动上传' }}
+            </NButton>
             <NButton size="small" type="error" secondary @click="clearQueue">清空待处理队列</NButton>
           </NSpace>
         </div>
@@ -412,6 +449,16 @@ onMounted(refreshData)
                 <div class="task-meta">任务ID：{{ task.task_id }}</div>
                 <div class="task-meta">创建时间：{{ formatTime(task.created_at) }}</div>
                 <div class="task-actions">
+                  <NButton
+                    v-if="task.status === 'pending'"
+                    size="tiny"
+                    tertiary
+                    type="primary"
+                    :loading="prioritizingTaskId === task.task_id"
+                    @click="prioritizeTaskItem(task)"
+                  >
+                    插队
+                  </NButton>
                   <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条待处理任务')">删除</NButton>
                 </div>
               </div>
@@ -445,7 +492,7 @@ onMounted(refreshData)
                 </div>
                 <div class="task-desc">{{ taskSecondaryText(task) }}</div>
                 <div class="task-meta">任务ID：{{ task.task_id }}</div>
-                <div class="task-meta">失败时间：{{ formatTime(task.updated_at || task.created_at) }}</div>
+                <div class="task-meta">失败时间：{{ formatTime(task.completed_at || task.created_at) }}</div>
                 <div class="task-error">{{ task.error || '未记录错误原因' }}</div>
                 <div class="task-actions">
                   <NButton size="tiny" tertiary type="primary" @click="retryTask(task.task_id)">重试</NButton>

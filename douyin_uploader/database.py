@@ -288,20 +288,19 @@ class Database:
             self._local.connection = None
 
 
-# cleaned comment
 db = Database()
 
 
 # ============================================================================
-# cleaned comment
+# Config DAO
 # ============================================================================
 
 class ConfigDAO:
-    """doc."""
+    """Configuration persistence helpers."""
     
     @staticmethod
     def get(key: str, default=None):
-        """doc."""
+        """Read a config value by key."""
         row = db.fetchone("SELECT value FROM config WHERE key = ?", (key,))
         if row:
             try:
@@ -312,7 +311,7 @@ class ConfigDAO:
     
     @staticmethod
     def set(key: str, value):
-        """doc."""
+        """Persist a config value."""
         json_value = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
         db.execute(
             "INSERT OR REPLACE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
@@ -321,7 +320,7 @@ class ConfigDAO:
     
     @staticmethod
     def get_all() -> Dict[str, Any]:
-        """doc."""
+        """Return all config values."""
         rows = db.fetchall("SELECT key, value FROM config")
         result = {}
         for row in rows:
@@ -458,15 +457,15 @@ class PricingStrategyDAO:
 
 
 # ============================================================================
-# cleaned comment
+# Task DAO
 # ============================================================================
 
 class TaskDAO:
-    """doc."""
+    """Database access for queue tasks."""
     
     @staticmethod
     def add_task(task: Dict) -> bool:
-        """doc."""
+        """Insert a task into the queue."""
         strategy_snapshot = task.get('price_strategy_snapshot')
         if isinstance(strategy_snapshot, dict):
             strategy_snapshot = dump_price_strategy_snapshot(strategy_snapshot)
@@ -495,17 +494,16 @@ class TaskDAO:
             ))
             return True
         except sqlite3.IntegrityError:
-            # cleaned comment
             return False
     
     @staticmethod
     def get_task(task_id: str) -> Optional[Dict]:
-        """doc."""
+        """Fetch a task by task_id."""
         return db.fetchone("SELECT * FROM tasks WHERE task_id = ?", (task_id,))
     
     @staticmethod
     def get_pending_tasks() -> List[Dict]:
-        """doc."""
+        """Return pending tasks ordered by created_at."""
         return db.fetchall(
             "SELECT * FROM tasks WHERE status = 'pending' ORDER BY created_at",
             ()
@@ -513,12 +511,12 @@ class TaskDAO:
     
     @staticmethod
     def get_all_tasks() -> List[Dict]:
-        """doc."""
+        """Return all tasks ordered by created_at."""
         return db.fetchall("SELECT * FROM tasks ORDER BY created_at")
     
     @staticmethod
     def update_status(task_id: str, status: str, error: str = None):
-        """doc."""
+        """Update task status and related timestamps."""
         if status == 'processing':
             db.execute(
                 "UPDATE tasks SET status = ?, started_at = ? WHERE task_id = ?",
@@ -543,17 +541,17 @@ class TaskDAO:
     
     @staticmethod
     def remove_task(task_id: str):
-        """doc."""
+        """Delete a task by task_id."""
         db.execute("DELETE FROM tasks WHERE task_id = ?", (task_id,))
     
     @staticmethod
     def clear_tasks():
-        """doc."""
+        """Delete all tasks."""
         db.execute("DELETE FROM tasks")
     
     @staticmethod
     def reset_processing_tasks():
-        """doc."""
+        """Reset processing tasks back to pending."""
         db.execute('''
             UPDATE tasks 
             SET status = 'pending', reset_at = ?, started_at = NULL
@@ -563,15 +561,15 @@ class TaskDAO:
 
 
 # ============================================================================
-# cleaned comment
+# Processed Task DAO
 # ============================================================================
 
 class ProcessedTaskDAO:
-    """doc."""
+    """Database access for processed tasks."""
     
     @staticmethod
     def add_processed(task: Dict):
-        """doc."""
+        """Insert or replace a processed task record."""
         db.execute('''
             INSERT OR REPLACE INTO processed_tasks 
             (task_id, folder_name, folder_path, shop_name, sku, title, completed_at)
@@ -588,7 +586,7 @@ class ProcessedTaskDAO:
     
     @staticmethod
     def is_processed(task_id: str) -> bool:
-        """doc."""
+        """Return whether the task has been processed."""
         row = db.fetchone(
             "SELECT 1 FROM processed_tasks WHERE task_id = ?",
             (task_id,)
@@ -597,36 +595,36 @@ class ProcessedTaskDAO:
     
     @staticmethod
     def get_all() -> List[Dict]:
-        """doc."""
+        """Return all processed tasks ordered by completion time."""
         return db.fetchall("SELECT * FROM processed_tasks ORDER BY completed_at DESC")
     
     @staticmethod
     def remove(task_id: str):
-        """doc."""
+        """Delete one processed task record."""
         db.execute("DELETE FROM processed_tasks WHERE task_id = ?", (task_id,))
     
     @staticmethod
     def clear():
-        """doc."""
+        """Delete all processed task records."""
         db.execute("DELETE FROM processed_tasks")
     
     @staticmethod
     def count() -> int:
-        """doc."""
+        """Return processed task count."""
         row = db.fetchone("SELECT COUNT(*) as count FROM processed_tasks")
         return row['count'] if row else 0
 
 
 # ============================================================================
-# cleaned comment
+# Scrape Log DAO
 # ============================================================================
 
 class ScrapeLogDAO:
-    """doc."""
+    """Database access for scrape logs."""
     
     @staticmethod
     def log(item_id: str, url: str, status: str, folder_path: str = None, error: str = None):
-        """doc."""
+        """Insert one scrape log entry."""
         db.execute('''
             INSERT INTO scrape_logs (item_id, url, status, folder_path, error, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -634,7 +632,7 @@ class ScrapeLogDAO:
     
     @staticmethod
     def get_recent(limit: int = 100) -> List[Dict]:
-        """doc."""
+        """Return recent scrape log entries."""
         return db.fetchall(
             "SELECT * FROM scrape_logs ORDER BY created_at DESC LIMIT ?",
             (limit,)
@@ -691,15 +689,15 @@ class ScrapeWarningDAO:
 
 
 # ============================================================================
-# cleaned comment
+# Upload Log DAO
 # ============================================================================
 
 class UploadLogDAO:
-    """doc."""
+    """Database access for upload logs."""
     
     @staticmethod
     def log(task_id: str, product_name: str, status: str, message: str = None, json_path: str = None):
-        """doc."""
+        """Insert one upload log entry."""
         db.execute('''
             INSERT INTO upload_logs (task_id, product_name, status, message, json_path, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -707,7 +705,7 @@ class UploadLogDAO:
     
     @staticmethod
     def get_recent(limit: int = 100) -> List[Dict]:
-        """doc."""
+        """Return recent upload log entries."""
         return db.fetchall(
             "SELECT * FROM upload_logs ORDER BY created_at DESC LIMIT ?",
             (limit,)
@@ -715,11 +713,11 @@ class UploadLogDAO:
 
 
 # ============================================================================
-# cleaned comment
+# Product DAO
 # ============================================================================
 
 class ProductDAO:
-    """doc."""
+    """Database access for product records."""
 
     @staticmethod
     def upsert(item: Dict[str, Any]):
@@ -986,7 +984,7 @@ class ProductDAO:
 
 
 # ============================================================================
-# cleaned comment
+# Legacy JSON migration
 # ============================================================================
 
 def migrate_from_json():
@@ -1040,6 +1038,6 @@ def migrate_from_json():
     MIGRATION_MARKER.touch()
     print("[Database] legacy JSON import completed")
 
-# cleaned comment
+# Run legacy JSON migration on module load.
 migrate_from_json()
 

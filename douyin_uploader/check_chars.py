@@ -1,0 +1,5 @@
+print('打:', '打'.encode('utf-8').hex())
+print('好:', '好'.encode('utf-8').hex())
+print('音:', '音'.encode('utf-8').hex())
+print('抖音:', '抖音'.encode('utf-8').hex())
+print('打好:', '打好'.encode('utf-8').hex())

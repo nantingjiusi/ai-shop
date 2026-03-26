@@ -528,6 +528,12 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function prioritizeTask(taskId) {
+    const res = await api.post('/task-queue/prioritize-task', null, { params: { task_id: taskId } })
+    await fetchTaskQueueStatus()
+    return res.data
+  }
+
   async function resetProcessedById(taskId) {
     const res = await api.post('/task-queue/reset-processed-by-id', null, { params: { task_id: taskId } })
     return res.data
@@ -676,6 +682,7 @@ export const useAppStore = defineStore('app', () => {
     stopUploadWorker,
     fetchProcessedTasks,
     removeTask,
+    prioritizeTask,
     resetProcessedById,
     addToQueue,
     repairProcessedTaskIds,

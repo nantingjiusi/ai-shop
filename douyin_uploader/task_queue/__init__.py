@@ -6,6 +6,7 @@ from typing import Optional, List, Dict, Any
 
 from config_manager import config_manager
 from database import TaskDAO, ProcessedTaskDAO, PricingStrategyDAO, db, dump_price_strategy_snapshot
+from task_queue.priority import prioritize_pending_task
 
 BASE_DIR = Path(__file__).parent.resolve()
 QUEUE_DIR = BASE_DIR / "task_queue_data"
@@ -298,6 +299,13 @@ class TaskQueueManager:
             print(f"失败任务已重置为待处理: {task_id}")
             return True
         return False
+
+    def prioritize_task(self, task_id: str) -> bool:
+        """Move a pending task to the front of the queue."""
+        success = prioritize_pending_task(task_id)
+        if success:
+            print(f"[TaskQueue] prioritized task: {task_id}")
+        return success
 
     def get_failed_tasks(self) -> List[Dict]:
         """获取全部失败任务"""

@@ -19,7 +19,7 @@ class ProductUploader:
     ):
         self.upload_url = "https://fxg.jinritemai.com/ffa/g/create"
         self.login_url = "https://fxg.jinritemai.com/login/common?extra=%7B%22target_url%22%3A%22https%3A%2F%2Ffxg.jinritemai.com%2Fffa%2Fg%2Fcreate%22%7D"
-        self.retry_times = config_manager.get('upload.retry_times', 3)
+        self.retry_times = max(0, int(config_manager.get('upload.retry_times', 3) or 0))
         self.retry_delay = config_manager.get('upload.retry_delay', 2000)
         self.delay_between = config_manager.get('upload.delay_between_items', 3000)
         self.title_generator = DoubanTitleGenerator()
@@ -74,7 +74,8 @@ class ProductUploader:
         runtime_strategy = self._get_runtime_price_strategy()
         final_price = config_manager.calculate_price(source_price, runtime_strategy)
 
-        for attempt in range(self.retry_times):
+        max_attempts = self.retry_times + 1
+        for attempt in range(max_attempts):
             try:
                 upload_result = await self._upload_product(browser, product_data)
 
@@ -127,11 +128,28 @@ class ProductUploader:
                     "douyin_url": douyin_url,
                     "douyin_item_id": douyin_item_id,
                 }
+            except DoubanAPIError as e:
+                error_msg = str(e)
+                self._emit_runtime_log(f"豆包 API 报错，停止自动上传: {error_msg}")
+                screenshot_path = self._save_screenshot(browser, product_name, error_msg)
+                upload_logger.log_upload_error(product_name, error_msg, json_path)
+                upload_logger.save_upload_result(
+                    product_name, False,
+                    error=error_msg,
+                    json_path=json_path
+                )
+                return {
+                    'success': False,
+                    'error': error_msg,
+                    'screenshot': screenshot_path,
+                    'stop_worker': True,
+                    'error_type': 'douban_api',
+                }
             except Exception as e:
                 error_msg = f"上传尝试 {attempt + 1} 失败: {e}"
                 self._emit_runtime_log(error_msg)
 
-                if attempt < self.retry_times - 1:
+                if attempt < max_attempts - 1:
                     await asyncio.sleep(self.retry_delay / 1000)
                 else:
                     screenshot_path = self._save_screenshot(browser, product_name, str(e))

@@ -154,7 +154,7 @@ async function loadConfig() {
 
   maxMainImages.value = Number(cfg.images?.max_main || 10)
   maxDetailImages.value = Number(cfg.images?.max_detail || 20)
-  uploadRetryTimes.value = Number(upload.retry_times || 3)
+  uploadRetryTimes.value = Number(upload.retry_times ?? 3)
   uploadDelayBetweenItems.value = Number(upload.delay_between_items || 3000)
 
   doubanExtraPrompt.value = cfg.douban?.extra_prompt || ''
@@ -358,7 +358,7 @@ async function saveLimitConfig() {
   try {
     await store.updateConfig('images.max_main', parseInt(maxMainImages.value, 10))
     await store.updateConfig('images.max_detail', parseInt(maxDetailImages.value, 10))
-    await store.updateConfig('upload.retry_times', parseInt(uploadRetryTimes.value, 10))
+    await store.updateConfig('upload.retry_times', Math.max(0, parseInt(uploadRetryTimes.value ?? 0, 10) || 0))
     await store.updateConfig('upload.delay_between_items', parseInt(uploadDelayBetweenItems.value, 10))
     await loadConfig()
     message.success('数量限制保存成功')
@@ -743,7 +743,7 @@ onMounted(async () => {
           </NGridItem>
           <NGridItem :span="24" :m-span="12">
             <NFormItem label="上传重试次数" size="small">
-              <NInputNumber v-model:value="uploadRetryTimes" :min="1" :max="10" class="full-width" />
+              <NInputNumber v-model:value="uploadRetryTimes" :min="0" :max="10" class="full-width" />
             </NFormItem>
           </NGridItem>
           <NGridItem :span="24" :m-span="12">

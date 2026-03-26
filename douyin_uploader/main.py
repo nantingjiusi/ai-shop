@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="妫晹璐х洏涓彴", lifespan=lifespan)
+app = FastAPI(title="森畔货盘中台", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -115,7 +115,7 @@ class DailyLogSaveRequest(BaseModel):
 
 
 class WorkBoardConfigRequest(BaseModel):
-    title: str = "妫晹璐х洏涓彴"
+    title: str = "森畔货盘中台"
     subtitle: str = ""
     todoItems: List[Dict[str, Any]] = []
     sections: List[Dict[str, Any]] = []
@@ -191,7 +191,7 @@ def _is_path_within(base_dir: Path, target: Path) -> bool:
         return False
 
 
-def _resolve_safe_path(raw_path: str, *, should_exist: bool = True) -> Path:
+def _resolve_safe_path(raw_path: str, *, should_exist: bool = True, enforce_allowed_dirs: bool = True) -> Path:
     if not raw_path:
         raise HTTPException(status_code=400, detail="path required")
     target = Path(raw_path).expanduser()
@@ -202,12 +202,13 @@ def _resolve_safe_path(raw_path: str, *, should_exist: bool = True) -> Path:
     if should_exist and not target.exists():
         raise HTTPException(status_code=404, detail="path not found")
 
-    # Allow only project workspace and default output directory.
-    if not (
-        _is_path_within(BASE_DIR.parent.resolve(), target)
-        or _is_path_within(DEFAULT_OUTPUT_DIR, target)
-    ):
-        raise HTTPException(status_code=400, detail="path not allowed")
+    if enforce_allowed_dirs:
+        # Allow only project workspace and default output directory.
+        if not (
+            _is_path_within(BASE_DIR.parent.resolve(), target)
+            or _is_path_within(DEFAULT_OUTPUT_DIR, target)
+        ):
+            raise HTTPException(status_code=400, detail="path not allowed")
     return target
 
 
@@ -907,7 +908,7 @@ async def get_product_detail(json_path: str):
     if not json_path:
         return {"success": False, "message": "json_path required"}
     try:
-        safe_json_path = _resolve_safe_path(json_path, should_exist=True)
+        safe_json_path = _resolve_safe_path(json_path, should_exist=True, enforce_allowed_dirs=False)
         with open(safe_json_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         data["json_path"] = str(safe_json_path)
@@ -923,7 +924,7 @@ async def open_product_folder(folder_path: str = ""):
     if not folder_path:
         return {"success": False, "message": "folder_path required"}
     try:
-        target_path = _resolve_safe_path(folder_path, should_exist=True)
+        target_path = _resolve_safe_path(folder_path, should_exist=True, enforce_allowed_dirs=False)
         if target_path.is_file():
             target_path = target_path.parent
         os.startfile(str(target_path))
@@ -961,7 +962,7 @@ async def update_product_fields(
         if normalized_status not in {"active", "off_shelf"}:
             return {"success": False, "message": "invalid status"}
     try:
-        safe_json_path = _resolve_safe_path(json_path, should_exist=True)
+        safe_json_path = _resolve_safe_path(json_path, should_exist=True, enforce_allowed_dirs=False)
         with open(safe_json_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         if title is not None:
@@ -1008,7 +1009,7 @@ async def import_products_from_folder(folder_path: str):
     from database import ProductDAO
     count = 0
     try:
-        safe_folder_path = _resolve_safe_path(folder_path, should_exist=True)
+        safe_folder_path = _resolve_safe_path(folder_path, should_exist=True, enforce_allowed_dirs=False)
     except HTTPException as exc:
         return {"success": False, "message": exc.detail}
     for json_file in safe_folder_path.glob('*/info.json'):
@@ -1156,7 +1157,7 @@ async def set_product_status(json_path: str, status: str):
     if normalized_status not in {"active", "off_shelf"}:
         return {"success": False, "message": "invalid status"}
     try:
-        safe_json_path = _resolve_safe_path(json_path, should_exist=False)
+        safe_json_path = _resolve_safe_path(json_path, should_exist=False, enforce_allowed_dirs=False)
         data = {}
         if safe_json_path.exists():
             with open(safe_json_path, 'r', encoding='utf-8') as f:
@@ -1178,7 +1179,7 @@ async def delete_product_record(json_path: str):
     if not json_path:
         return {"success": False, "message": "json_path required"}
     try:
-        safe_json_path = _resolve_safe_path(json_path, should_exist=False)
+        safe_json_path = _resolve_safe_path(json_path, should_exist=False, enforce_allowed_dirs=False)
     except HTTPException as exc:
         return {"success": False, "message": exc.detail}
     from database import ProductDAO
@@ -1651,7 +1652,6 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
         def log_msg(msg):
             log_queue.put(msg)
             print(f"[ColorOptions] {msg}")
-            # duplicate legacy log removed
         _set_playwright_browsers_path()
         cookies = parse_cookies(cookie) if cookie else []
 
@@ -1686,14 +1686,14 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                         url = item.get("url")
                         json_path = item.get("json_path")
                         if not url:
-                            log_msg(f"缂哄皯鍘熷閾炬帴锛岃烦杩囧綋鍓?JSON: {json_path}")
-                            log_msg(f"褰撳墠 JSON 鏈彁渚?url 瀛楁: {json_path}")
+                            log_msg(f"缺少原始链接，跳过当前 JSON: {json_path}")
+                            log_msg(f"当前 JSON 未提供 url 字段: {json_path}")
                             continue
 
-                        log_msg(f"寮€濮嬭ˉ鍐欓鑹插浘缁撴灉: {json_path}")
+                        log_msg(f"开始补写颜色图结果: {json_path}")
                         log_msg(f"颜色图来源链接 {url}")
 
-                        # 灏嗘柊鑾峰彇鐨?color_options 鍥炲啓鍒?info.json
+                        # 将新获取的 color_options 回写到 info.json
                         if json_path and os.path.exists(json_path):
                             try:
                                 with open(json_path, "r", encoding="utf-8") as f:
@@ -1716,8 +1716,8 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
                         })
                     browser.close()
             except Exception as e:
-                log_msg(f"棰滆壊鍥捐ˉ鍐欎换鍔″紓甯? {e}")
-                log_msg(f"棰滆壊鍥捐ˉ鍐欐祦绋嬪紓甯? {e}")
+                log_msg(f"颜色图补写任务异常: {e}")
+                log_msg(f"颜色图补写流程异常: {e}")
         t = threading.Thread(target=run_in_thread, daemon=True)
         t.start()
 
@@ -1731,8 +1731,8 @@ async def run_color_options_task(folder_path: str, cookie: str, headless: Option
             color_options_status["logs"].append(log_queue.get())
 
     except Exception as e:
-        color_options_status["logs"].append(f"棰滆壊鍥捐ˉ鍐欏紓甯? {e}")
-        color_options_status["logs"].append(f"棰滆壊鍥捐ˉ鍐欏紓甯? {e}")
+        color_options_status["logs"].append(f"颜色图补写异常: {e}")
+        color_options_status["logs"].append(f"颜色图补写详情: {e}")
         color_options_status["running"] = False
         await broadcast_color_options_status()
 
@@ -1763,7 +1763,6 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
         def log_msg(msg):
             log_queue.put(msg)
             print(f"[ColorOptions] {msg}")
-            # duplicate legacy log removed
         _set_playwright_browsers_path()
         cookies = parse_cookies(cookie) if cookie else []
 
@@ -1804,8 +1803,8 @@ async def run_color_options_task_links(links: List[str], cookie: str, output_fol
                         folder_path = os.path.join(output_folder, folder_name)
                         os.makedirs(folder_path, exist_ok=True)
 
-                        log_msg(f"寮€濮嬩粠閾炬帴鎶撳彇棰滆壊鍥? {url}")
-                        log_msg(f"寮€濮嬩笅杞介鑹插浘: {url}")
+                        log_msg(f"开始从链接抓取颜色图: {url}")
+                        log_msg(f"开始下载颜色图: {url}")
 
                         info_path = os.path.join(folder_path, "info.json")
                         data = {"url": url, "color_options": color_options}
@@ -1994,7 +1993,6 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             log_msg(f"待处理任务数量: {len(tasks)}")
                             for task in tasks:
                                 if not scraper_status["running"]:
-                                    # repaired corrupted line
                                     break
 
                                 url = task["link"]
@@ -2066,11 +2064,10 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                     else:
                         scraper_status["total"] = len(links)
                         scraper_status["current"] = 0
-                        # 鎵归噺澶勭悊鎵嬪姩绮樿创鐨勯摼鎺?
+                        # 批量处理手动粘贴的链接
                         log_msg(f"开始处理 {len(links)} 条链接")
                         for i, url in enumerate(links):
                             if not scraper_status["running"]:
-                                # repaired corrupted line
                                 break
 
                             scraper_status["current"] = i + 1
@@ -2115,8 +2112,6 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             time.sleep(2)
 
                     browser.close()
-                    # repaired corrupted line
-                    # repaired corrupted line
             except Exception as e:
                 log_msg(f"文件轮询采集异常: {str(e)}")
                 log_msg(f"轮询异常详情: {str(e)}")
@@ -2185,7 +2180,7 @@ async def _warn_scraper(warning: dict):
         "source": warning.get("source", "scrape"),
         "category": warning.get("category", ""),
         "code": warning.get("code", "scraper_warning"),
-        "message": warning.get("message", "采集警告"),
+        "message": warning.get("message", "采集警告"),
         "detail": detail,
     }
     _persist_warning_record(
@@ -2358,11 +2353,11 @@ def select_folder_gui():
     return folder
 
 def select_folders_gui():
-    """Get current file polling state."""
+    """Select a parent folder that contains product subfolders."""
     root = tk.Tk()
     root.withdraw()
     root.attributes('-topmost', True)
-    folder = filedialog.askdirectory(title="閫夋嫨瑕佹壂鎻忕殑鍟嗗搧鐩綍")
+    folder = filedialog.askdirectory(title="选择要扫描的商品目录")
     root.destroy()
     return folder
 
@@ -2393,7 +2388,7 @@ def select_info_json_gui():
     root.withdraw()
     root.attributes('-topmost', True)
     file_path = filedialog.askopenfilename(
-        title="閫夋嫨 info.json",
+        title="选择 info.json",
         filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
     )
     root.destroy()
@@ -2412,7 +2407,7 @@ async def select_folder():
 
 @app.get("/api/scrape/select-folders-batch")
 async def select_folders_batch():
-    """Stop current upload task."""
+    """Select a parent folder and return child folders containing info.json."""
     import threading
     result = {}
     def run():
@@ -2425,19 +2420,17 @@ async def select_folders_batch():
     if not parent_folder:
         return {"folders": []}
     
-# helper
     folders = []
     try:
         for item in os.listdir(parent_folder):
             item_path = os.path.join(parent_folder, item)
             if os.path.isdir(item_path):
-                # helper
                 info_json_path = os.path.join(item_path, "info.json")
                 if os.path.exists(info_json_path):
                     folders.append(item_path)
     except Exception as e:
         print(f"商品数据入库失败: {e}")
-        print(f"鍏ュ簱寮傚父璇︽儏: {e}")
+        print(f"入库异常详情: {e}")
     return {"folders": folders, "parent_folder": parent_folder}
 
 @app.get("/api/scrape/select-file")
@@ -2482,6 +2475,10 @@ async def select_info_json():
 task_queue_instance = None
 upload_worker_thread = None
 upload_worker_stop_event = None
+
+
+class UploadInterruptedError(Exception):
+    """Raised when auto upload is forcibly stopped during an active task."""
 
 def get_task_queue():
     global task_queue_instance
@@ -2530,21 +2527,27 @@ async def get_processed_count():
 
 @app.get("/api/task-queue/processed-tasks")
 async def get_processed_tasks():
-    """Get processed task count."""
+    """Get processed tasks list."""
     manager = get_task_queue()
     processed = manager.get_processed_tasks()
     return {"tasks": processed}
 
 @app.post("/api/task-queue/remove-task")
 async def remove_task(task_id: str):
-    """Reset processed record by task_id."""
+    """Remove task record by task_id."""
     manager = get_task_queue()
     success = manager.remove_task(task_id)
     return {"success": success, "task_id": task_id}
 
+@app.post("/api/task-queue/prioritize-task")
+async def prioritize_task(task_id: str):
+    manager = get_task_queue()
+    success = manager.prioritize_task(task_id)
+    return {"success": success, "task_id": task_id}
+
 @app.post("/api/task-queue/reset-processed-by-id")
 async def reset_processed_by_id(task_id: str):
-    """Repair processed task ids."""
+    """Reset processed record by task_id."""
     manager = get_task_queue()
     manager.reset_processed_record(task_id)
     return {"success": True, "task_id": task_id}
@@ -2593,23 +2596,21 @@ async def retry_failed_task(task_id: str):
     return {"success": success, "task_id": task_id}
 
 # ============================================================================
-# helper
+# Database APIs
 # ============================================================================
 
 @app.get("/api/database/stats")
 async def get_database_stats():
-    """Remove task record by task_id."""
+    """Get database statistics."""
     from database import db, TaskDAO, ProcessedTaskDAO, ConfigDAO, UploadLogDAO, ScrapeLogDAO
     
     try:
-        # helper
         tasks_count = db.fetchone("SELECT COUNT(*) as count FROM tasks")
         processed_count = db.fetchone("SELECT COUNT(*) as count FROM processed_tasks")
         config_count = db.fetchone("SELECT COUNT(*) as count FROM config")
         upload_logs_count = db.fetchone("SELECT COUNT(*) as count FROM upload_logs")
         scrape_logs_count = db.fetchone("SELECT COUNT(*) as count FROM scrape_logs")
         
-        # helper
         status_dist = db.fetchall("SELECT status, COUNT(*) as count FROM tasks GROUP BY status")
         
         return {
@@ -2672,11 +2673,12 @@ async def export_database():
         return {"success": False, "error": str(e)}
 
 def run_upload_worker():
-    global upload_worker_stop_event
+    global upload_worker_thread, upload_worker_stop_event
     try:
         from config_manager import config_manager
         from product_uploader import ProductUploader
         from browser_client import DouyinBrowser
+        from database import db
 
         manager = get_task_queue()
 
@@ -2690,6 +2692,22 @@ def run_upload_worker():
             })
             upload_status["logs"] = upload_status["logs"][-200:]
             schedule_upload_status_broadcast()
+
+        def should_stop_upload_for_doubao_error(error: str) -> bool:
+            text = str(error or "").strip()
+            if not text:
+                return False
+            keywords = [
+                "豆包",
+                "DoubanAPIError",
+                "API 调用失败",
+                "API返回空标题",
+                "API Key",
+                "模型未配置",
+                "标题生成失败",
+                "ark.cn-beijing.volces.com",
+            ]
+            return any(keyword in text for keyword in keywords)
 
         def _has_valid_fabric_entries(fabric_value) -> bool:
             if not isinstance(fabric_value, list) or not fabric_value:
@@ -2722,7 +2740,7 @@ def run_upload_worker():
             invalid_items = []
             for index, item in enumerate(color_options, start=1):
                 if not isinstance(item, dict):
-                    invalid_items.append(f"?{index}?")
+                    invalid_items.append(f"第{index}项")
                     continue
 
                 image_value = (
@@ -2734,7 +2752,7 @@ def run_upload_worker():
                     or ""
                 )
                 if not str(image_value).strip():
-                    invalid_items.append(item.get("name") or item.get("color") or f"?{index}?")
+                    invalid_items.append(item.get("name") or item.get("color") or f"第{index}项")
 
             if len(invalid_items) == len(color_options):
                 return False, f"颜色图缺失，color_options 未采集到图片: {', '.join(invalid_items[:5])}"
@@ -2746,6 +2764,20 @@ def run_upload_worker():
                     return False, "面料信息缺失，fabric 不存在或为空"
 
             return True, ""
+
+        def restore_interrupted_task(task_id: str):
+            db.execute(
+                """
+                UPDATE tasks
+                SET status = 'pending',
+                    error = NULL,
+                    started_at = NULL,
+                    completed_at = NULL,
+                    reset_at = ?
+                WHERE task_id = ?
+                """,
+                (datetime.now().isoformat(), task_id),
+            )
 
         initial_auto_publish = config_manager.get("upload.auto_publish", config_manager.get("auto_publish", False))
         uploader = ProductUploader(debug_mode=("--debug" in sys.argv), auto_publish=initial_auto_publish)
@@ -2786,9 +2818,12 @@ def run_upload_worker():
                 idle_since = None
                 folder_path = task["folder_path"]
                 task_id = task["task_id"]
-                append_upload_log(f"寮€濮嬩笂浼? {folder_path}")
+                append_upload_log(f"开始上传: {folder_path}")
 
                 try:
+                    if upload_worker_stop_event is not None and upload_worker_stop_event.is_set():
+                        raise UploadInterruptedError("自动上传已停止，当前任务已中断")
+
                     json_path = os.path.join(folder_path, "info.json")
                     is_valid, validation_error = validate_product_required_fields(json_path)
                     if not is_valid:
@@ -2807,6 +2842,30 @@ def run_upload_worker():
                         nonlocal browser_headless
                         from database import load_price_strategy_snapshot
 
+                        current_stop_event = upload_worker_stop_event
+
+                        def stop_requested() -> bool:
+                            return current_stop_event is not None and current_stop_event.is_set()
+
+                        async def force_interrupt_on_stop():
+                            nonlocal browser
+                            nonlocal browser_headless
+                            if current_stop_event is None:
+                                return
+                            await asyncio.to_thread(current_stop_event.wait)
+                            append_upload_log("检测到停止自动上传，正在强制中断当前上传")
+                            if browser is not None:
+                                try:
+                                    await browser.__aexit__(None, None, None)
+                                except Exception as exc:
+                                    append_upload_log(f"强制关闭浏览器时出错: {exc}")
+                                finally:
+                                    browser = None
+                                    browser_headless = None
+
+                        if stop_requested():
+                            raise UploadInterruptedError("自动上传已停止，当前任务已中断")
+
                         current_cookie_str = config_manager.get("cookies", "") or ""
                         current_headless = config_manager.get("upload.headless", config_manager.get("upload_headless", False))
                         current_auto_publish = config_manager.get("upload.auto_publish", config_manager.get("auto_publish", False))
@@ -2816,71 +2875,91 @@ def run_upload_worker():
                         uploader.price_strategy_id = task.get("price_strategy_id")
                         uploader.price_strategy_name = task.get("price_strategy_name", "")
 
-                        if browser is not None and browser_headless is not None and browser_headless != current_headless:
-                            append_upload_log(f"妫€娴嬪埌鏃犲ご閰嶇疆鍙樻洿锛岄噸寤烘祻瑙堝櫒: {browser_headless} -> {current_headless}")
-                            try:
-                                await browser.__aexit__(None, None, None)
-                            except Exception:
-                                pass
-                            browser = None
-                            browser_headless = None
-
-                        if browser is not None:
-                            browser.logger = append_upload_log
-                            try:
-                                await browser.page.evaluate("1")
-                            except Exception as health_err:
-                                append_upload_log(f"浏览器健康检查失败: {health_err}")
-                                old_browser = browser
-                                browser = None
-                                browser_headless = None
-                                try:
-                                    await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
-                                except Exception as close_err:
-                                    append_upload_log(f"关闭旧浏览器异常: {close_err}")
-
-                        if browser is None:
-                            browser = DouyinBrowser(headless=current_headless, logger=append_upload_log)
-                            await browser.__aenter__()
-                            browser_headless = current_headless
-                            append_upload_log(f"浏览器已启动，当前无头模式: {current_headless}")
-                            await asyncio.sleep(3)
-                            await browser.set_cookies(current_cookie_str)
-                            append_upload_log("Cookie 已写入")
-                            await asyncio.sleep(2)
-                            append_upload_log("开始打开上传页面")
-                            await browser.goto(uploader.upload_url)
-                            await browser.wait_for_load_state()
-                            page_wait_ms = config_manager.get("upload.page_load_wait_ms", 5000)
-                            append_upload_log(f"等待页面加载完成 ({page_wait_ms}ms)")
-
-                        result = await uploader.upload_single_product(json_path, browser)
+                        stop_monitor_task = asyncio.create_task(force_interrupt_on_stop())
 
                         try:
-                            browser = await handle_browser_after_upload_result(
-                                browser,
-                                result,
-                                auto_publish=current_auto_publish,
-                                headless=current_headless,
-                                cookie_str=current_cookie_str,
-                                log_prefix="[Upload Worker] ",
-                                recreate_after_close=False,
-                            )
+                            if stop_requested():
+                                raise UploadInterruptedError("自动上传已停止，当前任务已中断")
+
+                            if browser is not None and browser_headless is not None and browser_headless != current_headless:
+                                append_upload_log(f"检测到无头配置变更，重建浏览器: {browser_headless} -> {current_headless}")
+                                try:
+                                    await browser.__aexit__(None, None, None)
+                                except Exception:
+                                    pass
+                                browser = None
+                                browser_headless = None
+
                             if browser is not None:
                                 browser.logger = append_upload_log
-                            else:
-                                browser_headless = None
-                        except Exception as exc:
-                            append_upload_log(f"发布后浏览器处理失败: {exc}")
-                        return result
+                                try:
+                                    await browser.page.evaluate("1")
+                                except Exception as health_err:
+                                    append_upload_log(f"浏览器健康检查失败: {health_err}")
+                                    old_browser = browser
+                                    browser = None
+                                    browser_headless = None
+                                    try:
+                                        await asyncio.wait_for(old_browser.__aexit__(None, None, None), timeout=2.0)
+                                    except Exception as close_err:
+                                        append_upload_log(f"关闭旧浏览器异常: {close_err}")
+
+                            if browser is None:
+                                browser = DouyinBrowser(headless=current_headless, logger=append_upload_log)
+                                await browser.__aenter__()
+                                browser_headless = current_headless
+                                append_upload_log(f"浏览器已启动，当前无头模式: {current_headless}")
+                                await asyncio.sleep(3)
+                                await browser.set_cookies(current_cookie_str)
+                                append_upload_log("Cookie 已写入")
+                                await asyncio.sleep(2)
+                                append_upload_log("开始打开上传页面")
+                                await browser.goto(uploader.upload_url)
+                                await browser.wait_for_load_state()
+                                page_wait_ms = config_manager.get("upload.page_load_wait_ms", 5000)
+                                append_upload_log(f"等待页面加载完成 ({page_wait_ms}ms)")
+
+                            try:
+                                result = await uploader.upload_single_product(json_path, browser)
+                            except Exception as exc:
+                                if stop_requested():
+                                    raise UploadInterruptedError("自动上传已停止，当前任务已中断") from exc
+                                raise
+
+                            if stop_requested():
+                                raise UploadInterruptedError("自动上传已停止，当前任务已中断")
+
+                            try:
+                                browser = await handle_browser_after_upload_result(
+                                    browser,
+                                    result,
+                                    auto_publish=current_auto_publish,
+                                    headless=current_headless,
+                                    cookie_str=current_cookie_str,
+                                    log_prefix="[Upload Worker] ",
+                                    recreate_after_close=False,
+                                )
+                                if browser is not None:
+                                    browser.logger = append_upload_log
+                                else:
+                                    browser_headless = None
+                            except Exception as exc:
+                                append_upload_log(f"发布后浏览器处理失败: {exc}")
+                            return result
+                        finally:
+                            stop_monitor_task.cancel()
+                            try:
+                                await stop_monitor_task
+                            except asyncio.CancelledError:
+                                pass
 
                     result = asyncio.run(do_upload())
 
                     if result.get("success"):
                         manager.mark_completed(task_id)
                         if result.get("pending"):
-                            append_upload_log(f"商品处于待手动发布状态? {folder_path}")
-                            append_upload_log(f"宸叉爣璁板畬鎴? {folder_path}")
+                            append_upload_log(f"商品处于待手动发布状态: {folder_path}")
+                            append_upload_log(f"已标记完成: {folder_path}")
                             if browser is not None:
                                 try:
                                     asyncio.run(browser.__aexit__(None, None, None))
@@ -2902,10 +2981,27 @@ def run_upload_worker():
                                 pass
                             browser = None
                             browser_headless = None
+                        if result.get("stop_worker") or should_stop_upload_for_doubao_error(error_msg):
+                            append_upload_log(f"豆包 API 报错，已停止自动上传: {error_msg}")
+                            manager.set_auto_upload(False)
+                            break
+
+                except UploadInterruptedError as exc:
+                    restore_interrupted_task(task_id)
+                    append_upload_log(str(exc))
+                    if browser is not None:
+                        try:
+                            asyncio.run(browser.__aexit__(None, None, None))
+                        except Exception:
+                            pass
+                        browser = None
+                        browser_headless = None
+                    break
 
                 except Exception as exc:
-                    manager.mark_failed(task_id, str(exc))
-                    _persist_warning_record("upload", "upload_error", "upload_exception", str(exc), {
+                    error_msg = str(exc)
+                    manager.mark_failed(task_id, error_msg)
+                    _persist_warning_record("upload", "upload_error", "upload_exception", error_msg, {
                         "task_id": task_id,
                         "folder_path": folder_path,
                         "json_path": json_path if "json_path" in locals() else "",
@@ -2918,9 +3014,13 @@ def run_upload_worker():
                             pass
                         browser = None
                         browser_headless = None
+                    if should_stop_upload_for_doubao_error(error_msg):
+                        append_upload_log(f"豆包 API 报错，已停止自动上传: {error_msg}")
+                        manager.set_auto_upload(False)
+                        break
                 time.sleep(2)
             except Exception as loop_error:
-                append_upload_log(f"Upload Worker 寰幆寮傚父锛屽凡璺宠繃褰撳墠閿欒骞剁户缁? {loop_error}")
+                append_upload_log(f"Upload Worker 循环异常，已跳过当前错误并继续: {loop_error}")
                 if browser is not None:
                     try:
                         asyncio.run(browser.__aexit__(None, None, None))
@@ -2942,28 +3042,37 @@ def run_upload_worker():
             "time": time.strftime("%H:%M:%S"),
             "message": f"Upload Worker 鑷村懡寮傚父: {exc}",
         })
+    finally:
+        upload_worker_thread = None
+        upload_worker_stop_event = None
 
 @app.post("/api/task-queue/start-worker")
 async def start_upload_worker():
     global upload_worker_thread, upload_worker_stop_event
 
+    manager = get_task_queue()
+    manager.set_auto_upload(True)
+
     if upload_worker_thread is not None and upload_worker_thread.is_alive():
-        return {"success": True, "message": "ok"}
+        return {"success": True, "message": "ok", "enabled": True}
 
     upload_worker_stop_event = threading.Event()
     upload_worker_thread = threading.Thread(target=run_upload_worker, daemon=True)
     upload_worker_thread.start()
 
-    return {"success": True, "message": "ok"}
+    return {"success": True, "message": "ok", "enabled": True}
 
 @app.post("/api/task-queue/stop-worker")
 async def stop_upload_worker():
-    global upload_worker_stop_event
+    global upload_worker_thread, upload_worker_stop_event
+
+    manager = get_task_queue()
+    manager.set_auto_upload(False)
 
     if upload_worker_stop_event:
         upload_worker_stop_event.set()
 
-    return {"success": True, "message": "ok"}
+    return {"success": True, "message": "ok", "enabled": False}
 
 if FRONTEND_DIR.exists():
     print(f"Serving frontend from: {FRONTEND_DIR}")
