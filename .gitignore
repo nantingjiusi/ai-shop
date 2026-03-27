@@ -66,3 +66,4 @@ upload_results/
 
 # Database
 *.db
+douyin_uploader/data.db

@@ -211,8 +211,9 @@ class TaskQueueManager:
         if not task:
             return
 
+        max_retries = max(0, int(config_manager.get('upload.retry_times', 3) or 0))
         retry_count = task.get('retry_count', 0) + 1
-        if retry_count >= 3:
+        if retry_count > max_retries:
             TaskDAO.update_status(task_id, 'failed', error)
             db.execute(
                 "UPDATE tasks SET retry_count = ?, error = ? WHERE task_id = ?",
@@ -225,7 +226,7 @@ class TaskQueueManager:
                 "UPDATE tasks SET retry_count = ?, error = ? WHERE task_id = ?",
                 (retry_count, error, task_id)
             )
-            print(f"任务失败，已重置为待重试: {task_id}")
+            print(f"任务失败，已重置为待重试: {task_id} (第{retry_count}次，共{max_retries}次)")
 
     def get_queue_status(self) -> Dict:
         """获取队列状态"""
