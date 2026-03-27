@@ -1599,12 +1599,19 @@ class ProductUploader:
                 await asyncio.sleep(0.3)
             except Exception as e:
                 self._emit_runtime_log(f"填写库存失败: {e}")
-            
 
             try:
+                highlight_overlay = browser.page.locator(".goods-publish-highlight-group")
+                if await highlight_overlay.count() > 0:
+                    self._emit_runtime_log("检测到引导高亮层，尝试移除...")
+                    await browser.page.evaluate("""
+                        document.querySelectorAll('.goods-publish-highlight-group').forEach(el => el.remove());
+                    """)
+                    await asyncio.sleep(0.3)
+
                 batch_btn = browser.page.get_by_role("button", name="批量设置")
                 if await batch_btn.count() > 0:
-                    await batch_btn.first.click()
+                    await batch_btn.first.click(force=True)
                     self._emit_runtime_log("<<< 已点击: 批量设置")
                     await asyncio.sleep(0.3)
                 else:

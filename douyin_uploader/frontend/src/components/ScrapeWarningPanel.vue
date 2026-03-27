@@ -1,5 +1,5 @@
 <script setup>
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import {
   NButton,
   NCard,
@@ -117,6 +117,13 @@ async function loadWarnings() {
 }
 
 onMounted(loadWarnings)
+
+watch(sourceFilter, loadWarnings)
+watch(keyword, () => {
+  if (keyword.value.length === 0 || keyword.value.length >= 2) {
+    loadWarnings()
+  }
+})
 </script>
 
 <template>
