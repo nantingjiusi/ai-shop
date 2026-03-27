@@ -68,14 +68,14 @@ const themeOverrides = {
 
 const primaryTabs = [
   { id: 'work-board', name: '工作看板', icon: '📊', desc: '查看每日待办、核心指标与运行状态。' },
-  { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' },
-  { id: 'scrape', name: '商品采集', icon: '🛰️', desc: '执行链接采集、文件轮询和列表页导出。' },
+ { id: 'scrape', name: '商品采集', icon: '🛰️', desc: '执行链接采集、文件轮询和列表页导出。' },
   { id: 'products', name: '商品管理', icon: '🗂', desc: '管理商品记录、状态与抖音信息。' },
   { id: 'shops', name: '商家管理', icon: '🏪', desc: '维护商家解析配置、提示词与字段映射。' },
   { id: 'tasks', name: '任务队列', icon: '🧱', desc: '查看待处理、失败和已完成任务。' },
   { id: 'logs', name: '日志管理', icon: '📝', desc: '按天记录、编辑和预览工作日志。' },
+   { id: 'scrape-warnings', name: '告警中心', icon: '🚨', desc: '集中查看采集异常与上传最终失败告警。' },
   { id: 'config', name: '配置管理', icon: '⚙️', desc: '统一维护系统参数、豆包配置和数量限制。' },
-  { id: 'scrape-warnings', name: '告警中心', icon: '🚨', desc: '集中查看采集异常与上传最终失败告警。' }
+  { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' }
 ]
 
 const secondaryTabs = [
