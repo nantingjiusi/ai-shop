@@ -63,3 +63,6 @@ frontend/dist/
 
 # Upload results
 upload_results/
+
+# Database
+*.db
