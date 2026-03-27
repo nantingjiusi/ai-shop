@@ -6,6 +6,7 @@ import threading
 import time
 import logging
 import traceback
+from datetime import datetime
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Dict, List, Any
@@ -2119,6 +2120,10 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                 log_msg(f"采集异常详情: {str(ex)}")
                             time.sleep(2)
 
+                        scraper_status["running"] = False
+                        scraper_status["idle_timed_out"] = False
+                        log_msg(f"所有 {len(links)} 条链接采集完成")
+
                     browser.close()
             except Exception as e:
                 log_msg(f"文件轮询采集异常: {str(e)}")
@@ -3037,6 +3042,15 @@ def run_upload_worker():
                             pass
                         browser = None
                         browser_headless = None
+                    task_info = manager.get_task(task_id)
+                    if task_info and task_info.get("status") == "pending":
+                        error_msg = str(exc)
+                        manager.mark_failed(task_id, error_msg)
+                        _persist_warning_record("upload", "upload_error", "upload_interrupted", error_msg, {
+                            "task_id": task_id,
+                            "folder_path": task_info.get("folder_path", ""),
+                        })
+                        append_upload_log(f"上传中断失败: {task_info.get('folder_path', task_id)}, error: {error_msg}")
                     break
 
                 except Exception as exc:
