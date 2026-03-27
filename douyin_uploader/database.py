@@ -193,6 +193,65 @@ class Database:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS shop_details (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shop_id TEXT UNIQUE NOT NULL,
+                salesperson TEXT,
+                min_order TEXT,
+                shipping_type TEXT,
+                payment_type TEXT,
+                rating INTEGER DEFAULT 0,
+                last_contact_at TEXT,
+                contract_start TEXT,
+                contract_end TEXT,
+                logo_image TEXT,
+                remarks TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS shop_contacts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shop_id TEXT NOT NULL,
+                contact_type TEXT NOT NULL,
+                contact_value TEXT,
+                contact_image TEXT,
+                contact_name TEXT,
+                contact_position TEXT,
+                is_primary INTEGER DEFAULT 0,
+                is_valid INTEGER DEFAULT 1,
+                last_used_at TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS knowledge_categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                color TEXT DEFAULT '#3b82f6',
+                sort_order INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS knowledge_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                content TEXT DEFAULT '',
+                category TEXT DEFAULT '',
+                tags TEXT DEFAULT '',
+                is_pinned INTEGER DEFAULT 0,
+                view_count INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
 
@@ -211,6 +270,9 @@ class Database:
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_strategy_id ON products(price_strategy_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_pricing_strategies_enabled ON pricing_strategies(enabled)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_shop_details_shop_id ON shop_details(shop_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_shop_contacts_shop_id ON shop_contacts(shop_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_shop_contacts_type ON shop_contacts(contact_type)')
 
     def _migrate_add_columns(self, cursor):
         """Add missing columns for old tables."""
@@ -1094,6 +1156,285 @@ class ProductDAO:
     def delete(json_path: str):
         db.execute("DELETE FROM products WHERE json_path = ?", (json_path,))
         return True
+
+
+# ============================================================================
+# Shop Detail DAO
+# ============================================================================
+
+class ShopDetailDAO:
+    """Database access for shop details."""
+
+    @staticmethod
+    def get(shop_id: str) -> Optional[Dict[str, Any]]:
+        return db.fetchone("SELECT * FROM shop_details WHERE shop_id = ?", (shop_id,))
+
+    @staticmethod
+    def upsert(shop_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        existing = ShopDetailDAO.get(shop_id)
+        if existing:
+            db.execute("""
+                UPDATE shop_details SET
+                    salesperson=?, min_order=?, shipping_type=?, payment_type=?,
+                    rating=?, last_contact_at=?, contract_start=?, contract_end=?,
+                    logo_image=?, remarks=?, updated_at=?
+                WHERE shop_id=?
+            """, (
+                data.get('salesperson', ''),
+                data.get('min_order', ''),
+                data.get('shipping_type', ''),
+                data.get('payment_type', ''),
+                data.get('rating', 0) or 0,
+                data.get('last_contact_at', ''),
+                data.get('contract_start', ''),
+                data.get('contract_end', ''),
+                data.get('logo_image', ''),
+                data.get('remarks', ''),
+                now,
+                shop_id,
+            ))
+        else:
+            db.execute("""
+                INSERT INTO shop_details
+                (shop_id, salesperson, min_order, shipping_type, payment_type,
+                 rating, last_contact_at, contract_start, contract_end,
+                 logo_image, remarks, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                shop_id,
+                data.get('salesperson', ''),
+                data.get('min_order', ''),
+                data.get('shipping_type', ''),
+                data.get('payment_type', ''),
+                data.get('rating', 0) or 0,
+                data.get('last_contact_at', ''),
+                data.get('contract_start', ''),
+                data.get('contract_end', ''),
+                data.get('logo_image', ''),
+                data.get('remarks', ''),
+                now,
+                now,
+            ))
+        return ShopDetailDAO.get(shop_id)
+
+    @staticmethod
+    def delete(shop_id: str):
+        db.execute("DELETE FROM shop_details WHERE shop_id = ?", (shop_id,))
+        return True
+
+
+# ============================================================================
+# Shop Contact DAO
+# ============================================================================
+
+class ShopContactDAO:
+    """Database access for shop contacts."""
+
+    CONTACT_TYPES = ['phone', 'mobile', 'qq', 'qq_group', 'wechat_id', 'wechat_qr', 'email', 'address', 'business_address', 'other']
+
+    @staticmethod
+    def list_by_shop(shop_id: str) -> List[Dict[str, Any]]:
+        return db.fetchall(
+            "SELECT * FROM shop_contacts WHERE shop_id = ? ORDER BY is_primary DESC, created_at",
+            (shop_id,)
+        )
+
+    @staticmethod
+    def get(contact_id: int) -> Optional[Dict[str, Any]]:
+        return db.fetchone("SELECT * FROM shop_contacts WHERE id = ?", (contact_id,))
+
+    @staticmethod
+    def create(data: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        cursor = db.execute("""
+            INSERT INTO shop_contacts
+            (shop_id, contact_type, contact_value, contact_image,
+             contact_name, contact_position, is_primary, is_valid, last_used_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('shop_id', ''),
+            data.get('contact_type', ''),
+            data.get('contact_value', ''),
+            data.get('contact_image', ''),
+            data.get('contact_name', ''),
+            data.get('contact_position', ''),
+            1 if data.get('is_primary') else 0,
+            1 if data.get('is_valid', True) else 0,
+            data.get('last_used_at', ''),
+            now,
+        ))
+        contact_id = cursor.lastrowid
+        return ShopContactDAO.get(contact_id)
+
+    @staticmethod
+    def update(contact_id: int, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        existing = ShopContactDAO.get(contact_id)
+        if not existing:
+            return None
+        db.execute("""
+            UPDATE shop_contacts SET
+                contact_type=?, contact_value=?, contact_image=?,
+                contact_name=?, contact_position=?, is_primary=?, is_valid=?, last_used_at=?
+            WHERE id=?
+        """, (
+            data.get('contact_type', existing['contact_type']),
+            data.get('contact_value', existing['contact_value']),
+            data.get('contact_image', existing['contact_image']),
+            data.get('contact_name', existing['contact_name']),
+            data.get('contact_position', existing['contact_position']),
+            1 if data.get('is_primary', existing['is_primary']) else 0,
+            1 if data.get('is_valid', existing['is_valid']) else 0,
+            data.get('last_used_at', existing.get('last_used_at', '')),
+            contact_id,
+        ))
+        return ShopContactDAO.get(contact_id)
+
+    @staticmethod
+    def delete(contact_id: int):
+        db.execute("DELETE FROM shop_contacts WHERE id = ?", (contact_id,))
+        return True
+
+    @staticmethod
+    def delete_by_shop(shop_id: str):
+        db.execute("DELETE FROM shop_contacts WHERE shop_id = ?", (shop_id,))
+        return True
+
+    @staticmethod
+    def count_by_type(shop_id: str) -> Dict[str, int]:
+        rows = db.fetchall(
+            "SELECT contact_type, COUNT(*) as cnt FROM shop_contacts WHERE shop_id = ? AND is_valid=1 GROUP BY contact_type",
+            (shop_id,)
+        )
+        return {row['contact_type']: row['cnt'] for row in rows}
+
+
+# ============================================================================
+# Knowledge Base DAO
+# ============================================================================
+
+class KnowledgeCategoryDAO:
+    """Database access for knowledge categories."""
+
+    @staticmethod
+    def list_all() -> List[Dict[str, Any]]:
+        return db.fetchall("SELECT * FROM knowledge_categories ORDER BY sort_order, id", ())
+
+    @staticmethod
+    def get(category_id: int) -> Optional[Dict[str, Any]]:
+        return db.fetchone("SELECT * FROM knowledge_categories WHERE id = ?", (category_id,))
+
+    @staticmethod
+    def create(data: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        cursor = db.execute("""
+            INSERT INTO knowledge_categories (name, color, sort_order, created_at)
+            VALUES (?, ?, ?, ?)
+        """, (
+            data.get('name', ''),
+            data.get('color', '#3b82f6'),
+            data.get('sort_order', 0),
+            now,
+        ))
+        category_id = cursor.lastrowid
+        return KnowledgeCategoryDAO.get(category_id)
+
+    @staticmethod
+    def update(category_id: int, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        existing = KnowledgeCategoryDAO.get(category_id)
+        if not existing:
+            return None
+        db.execute("""
+            UPDATE knowledge_categories SET name=?, color=?, sort_order=? WHERE id=?
+        """, (
+            data.get('name', existing['name']),
+            data.get('color', existing['color']),
+            data.get('sort_order', existing['sort_order']),
+            category_id,
+        ))
+        return KnowledgeCategoryDAO.get(category_id)
+
+    @staticmethod
+    def delete(category_id: int):
+        db.execute("DELETE FROM knowledge_categories WHERE id = ?", (category_id,))
+        return True
+
+
+class KnowledgeNoteDAO:
+    """Database access for knowledge notes."""
+
+    @staticmethod
+    def list_all(category: str = None, keyword: str = None) -> List[Dict[str, Any]]:
+        sql = "SELECT * FROM knowledge_notes WHERE 1=1"
+        params = []
+        if category:
+            sql += " AND category = ?"
+            params.append(category)
+        if keyword:
+            sql += " AND (title LIKE ? OR content LIKE ?)"
+            params.extend([f'%{keyword}%', f'%{keyword}%'])
+        sql += " ORDER BY is_pinned DESC, updated_at DESC"
+        return db.fetchall(sql, tuple(params))
+
+    @staticmethod
+    def get(note_id: int) -> Optional[Dict[str, Any]]:
+        note = db.fetchone("SELECT * FROM knowledge_notes WHERE id = ?", (note_id,))
+        if note:
+            db.execute("UPDATE knowledge_notes SET view_count = view_count + 1 WHERE id = ?", (note_id,))
+        return note
+
+    @staticmethod
+    def create(data: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        cursor = db.execute("""
+            INSERT INTO knowledge_notes (title, content, category, tags, is_pinned, view_count, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('title', ''),
+            data.get('content', ''),
+            data.get('category', ''),
+            data.get('tags', ''),
+            1 if data.get('is_pinned') else 0,
+            0,
+            now,
+            now,
+        ))
+        note_id = cursor.lastrowid
+        return KnowledgeNoteDAO.get(note_id)
+
+    @staticmethod
+    def update(note_id: int, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        existing = KnowledgeNoteDAO.get(note_id)
+        if not existing:
+            return None
+        now = datetime.now().isoformat()
+        db.execute("""
+            UPDATE knowledge_notes SET title=?, content=?, category=?, tags=?, is_pinned=?, updated_at=?
+            WHERE id=?
+        """, (
+            data.get('title', existing['title']),
+            data.get('content', existing['content']),
+            data.get('category', existing['category']),
+            data.get('tags', existing['tags']),
+            1 if data.get('is_pinned') else 0,
+            now,
+            note_id,
+        ))
+        return KnowledgeNoteDAO.get(note_id)
+
+    @staticmethod
+    def delete(note_id: int):
+        db.execute("DELETE FROM knowledge_notes WHERE id = ?", (note_id,))
+        return True
+
+    @staticmethod
+    def toggle_pin(note_id: int) -> Optional[Dict[str, Any]]:
+        note = KnowledgeNoteDAO.get(note_id)
+        if not note:
+            return None
+        new_pinned = 0 if note['is_pinned'] else 1
+        db.execute("UPDATE knowledge_notes SET is_pinned = ? WHERE id = ?", (new_pinned, note_id))
+        return KnowledgeNoteDAO.get(note_id)
 
 
 # ============================================================================

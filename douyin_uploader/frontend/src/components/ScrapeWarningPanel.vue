@@ -87,10 +87,10 @@ const columns = [
     render: (row) => row.task_id || row.item_id || row.sku || '-'
   },
   {
-    title: '标题',
-    key: 'title',
+    title: '链接',
+    key: 'url',
     minWidth: 260,
-    render: (row) => row.title || '-'
+    render: (row) => row.url || '-'
   },
   {
     title: '告警内容',

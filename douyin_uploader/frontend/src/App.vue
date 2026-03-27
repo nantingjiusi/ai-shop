@@ -29,6 +29,7 @@ import ReportRepairPanel from './components/ReportRepairPanel.vue'
 import ScrapeWarningPanel from './components/ScrapeWarningPanel.vue'
 import WorkBoardPanel from './components/WorkBoardPanel.vue'
 import WorkBoardConfigPanel from './components/WorkBoardConfigPanel.vue'
+import KnowledgePanel from './components/KnowledgePanel.vue'
 
 const HEADER_HEIGHT = 86
 
@@ -73,6 +74,7 @@ const primaryTabs = [
   { id: 'shops', name: '商家管理', icon: '🏪', desc: '维护商家解析配置、提示词与字段映射。' },
   { id: 'tasks', name: '任务队列', icon: '🧱', desc: '查看待处理、失败和已完成任务。' },
   { id: 'logs', name: '日志管理', icon: '📝', desc: '按天记录、编辑和预览工作日志。' },
+  { id: 'knowledge', name: '知识库', icon: '📚', desc: '记录心得，使用 Markdown 编辑。' },
    { id: 'scrape-warnings', name: '告警中心', icon: '🚨', desc: '集中查看采集异常与上传最终失败告警。' },
   { id: 'config', name: '配置管理', icon: '⚙️', desc: '统一维护系统参数、豆包配置和数量限制。' },
   { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' }
@@ -161,6 +163,8 @@ const renderPanel = computed(() => {
       return ScrapeWarningPanel
     case 'color-options':
       return ColorOptionsPanel
+    case 'knowledge':
+      return KnowledgePanel
     default:
       return WorkBoardPanel
   }

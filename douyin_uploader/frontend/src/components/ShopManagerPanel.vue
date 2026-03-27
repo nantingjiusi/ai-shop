@@ -18,6 +18,7 @@ import {
   useMessage,
 } from 'naive-ui'
 import { useAppStore } from '../stores/app'
+import ShopDetailsModal from './ShopDetailsModal.vue'
 
 const store = useAppStore()
 const message = useMessage()
@@ -30,6 +31,10 @@ const editingVisible = ref(false)
 const previewVisible = ref(false)
 const testingTitleSource = ref(false)
 const titleSourceTestResult = ref(null)
+const detailsModalVisible = ref(false)
+const detailsModalShopId = ref('')
+const detailsModalShopName = ref('')
+const shopContactSummaries = ref({})
 
 const pagination = ref({ page: 1, pageSize: 10 })
 const form = ref(createEmptyForm())
@@ -124,11 +129,13 @@ const tableColumns = [
   { title: '属性数量', key: 'attributes_count', width: 90, render: (row) => `${row.attributes_count} 条` },
   { title: '映射数量', key: 'mappings_count', width: 90, render: (row) => `${row.mappings_count} 条` },
   { title: '标题源', key: 'title_sources_count', width: 90, render: (row) => `${row.title_sources_count} 个` },
+  { title: '联系方式', key: 'contacts', width: 180, render: (row) => formatContactSummary(shopContactSummaries[row.key]) },
   {
-    title: '操作', key: 'actions', width: 170,
+    title: '操作', key: 'actions', width: 220,
     render: (row) => h(NSpace, { size: 8 }, {
       default: () => [
         h(NButton, { size: 'small', secondary: true, type: 'info', onClick: () => selectShop(row.key) }, { default: () => '编辑' }),
+        h(NButton, { size: 'small', secondary: true, type: 'warning', onClick: () => openDetailsModal(row.key) }, { default: () => '详情' }),
         h(NButton, { size: 'small', secondary: true, type: 'error', onClick: () => removeShop(row.key) }, { default: () => '删除' }),
       ],
     }),
@@ -141,11 +148,41 @@ async function loadShops() {
     shops.value = await store.fetchShops()
     const maxPage = Math.max(1, Math.ceil(Object.keys(shops.value || {}).length / pagination.value.pageSize))
     if (pagination.value.page > maxPage) pagination.value.page = maxPage
+    await loadContactSummaries()
   } catch (error) {
     message.error(`加载店铺失败：${error.message}`)
   } finally {
     loading.value = false
   }
+}
+
+async function loadContactSummaries() {
+  const keys = Object.keys(shops.value || {})
+  const summaries = {}
+  for (const key of keys) {
+    try {
+      const res = await fetch(`/api/shop-contacts/${key}/summary`)
+      const data = await res.json()
+      summaries[key] = data.summary || { total: 0, by_type: {} }
+    } catch (e) {
+      summaries[key] = { total: 0, by_type: {} }
+    }
+  }
+  shopContactSummaries.value = summaries
+}
+
+function openDetailsModal(shopKey) {
+  detailsModalShopId.value = shopKey
+  detailsModalShopName.value = shops.value[shopKey]?.shop_name || shopKey
+  detailsModalVisible.value = true
+}
+
+function formatContactSummary(summary) {
+  const parts = []
+  for (const [type, info] of Object.entries(summary?.by_type || {})) {
+    parts.push(`${info.icon}${info.count}`)
+  }
+  return parts.length > 0 ? parts.join(' ') : '暂无'
 }
 
 function openCreateModal() {
@@ -295,9 +332,11 @@ onMounted(loadShops)
               <div class="shop-item__meta">属性数量：{{ row.attributes_count }} 条</div>
               <div class="shop-item__meta">映射数量：{{ row.mappings_count }} 条</div>
               <div class="shop-item__meta">标题来源：{{ row.title_sources_count }} 个</div>
+              <div class="shop-item__meta">联系方式：{{ formatContactSummary(shopContactSummaries[row.key]) }}</div>
             </div>
             <NSpace>
               <NButton size="small" secondary type="info" @click="selectShop(row.key)">编辑</NButton>
+              <NButton size="small" secondary type="warning" @click="openDetailsModal(row.key)">详情</NButton>
               <NButton size="small" secondary type="error" @click="removeShop(row.key)">删除</NButton>
             </NSpace>
           </div>
@@ -400,6 +439,13 @@ onMounted(loadShops)
       </div>
     </NModal>
   </div>
+
+  <ShopDetailsModal
+    :show="detailsModalVisible"
+    :shop-id="detailsModalShopId"
+    :shop-name="detailsModalShopName"
+    @update:show="(val) => detailsModalVisible = val"
+  />
 </template>
 
 <style scoped>
