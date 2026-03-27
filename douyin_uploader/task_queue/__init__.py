@@ -9,8 +9,6 @@ from database import TaskDAO, ProcessedTaskDAO, PricingStrategyDAO, db, dump_pri
 from task_queue.priority import prioritize_pending_task
 
 BASE_DIR = Path(__file__).parent.resolve()
-QUEUE_DIR = BASE_DIR / "task_queue_data"
-QUEUE_DIR.mkdir(exist_ok=True)
 
 
 def _get_product_info(folder_path: str) -> Dict:

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   NAlert,
   NAvatar,
@@ -11,8 +11,6 @@ import {
   NDescriptionsItem,
   NDivider,
   NEmpty,
-  NGrid,
-  NGridItem,
   NProgress,
   NSpace,
   NStatistic,
@@ -36,6 +34,38 @@ const productTotal = ref(0)
 const shopTotal = ref(0)
 const warningTotal = ref(0)
 const latestLogDate = ref('暂无')
+const refreshTimer = ref(null)
+
+const queuePending = computed(() => Number(store.taskQueueStatus?.pending || 0))
+const queueProcessing = computed(() => Number(store.taskQueueStatus?.processing || 0))
+const queueFailed = computed(() => Number(store.taskQueueStatus?.failed || 0))
+const queueWorkerRunning = computed(() => !!store.taskQueueStatus?.worker_running)
+const queueAutoUploadEnabled = computed(() => !!store.taskQueueStatus?.auto_upload_enabled)
+const queueUploadVisible = computed(() =>
+  queueWorkerRunning.value ||
+  queueAutoUploadEnabled.value ||
+  queuePending.value > 0 ||
+  queueProcessing.value > 0 ||
+  queueFailed.value > 0
+)
+const uploadRuntimeState = computed(() => {
+  if (queueWorkerRunning.value) return '执行中'
+  if (queueAutoUploadEnabled.value) return '待命'
+  if (store.uploadStatus?.running) return '执行中'
+  return '空闲'
+})
+const uploadProgressCurrent = computed(() =>
+  queueUploadVisible.value ? queueProcessing.value : Number(store.uploadStatus?.current || 0)
+)
+const uploadProgressTotal = computed(() =>
+  queueUploadVisible.value ? (queuePending.value + queueProcessing.value) : Number(store.uploadStatus?.total || 0)
+)
+const uploadExtraLine = computed(() => {
+  if (queueUploadVisible.value) {
+    return `自动上传：${queueAutoUploadEnabled.value ? '已开启' : '已关闭'}`
+  }
+  return `暂停状态：${store.uploadStatus?.paused ? '已暂停' : '未暂停'}`
+})
 
 const stats = computed(() => [
   {
@@ -57,9 +87,9 @@ const stats = computed(() => [
   {
     id: 'tasks',
     label: '待处理任务',
-    value: store.taskQueueStatus?.pending || 0,
+    value: queuePending.value,
     suffix: '条',
-    detail: `处理中 ${store.taskQueueStatus?.processing || 0} 条`,
+    detail: `处理中 ${queueProcessing.value} 条`,
     icon: '任务'
   },
   {
@@ -77,9 +107,9 @@ const runtimeCards = computed(() => [
     id: 'upload',
     title: '上传状态',
     lines: [
-      `运行状态：${store.uploadStatus?.running ? '执行中' : '空闲'}`,
-      `当前进度：${store.uploadStatus?.current || 0}/${store.uploadStatus?.total || 0}`,
-      `暂停状态：${store.uploadStatus?.paused ? '已暂停' : '未暂停'}`
+      `运行状态：${uploadRuntimeState.value}`,
+      `当前进度：${uploadProgressCurrent.value}/${uploadProgressTotal.value}`,
+      uploadExtraLine.value
     ]
   },
   {
@@ -95,9 +125,9 @@ const runtimeCards = computed(() => [
     id: 'queue',
     title: '任务队列',
     lines: [
-      `待处理：${store.taskQueueStatus?.pending || 0}`,
-      `处理中：${store.taskQueueStatus?.processing || 0}`,
-      `失败：${store.taskQueueStatus?.failed || 0}`
+      `待处理：${queuePending.value}`,
+      `处理中：${queueProcessing.value}`,
+      `失败：${queueFailed.value}`
     ]
   },
   {
@@ -111,10 +141,11 @@ const runtimeCards = computed(() => [
   }
 ])
 
-async function loadDashboard() {
-  loading.value = true
+async function loadDashboard({ silent = false } = {}) {
+  if (!silent) loading.value = true
   try {
-    const [productSummary, shops] = await Promise.all([
+    const [, productSummary, shops] = await Promise.all([
+      store.fetchBoardConfig(),
       store.fetchProductSummary({ page: 1, page_size: 1 }),
       store.fetchShops(),
       store.fetchTaskQueueStatus(),
@@ -129,7 +160,21 @@ async function loadDashboard() {
     warningTotal.value = Number(store.scrapeWarnings?.length || 0)
     latestLogDate.value = store.dailyLogs?.[0]?.date || '暂无'
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
+  }
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh()
+  refreshTimer.value = setInterval(() => {
+    loadDashboard({ silent: true })
+  }, 5000)
+}
+
+function stopAutoRefresh() {
+  if (refreshTimer.value) {
+    clearInterval(refreshTimer.value)
+    refreshTimer.value = null
   }
 }
 
@@ -138,47 +183,56 @@ function toggleTodo(todoId) {
 }
 
 onMounted(async () => {
+  store.connectWs()
+  store.connectScraperWs()
   await loadDashboard()
+  startAutoRefresh()
+})
+
+onUnmounted(() => {
+  stopAutoRefresh()
+  store.disconnectWs()
+  store.disconnectScraperWs()
 })
 </script>
 
 <template>
   <div class="work-board">
     <div class="work-board__layout">
-        <n-card :bordered="false" class="todo-panel">
-          <n-space vertical :size="16">
-            <n-space vertical :size="6">
-              <n-space align="center" :size="8">
-                <n-badge dot type="success" />
-                <n-text depth="3">每日 Todo</n-text>
-              </n-space>
-              <div class="panel-title">{{ boardConfig.title || '森畔货盘中台' }}</div>
-              <div class="panel-subtitle">
-                {{ boardConfig.subtitle || '每日运营看板与待办事项总览。' }}
-              </div>
+      <n-card :bordered="false" class="todo-panel">
+        <n-space vertical :size="16">
+          <n-space vertical :size="6">
+            <n-space align="center" :size="8">
+              <n-badge dot type="success" />
+              <n-text depth="3">每日 Todo</n-text>
             </n-space>
+            <div class="panel-title">{{ boardConfig.title || '森畔货盘中台' }}</div>
+            <div class="panel-subtitle">
+              {{ boardConfig.subtitle || '每日运营看板与待办事项总览。' }}
+            </div>
+          </n-space>
 
           <div class="progress-header">
             <n-text depth="3">完成进度</n-text>
             <div class="progress-count">{{ completedCount }}/{{ todoItems.length || 0 }}</div>
           </div>
 
-            <n-progress
-              type="line"
-              :percentage="progressPercent"
-              :show-indicator="false"
-              status="success"
-              :height="8"
-            />
+          <n-progress
+            type="line"
+            :percentage="progressPercent"
+            :show-indicator="false"
+            status="success"
+            :height="8"
+          />
 
-            <n-alert type="info" :show-icon="false">
-              今日总任务 {{ todoItems.length || 0 }} 项，已完成 {{ completedCount }} 项。
-            </n-alert>
+          <n-alert type="info" :show-icon="false">
+            今日总任务 {{ todoItems.length || 0 }} 项，已完成 {{ completedCount }} 项。
+          </n-alert>
 
-            <n-space vertical :size="10">
-              <div
-                v-for="item in todoItems"
-                :key="item.id"
+          <n-space vertical :size="10">
+            <div
+              v-for="item in todoItems"
+              :key="item.id"
               class="todo-item"
             >
               <n-checkbox

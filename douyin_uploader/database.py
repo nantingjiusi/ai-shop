@@ -11,7 +11,6 @@ from typing import Optional, Dict, List, Any
 
 BASE_DIR = Path(__file__).parent.resolve()
 DB_FILE = BASE_DIR / "data.db"
-MIGRATION_MARKER = BASE_DIR / ".migrated"
 
 
 class Database:
@@ -134,6 +133,30 @@ class Database:
         ''')
 
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS upload_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT,
+                product_name TEXT,
+                json_path TEXT,
+                success INTEGER DEFAULT 0,
+                title TEXT,
+                price REAL DEFAULT 0,
+                error TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS daily_logs (
+                date TEXT PRIMARY KEY,
+                content TEXT DEFAULT '',
+                file_path TEXT DEFAULT '',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS pricing_strategies (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -181,6 +204,8 @@ class Database:
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_upload_logs_task ON upload_logs(task_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_upload_results_timestamp ON upload_results(timestamp)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_daily_logs_updated ON daily_logs(updated_at)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_logs_item ON scrape_logs(item_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_scrape_warnings_item ON scrape_warnings(item_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at)')
@@ -712,6 +737,94 @@ class UploadLogDAO:
         )
 
 
+class UploadResultDAO:
+    """Database access for upload result history."""
+
+    @staticmethod
+    def create(
+        product_name: str,
+        success: bool,
+        title: str = "",
+        price: float = 0,
+        error: str = "",
+        json_path: str = "",
+        timestamp: Optional[str] = None
+    ):
+        now = timestamp or datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        db.execute(
+            '''
+            INSERT INTO upload_results
+            (timestamp, product_name, json_path, success, title, price, error, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                now,
+                product_name,
+                json_path,
+                1 if success else 0,
+                title if success else "",
+                float(price or 0) if success else 0,
+                error or "",
+                datetime.now().isoformat(),
+            )
+        )
+
+    @staticmethod
+    def list_all(limit: int = 500) -> List[Dict[str, Any]]:
+        return db.fetchall(
+            "SELECT timestamp, product_name, json_path, success, title, price, error FROM upload_results ORDER BY timestamp DESC, id DESC LIMIT ?",
+            (limit,)
+        )
+
+    @staticmethod
+    def list_today(limit: int = 500) -> List[Dict[str, Any]]:
+        today = datetime.now().strftime('%Y-%m-%d')
+        return db.fetchall(
+            """
+            SELECT timestamp, product_name, json_path, success, title, price, error
+            FROM upload_results
+            WHERE timestamp LIKE ?
+            ORDER BY timestamp DESC, id DESC
+            LIMIT ?
+            """,
+            (f"{today}%", limit)
+        )
+
+
+class DailyLogDAO:
+    """Database access for daily markdown logs."""
+
+    @staticmethod
+    def upsert(date: str, content: str = "", file_path: str = ""):
+        now = datetime.now().isoformat()
+        existing = db.fetchone("SELECT date FROM daily_logs WHERE date = ?", (date,))
+        if existing:
+            db.execute(
+                "UPDATE daily_logs SET content = ?, file_path = ?, updated_at = ? WHERE date = ?",
+                (content or "", file_path or "", now, date)
+            )
+        else:
+            db.execute(
+                """
+                INSERT INTO daily_logs (date, content, file_path, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (date, content or "", file_path or "", now, now)
+            )
+
+    @staticmethod
+    def get(date: str) -> Optional[Dict[str, Any]]:
+        return db.fetchone("SELECT * FROM daily_logs WHERE date = ?", (date,))
+
+    @staticmethod
+    def list_all() -> List[Dict[str, Any]]:
+        return db.fetchall("SELECT * FROM daily_logs ORDER BY date DESC")
+
+    @staticmethod
+    def delete(date: str):
+        db.execute("DELETE FROM daily_logs WHERE date = ?", (date,))
+
+
 # ============================================================================
 # Product DAO
 # ============================================================================
@@ -989,8 +1102,8 @@ class ProductDAO:
 
 def migrate_from_json():
     """Import legacy JSON files into SQLite once."""
-    if MIGRATION_MARKER.exists():
-        print("[Database] migration marker exists, skip legacy JSON import")
+    if ConfigDAO.get("system.migration.legacy_import_done", False):
+        print("[Database] migration flag exists in database, skip legacy JSON import")
         return
 
     print("[Database] start importing legacy JSON data")
@@ -1005,6 +1118,49 @@ def migrate_from_json():
             print(f"[Database] imported config entries: {len(config)}")
         except Exception as e:
             print(f"[Database] import config.json failed: {e}")
+
+    scraper_config_file = BASE_DIR / "scraper_config.json"
+    if scraper_config_file.exists():
+        try:
+            with open(scraper_config_file, "r", encoding="utf-8") as f:
+                scraper_config = json.load(f)
+            ConfigDAO.set("scraper", scraper_config)
+            print("[Database] imported scraper config")
+        except Exception as e:
+            print(f"[Database] import scraper_config.json failed: {e}")
+
+    upload_results_file = BASE_DIR / "logs" / "upload_results.json"
+    if upload_results_file.exists():
+        try:
+            with open(upload_results_file, "r", encoding="utf-8") as f:
+                upload_results = json.load(f)
+            for item in upload_results:
+                if not isinstance(item, dict):
+                    continue
+                UploadResultDAO.create(
+                    product_name=item.get("product_name", ""),
+                    success=bool(item.get("success")),
+                    title=item.get("title", ""),
+                    price=item.get("price", 0),
+                    error=item.get("error", ""),
+                    json_path=item.get("json_path", ""),
+                    timestamp=item.get("timestamp"),
+                )
+            print(f"[Database] imported upload results: {len(upload_results)}")
+        except Exception as e:
+            print(f"[Database] import upload_results.json failed: {e}")
+
+    daily_logs_dir = BASE_DIR / "daily_logs"
+    if daily_logs_dir.exists():
+        try:
+            imported_count = 0
+            for file_path in daily_logs_dir.glob("*.md"):
+                content = file_path.read_text(encoding="utf-8")
+                DailyLogDAO.upsert(file_path.stem, content, str(file_path))
+                imported_count += 1
+            print(f"[Database] imported daily logs: {imported_count}")
+        except Exception as e:
+            print(f"[Database] import daily_logs failed: {e}")
 
     task_queue_dir = BASE_DIR / "task_queue" / "task_queue_data"
     pending_file = task_queue_dir / "pending_tasks.json"
@@ -1035,7 +1191,7 @@ def migrate_from_json():
         except Exception as e:
             print(f"[Database] import processed_tasks.json failed: {e}")
 
-    MIGRATION_MARKER.touch()
+    ConfigDAO.set("system.migration.legacy_import_done", True)
     print("[Database] legacy JSON import completed")
 
 # Run legacy JSON migration on module load.

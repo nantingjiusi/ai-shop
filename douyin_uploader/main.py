@@ -272,13 +272,17 @@ async def handle_browser_after_upload_result(browser, result, *, auto_publish, h
 
     if should_close:
         state_text = '成功' if result.get('success') else '失败'
-        if close_delay_ms > 0:
-            print(f"{log_prefix}上传{state_text}，将于 {close_delay_ms}ms 后关闭浏览器")
-            await asyncio.sleep(close_delay_ms / 1000)
+        effective_close_delay_ms = close_delay_ms if recreate_after_close else 0
+        if effective_close_delay_ms > 0:
+            print(f"{log_prefix}上传{state_text}，将于 {effective_close_delay_ms}ms 后关闭浏览器")
+            await asyncio.sleep(effective_close_delay_ms / 1000)
         else:
             print(f"{log_prefix}上传{state_text}，立即关闭浏览器")
 
-        await browser.__aexit__(None, None, None)
+        try:
+            await asyncio.wait_for(browser.__aexit__(None, None, None), timeout=5.0)
+        except asyncio.TimeoutError:
+            print(f"{log_prefix}关闭浏览器超时，继续后续任务")
         if not recreate_after_close:
             return None
 
@@ -1213,12 +1217,6 @@ async def get_today_results():
     from logger import upload_logger
     return upload_logger.get_today_results()
 
-
-def _ensure_daily_log_dir() -> Path:
-    DAILY_LOG_DIR.mkdir(parents=True, exist_ok=True)
-    return DAILY_LOG_DIR
-
-
 def _normalize_daily_log_date(date_text: str) -> str:
     normalized = (date_text or "").strip()
     if not normalized:
@@ -1230,60 +1228,70 @@ def _normalize_daily_log_date(date_text: str) -> str:
 
 
 def _daily_log_path(date_text: str) -> Path:
-    return _ensure_daily_log_dir() / f"{_normalize_daily_log_date(date_text)}.md"
+    from database import ConfigDAO
+
+    normalized_date = _normalize_daily_log_date(date_text)
+    log_dir = ConfigDAO.get("daily_logs.directory") or str(DAILY_LOG_DIR)
+    return Path(log_dir) / f"{normalized_date}.md"
 
 
 @app.get("/api/daily-logs")
 async def list_daily_logs():
-    log_dir = _ensure_daily_log_dir()
+    from database import DailyLogDAO
+
     items = []
-    for file_path in sorted(log_dir.glob("*.md"), reverse=True):
-        try:
-            content = file_path.read_text(encoding="utf-8")
-        except Exception:
-            content = ""
+    for item in DailyLogDAO.list_all():
+        content = item.get("content", "") or ""
         preview_lines = [line.strip() for line in content.splitlines() if line.strip()]
         preview = preview_lines[0][:120] if preview_lines else ""
-        stat = file_path.stat()
         items.append({
-            "date": file_path.stem,
-            "path": str(file_path),
+            "date": item.get("date", ""),
+            "path": item.get("file_path", ""),
             "preview": preview,
-            "updated_at": stat.st_mtime,
-            "size": stat.st_size
+            "updated_at": item.get("updated_at", ""),
+            "size": len(content.encode("utf-8"))
         })
     return {"success": True, "items": items}
 
 
 @app.get("/api/daily-logs/detail")
 async def get_daily_log_detail(date: str):
-    path = _daily_log_path(date)
-    content = ""
-    if path.exists():
-        content = path.read_text(encoding="utf-8")
-    return {"success": True, "date": path.stem, "content": content}
+    from database import DailyLogDAO
+
+    normalized_date = _normalize_daily_log_date(date)
+    item = DailyLogDAO.get(normalized_date)
+    return {
+        "success": True,
+        "date": normalized_date,
+        "content": (item or {}).get("content", ""),
+        "path": (item or {}).get("file_path", str(_daily_log_path(normalized_date)))
+    }
 
 
 @app.post("/api/daily-logs/save")
 async def save_daily_log(request: DailyLogSaveRequest):
-    path = _daily_log_path(request.date)
-    path.write_text(request.content or "", encoding="utf-8")
-    stat = path.stat()
+    from database import DailyLogDAO
+
+    normalized_date = _normalize_daily_log_date(request.date)
+    path = _daily_log_path(normalized_date)
+    content = request.content or ""
+    DailyLogDAO.upsert(normalized_date, content, str(path))
     return {
         "success": True,
-        "date": path.stem,
+        "date": normalized_date,
         "path": str(path),
-        "updated_at": stat.st_mtime,
-        "size": stat.st_size
+        "updated_at": datetime.now().isoformat(),
+        "size": len(content.encode("utf-8"))
     }
 
 
 @app.delete("/api/daily-logs")
 async def delete_daily_log(date: str):
-    path = _daily_log_path(date)
-    if path.exists():
-        path.unlink()
-    return {"success": True, "date": path.stem}
+    from database import DailyLogDAO
+
+    normalized_date = _normalize_daily_log_date(date)
+    DailyLogDAO.delete(normalized_date)
+    return {"success": True, "date": normalized_date}
 
 
 @app.post("/api/title-source/test")
@@ -2487,10 +2495,39 @@ def get_task_queue():
         task_queue_instance = task_queue_manager
     return task_queue_instance
 
+
+def is_upload_worker_running() -> bool:
+    return upload_worker_thread is not None and upload_worker_thread.is_alive()
+
+
+def reconcile_task_queue_runtime_state(manager) -> bool:
+    worker_running = is_upload_worker_running()
+    if worker_running:
+        return True
+
+    all_tasks = manager.get_all_tasks()
+    has_processing = any(task.get("status") == "processing" for task in all_tasks)
+    if has_processing:
+        db.execute(
+            """
+            UPDATE tasks
+            SET status = 'pending',
+                error = NULL,
+                started_at = NULL,
+                completed_at = NULL,
+                reset_at = ?
+            WHERE status = 'processing'
+            """,
+            (datetime.now().isoformat(),),
+        )
+    return False
+
 @app.get("/api/task-queue/status")
 async def get_task_queue_status():
     manager = get_task_queue()
+    worker_running = reconcile_task_queue_runtime_state(manager)
     status = manager.get_queue_status()
+    status["worker_running"] = worker_running
     tasks = manager.get_all_tasks()
     priority = {'processing': 0, 'pending': 1, 'failed': 2}
     tasks = sorted(tasks, key=lambda item: (priority.get(item.get('status'), 9), item.get('created_at') or ''))
@@ -2852,7 +2889,8 @@ def run_upload_worker():
                             nonlocal browser_headless
                             if current_stop_event is None:
                                 return
-                            await asyncio.to_thread(current_stop_event.wait)
+                            while not current_stop_event.is_set():
+                                await asyncio.sleep(0.2)
                             append_upload_log("检测到停止自动上传，正在强制中断当前上传")
                             if browser is not None:
                                 try:
@@ -2957,6 +2995,7 @@ def run_upload_worker():
 
                     if result.get("success"):
                         manager.mark_completed(task_id)
+                        append_upload_log(f"已完成上传，准备处理下一个任务: {folder_path}")
                         if result.get("pending"):
                             append_upload_log(f"商品处于待手动发布状态: {folder_path}")
                             append_upload_log(f"已标记完成: {folder_path}")
@@ -2965,6 +3004,8 @@ def run_upload_worker():
                                     asyncio.run(browser.__aexit__(None, None, None))
                                 except Exception:
                                     pass
+                                browser = None
+                                browser_headless = None
                     else:
                         error_msg = result.get("error", "Unknown error")
                         manager.mark_failed(task_id, error_msg)
@@ -3087,20 +3128,17 @@ async def test_endpoint():
 
 if __name__ == "__main__":
     import uvicorn
-    import json
-    from pathlib import Path
+    from database import ConfigDAO
     
-    # read server host and port from local config
-    config_file = Path(__file__).parent / "config.json"
+    # read server host and port from database; fall back to code defaults only
     server_host = "0.0.0.0"
     server_port = 8000
     
     try:
-        if config_file.exists():
-            with open(config_file, 'r', encoding='utf-8') as f:
-                config = json.load(f)
-                server_host = config.get('server', {}).get('host', '0.0.0.0')
-                server_port = config.get('server', {}).get('port', 8000)
+        server_config = ConfigDAO.get("server", {}) or {}
+        if isinstance(server_config, dict):
+            server_host = server_config.get('host', server_host)
+            server_port = server_config.get('port', server_port)
     except Exception as e:
         print("log")
     

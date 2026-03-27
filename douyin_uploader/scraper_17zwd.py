@@ -15,10 +15,11 @@ try:
 except Exception:
     pytesseract = None
     Image = None
-from database import ScrapeLogDAO
+from database import ConfigDAO, ScrapeLogDAO
 DEFAULT_OUTPUT_FOLDER = "17zwd_output"
 DEFAULT_HEADLESS = True
 SCRAPER_CONFIG_FILE = "scraper_config.json"
+SCRAPER_CONFIG_PATH = Path(__file__).parent / SCRAPER_CONFIG_FILE
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 FABRIC_SPLIT_RE = re.compile(r"[\s/、，,；;｜|]+")
 FABRIC_PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
@@ -175,27 +176,60 @@ def has_valid_fabric_entries(fabric_value: Any) -> bool:
         elif str(item).strip():
             return True
     return False
-def load_scraper_config() -> dict:
-    if not os.path.exists(SCRAPER_CONFIG_FILE):
-        return {
-            "cookie": "",
-            "output_folder": DEFAULT_OUTPUT_FOLDER,
-            "headless": DEFAULT_HEADLESS,
-            "file_state": {}
-        }
+
+
+def _default_scraper_config() -> dict:
+    return {
+        "cookie": "",
+        "output_folder": DEFAULT_OUTPUT_FOLDER,
+        "headless": DEFAULT_HEADLESS,
+        "file_state": {},
+        "last_input_file": "",
+        "last_offset": 0,
+    }
+
+
+def _normalize_scraper_config(config: dict | None) -> dict:
+    normalized = _default_scraper_config()
+    if isinstance(config, dict):
+        normalized.update(config)
+    if not isinstance(normalized.get("file_state"), dict):
+        normalized["file_state"] = {}
+    if normalized.get("last_input_file") is None:
+        normalized["last_input_file"] = ""
+    if normalized.get("last_offset") is None:
+        normalized["last_offset"] = 0
+    return normalized
+
+
+def _migrate_scraper_config_file_to_db() -> dict | None:
+    if not SCRAPER_CONFIG_PATH.exists():
+        return None
     try:
-        with open(SCRAPER_CONFIG_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+        with open(SCRAPER_CONFIG_PATH, "r", encoding="utf-8") as f:
+            legacy_config = json.load(f)
     except Exception:
-        return {
-            "cookie": "",
-            "output_folder": DEFAULT_OUTPUT_FOLDER,
-            "headless": DEFAULT_HEADLESS,
-            "file_state": {}
-        }
+        return None
+
+    normalized = _normalize_scraper_config(legacy_config)
+    ConfigDAO.set("scraper", normalized)
+    return normalized
+
+
+def load_scraper_config() -> dict:
+    stored = ConfigDAO.get("scraper")
+    if isinstance(stored, dict):
+        return _normalize_scraper_config(stored)
+
+    migrated = _migrate_scraper_config_file_to_db()
+    if migrated is not None:
+        return migrated
+
+    return _default_scraper_config()
+
+
 def save_scraper_config(config: dict) -> None:
-    with open(SCRAPER_CONFIG_FILE, "w", encoding="utf-8") as f:
-        json.dump(config, f, ensure_ascii=False, indent=2)
+    ConfigDAO.set("scraper", _normalize_scraper_config(config))
 def load_tasks_from_file(file_path: str, last_offset: int) -> List[Dict]:
     tasks = []
     if not file_path or not os.path.exists(file_path):
@@ -309,7 +343,7 @@ def _extract_item_links_from_list_page(page) -> List[Dict[str, str]]:
             r"""
             () => {
                 const itemPathRe = /^\/item\/\d+/;
-                const dateTextRe = /(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}(?:\u4e0a\u67b6|\u4e0a\u65b0|\u53d1\u5e03)?|\d{1,2}\u6708\d{1,2}\u65e5(?:\u4e0a\u67b6|\u4e0a\u65b0|\u53d1\u5e03)?)/;
+                const dateTextRe = /(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}(?:上架|上新|发布)?|\d{1,2}月\d{1,2}日(?:上架|上新|发布)?)/;
                 const selectors = [
                     "div[class*='goodsListWrapper']",
                     "div[class*='goodsListWithI10Wrapper']",

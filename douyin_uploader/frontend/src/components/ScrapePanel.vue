@@ -187,8 +187,9 @@ async function loadConfig() {
     if (inputFile.value) localStorage.setItem('scrape.last_input_file', inputFile.value)
 
     await store.fetchConfig()
-    uploadHeadless.value = store.config.upload_headless !== undefined ? store.config.upload_headless : true
-    autoPublish.value = store.config.auto_publish !== undefined ? store.config.auto_publish : false
+    const uploadConfig = store.config.upload || {}
+    uploadHeadless.value = uploadConfig.headless ?? store.config.upload_headless ?? true
+    autoPublish.value = uploadConfig.auto_publish ?? store.config.auto_publish ?? false
   } catch (error) {
     console.error('加载配置失败:', error)
   }
@@ -360,8 +361,8 @@ async function clearQueue() {
 
 async function saveUploadConfig() {
   try {
-    await store.updateConfig('upload_headless', uploadHeadless.value)
-    await store.updateConfig('auto_publish', autoPublish.value)
+    await store.updateConfig('upload.headless', uploadHeadless.value)
+    await store.updateConfig('upload.auto_publish', autoPublish.value)
     message.success('上传配置已保存')
   } catch (error) {
     message.error(`保存失败: ${error.message}`)

@@ -1,14 +1,10 @@
-import os
 import json
 import logging
 from datetime import datetime
-from pathlib import Path
 from typing import Optional, Dict, Any
-from database import UploadLogDAO
 
-BASE_DIR = Path(__file__).parent.resolve()
-LOG_DIR = BASE_DIR / "logs"
-LOG_DIR.mkdir(exist_ok=True)
+from database import UploadLogDAO, UploadResultDAO
+
 
 class UploadLogger:
     _instance = None
@@ -23,10 +19,6 @@ class UploadLogger:
         if self._initialized:
             return
 
-        self.log_dir = LOG_DIR
-        self.upload_log_file = self.log_dir / "upload_results.json"
-        self.operation_log_file = self.log_dir / f"operation_{datetime.now().strftime('%Y%m%d')}.log"
-
         self._setup_operation_logger()
         self._initialized = True
 
@@ -35,15 +27,13 @@ class UploadLogger:
         self.operation_logger.setLevel(logging.INFO)
 
         if not self.operation_logger.handlers:
-            handler = logging.FileHandler(self.operation_log_file, encoding='utf-8')
+            handler = logging.StreamHandler()
             handler.setLevel(logging.INFO)
-
             formatter = logging.Formatter(
                 '%(asctime)s - %(levelname)s - %(message)s',
                 datefmt='%Y-%m-%d %H:%M:%S'
             )
             handler.setFormatter(formatter)
-
             self.operation_logger.addHandler(handler)
 
     def log_operation(self, operation: str, details: Optional[Dict[str, Any]] = None, level: str = 'info'):
@@ -77,8 +67,7 @@ class UploadLogger:
             "error": error,
             "json_path": json_path
         }, level='error')
-        
-        # 同时记录到数据库
+
         try:
             UploadLogDAO.log(
                 task_id=product_name,
@@ -87,33 +76,33 @@ class UploadLogger:
                 message=error,
                 json_path=json_path
             )
-        except Exception as e:
-            self.operation_logger.error(f"记录到数据库失败: {e}")
+        except Exception as exc:
+            self.operation_logger.error(f"记录到数据库失败: {exc}")
 
     def log_step(self, step_name: str, details: Optional[Dict[str, Any]] = None):
         self.log_operation(f"步骤: {step_name}", details)
 
-    def save_upload_result(self, product_name: str, success: bool, title: str = "",
-                           price: float = 0, error: str = "", json_path: str = ""):
-        # 保存到 JSON 文件（兼容旧格式）
-        results = self._load_results()
+    def save_upload_result(
+        self,
+        product_name: str,
+        success: bool,
+        title: str = "",
+        price: float = 0,
+        error: str = "",
+        json_path: str = ""
+    ):
+        try:
+            UploadResultDAO.create(
+                product_name=product_name,
+                success=success,
+                title=title,
+                price=price,
+                error=error,
+                json_path=json_path,
+            )
+        except Exception as exc:
+            self.operation_logger.error(f"保存上传结果到数据库失败: {exc}")
 
-        result_entry = {
-            "timestamp": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            "product_name": product_name,
-            "json_path": json_path,
-            "success": success,
-            "title": title if success else "",
-            "price": price if success else 0,
-            "error": error
-        }
-
-        results.append(result_entry)
-
-        with open(self.upload_log_file, 'w', encoding='utf-8') as f:
-            json.dump(results, f, ensure_ascii=False, indent=2)
-        
-        # 同时记录到数据库
         try:
             UploadLogDAO.log(
                 task_id=product_name,
@@ -122,24 +111,14 @@ class UploadLogger:
                 message=error if error else (f"成功上传: {title}" if success else ""),
                 json_path=json_path
             )
-        except Exception as e:
-            self.operation_logger.error(f"记录到数据库失败: {e}")
-
-    def _load_results(self) -> list:
-        if self.upload_log_file.exists():
-            try:
-                with open(self.upload_log_file, 'r', encoding='utf-8') as f:
-                    return json.load(f)
-            except:
-                return []
-        return []
+        except Exception as exc:
+            self.operation_logger.error(f"记录上传日志到数据库失败: {exc}")
 
     def get_upload_results(self) -> list:
-        return self._load_results()
+        return UploadResultDAO.list_all()
 
     def get_today_results(self) -> list:
-        today = datetime.now().strftime('%Y-%m-%d')
-        results = self._load_results()
-        return [r for r in results if r.get('timestamp', '').startswith(today)]
+        return UploadResultDAO.list_today()
+
 
 upload_logger = UploadLogger()

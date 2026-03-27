@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   NAlert,
   NButton,
@@ -31,6 +31,7 @@ const processedTasks = ref({})
 const processedCount = ref(0)
 const failedTasks = ref([])
 const pricingStrategies = ref([])
+let refreshTimer = null
 
 const showProcessedTasks = ref(true)
 const showAddDialog = ref(false)
@@ -382,7 +383,28 @@ async function toggleWorker() {
   }
 }
 
-onMounted(refreshData)
+function startAutoRefresh() {
+  stopAutoRefresh()
+  refreshTimer = window.setInterval(() => {
+    refreshData()
+  }, 5000)
+}
+
+function stopAutoRefresh() {
+  if (refreshTimer !== null) {
+    window.clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+}
+
+onMounted(() => {
+  refreshData()
+  startAutoRefresh()
+})
+
+onBeforeUnmount(() => {
+  stopAutoRefresh()
+})
 </script>
 
 <template>
