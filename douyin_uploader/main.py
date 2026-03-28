@@ -1399,6 +1399,21 @@ async def get_scrape_warnings(limit: int = 200, keyword: str = "", source: str =
         "limit": limit,
     }
 
+@app.post("/api/upload/clear-screenshots")
+async def clear_error_screenshots():
+    """Clear all error screenshots."""
+    screenshot_dir = Path(__file__).parent / "logs" / "screenshots"
+    deleted_count = 0
+    if screenshot_dir.exists():
+        for f in screenshot_dir.iterdir():
+            if f.is_file():
+                try:
+                    f.unlink()
+                    deleted_count += 1
+                except Exception:
+                    pass
+    return {"success": True, "deleted_count": deleted_count}
+
 class ScrapeRequest(BaseModel):
     links: Optional[List[str]] = []
     input_file: Optional[str] = ""
@@ -2672,6 +2687,22 @@ async def retry_failed_task(task_id: str):
     manager = get_task_queue()
     success = manager.retry_failed_task(task_id)
     return {"success": success, "task_id": task_id}
+
+@app.post("/api/task-queue/confirm-success")
+async def confirm_manual_publish_success(task_id: str):
+    """Confirm that a manually published task was successful."""
+    manager = get_task_queue()
+    task = manager.get_task(task_id)
+    if not task:
+        return {"success": False, "error": "任务不存在"}
+
+    json_path = task.get("json_path", "")
+    if json_path:
+        from database import TitleCacheDAO
+        TitleCacheDAO.delete_title(json_path)
+
+    manager.mark_completed(task_id)
+    return {"success": True, "task_id": task_id}
 
 # ============================================================================
 # Database APIs

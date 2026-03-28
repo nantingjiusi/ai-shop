@@ -8,6 +8,7 @@ import {
   NEmpty,
   NGi,
   NGrid,
+  NInput,
   NSelect,
   NSpace,
   NThing,
@@ -24,6 +25,7 @@ const loading = ref(false)
 const submitting = ref(false)
 const loaded = ref(false)
 const categoryFilter = ref('all')
+const skuFilter = ref('')
 
 const hasSizeChart = computed(() => !!sizeChartPath.value)
 
@@ -44,8 +46,15 @@ const categoryOptions = computed(() => {
 })
 
 const filteredTasks = computed(() => {
-  if (categoryFilter.value === 'all') return failedTasks.value
-  return failedTasks.value.filter(t => (t.category || '未记录原因') === categoryFilter.value)
+  let tasks = failedTasks.value
+  if (categoryFilter.value !== 'all') {
+    tasks = tasks.filter(t => (t.category || '未记录原因') === categoryFilter.value)
+  }
+  if (skuFilter.value.trim()) {
+    const searchSku = skuFilter.value.trim().toLowerCase()
+    tasks = tasks.filter(t => (t.sku || '').toLowerCase().includes(searchSku))
+  }
+  return tasks
 })
 
 function toggleTaskSelection(task, checked) {
@@ -125,7 +134,6 @@ async function submitSupplement() {
       )
       selectedTaskIds.value = []
       sizeChartPath.value = ''
-      sizeChartPreview.value = ''
     } else {
       message.error(res.data?.message || '补充失败')
     }
@@ -226,6 +234,14 @@ onMounted(() => {
             clearable
             class="mb-3"
             style="width: 200px;"
+          />
+          <NInput
+            v-model:value="skuFilter"
+            placeholder="按货号筛选"
+            size="small"
+            clearable
+            class="mb-3"
+            style="width: 150px;"
           />
 
           <NSpace vertical :size="12">

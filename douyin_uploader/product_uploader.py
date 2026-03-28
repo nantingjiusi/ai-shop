@@ -131,7 +131,7 @@ class ProductUploader:
             except DoubanAPIError as e:
                 error_msg = str(e)
                 self._emit_runtime_log(f"豆包 API 报错，停止自动上传: {error_msg}")
-                screenshot_path = self._save_screenshot(browser, product_name, error_msg)
+                screenshot_path = await self._save_screenshot(browser, product_name, error_msg)
                 upload_logger.log_upload_error(product_name, error_msg, json_path)
                 upload_logger.save_upload_result(
                     product_name, False,
@@ -152,7 +152,7 @@ class ProductUploader:
                 if attempt < max_attempts - 1:
                     await asyncio.sleep(self.retry_delay / 1000)
                 else:
-                    screenshot_path = self._save_screenshot(browser, product_name, str(e))
+                    screenshot_path = await self._save_screenshot(browser, product_name, str(e))
                     upload_logger.log_upload_error(product_name, str(e), json_path)
                     upload_logger.save_upload_result(
                         product_name, False,

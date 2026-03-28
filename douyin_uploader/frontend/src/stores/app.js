@@ -570,6 +570,12 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function confirmManualPublishSuccess(taskId) {
+    const res = await api.post('/task-queue/confirm-success', null, { params: { task_id: taskId } })
+    await fetchTaskQueueStatus()
+    return res.data
+  }
+
   async function fetchDailyLogs() {
     const res = await api.get('/daily-logs')
     dailyLogs.value = res.data.items || []
@@ -590,6 +596,11 @@ export const useAppStore = defineStore('app', () => {
   async function deleteDailyLog(date) {
     const res = await api.delete('/daily-logs', { params: { date } })
     await fetchDailyLogs()
+    return res.data
+  }
+
+  async function clearErrorScreenshots() {
+    const res = await api.post('/upload/clear-screenshots')
     return res.data
   }
 
@@ -688,11 +699,13 @@ export const useAppStore = defineStore('app', () => {
     repairProcessedTaskIds,
     fetchFailedTasks,
     retryFailedTask,
+    confirmManualPublishSuccess,
     selectFoldersBatch,
     fetchDailyLogs,
     fetchDailyLogDetail,
     saveDailyLog,
     deleteDailyLog,
+    clearErrorScreenshots,
     fetchScrapeWarnings,
     testTitleSourceExtraction,
     saveBoardConfig,

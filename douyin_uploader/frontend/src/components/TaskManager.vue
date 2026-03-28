@@ -186,6 +186,16 @@ async function retryTask(taskId) {
   }
 }
 
+async function confirmManualPublishSuccess(taskId) {
+  try {
+    await store.confirmManualPublishSuccess(taskId)
+    message.success('已确认手动发布成功')
+    await refreshData()
+  } catch (error) {
+    message.error(`确认失败：${error.message || error}`)
+  }
+}
+
 async function removeTaskItem(taskId, tip = '任务已删除') {
   try {
     await store.removeTask(taskId)
@@ -480,6 +490,14 @@ onBeforeUnmount(() => {
                     @click="prioritizeTaskItem(task)"
                   >
                     插队
+                  </NButton>
+                  <NButton
+                    size="tiny"
+                    tertiary
+                    type="success"
+                    @click="confirmManualPublishSuccess(task.task_id)"
+                  >
+                    确认成功
                   </NButton>
                   <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条待处理任务')">删除</NButton>
                 </div>

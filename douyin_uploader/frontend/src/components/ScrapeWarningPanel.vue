@@ -20,6 +20,7 @@ const warnings = ref([])
 const keyword = ref('')
 const sourceFilter = ref('')
 const loading = ref(false)
+const clearingScreenshots = ref(false)
 const limit = 200
 
 const sourceOptions = [
@@ -54,6 +55,18 @@ function categoryLabel(category) {
   if (category === 'upload_error') return '上传失败'
   if (category === 'scrape_error') return '采集异常'
   return category || '-'
+}
+
+async function clearScreenshots() {
+  clearingScreenshots.value = true
+  try {
+    const result = await store.clearErrorScreenshots()
+    message.success(`已清除 ${result.deleted_count} 张错误截图`)
+  } catch (error) {
+    message.error(`清除失败: ${error.message}`)
+  } finally {
+    clearingScreenshots.value = false
+  }
 }
 
 const columns = [
@@ -164,6 +177,9 @@ watch(keyword, () => {
           />
           <NButton type="primary" size="small" :loading="loading" @click="loadWarnings">
             刷新记录
+          </NButton>
+          <NButton type="warning" size="small" :loading="clearingScreenshots" @click="clearScreenshots">
+            清除错误截图
           </NButton>
         </NSpace>
       </div>
