@@ -62,8 +62,10 @@ app.add_middleware(
 
 from routes.shop_details import router as shop_details_router
 from routes.knowledge import router as knowledge_router
+from routes.product_supplement import router as product_supplement_router
 app.include_router(shop_details_router)
 app.include_router(knowledge_router)
+app.include_router(product_supplement_router)
 
 class PriceStrategy(BaseModel):
     percentage: float

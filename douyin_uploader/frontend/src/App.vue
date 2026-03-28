@@ -30,6 +30,7 @@ import ScrapeWarningPanel from './components/ScrapeWarningPanel.vue'
 import WorkBoardPanel from './components/WorkBoardPanel.vue'
 import WorkBoardConfigPanel from './components/WorkBoardConfigPanel.vue'
 import KnowledgePanel from './components/KnowledgePanel.vue'
+import SizeChartSupplementPanel from './components/SizeChartSupplementPanel.vue'
 
 const HEADER_HEIGHT = 86
 
@@ -82,7 +83,8 @@ const primaryTabs = [
 
 const secondaryTabs = [
   { id: 'report-repair', name: '报表修复', icon: '🛠', desc: '用抖音报表补全商品 ID 等关键字段。' },
-  { id: 'color-options', name: '颜色图补充', icon: '🎨', desc: '补采颜色图资源并查看专用日志。' }
+  { id: 'color-options', name: '颜色图补充', icon: '🎨', desc: '补采颜色图资源并查看专用日志。' },
+  { id: 'size-chart-supplement', name: '尺码图补充', icon: '📏', desc: '为缺少尺码图的失败任务补充详情图。' }
 ]
 
 const tabs = [...primaryTabs, ...secondaryTabs]
@@ -165,6 +167,8 @@ const renderPanel = computed(() => {
       return ColorOptionsPanel
     case 'knowledge':
       return KnowledgePanel
+    case 'size-chart-supplement':
+      return SizeChartSupplementPanel
     default:
       return WorkBoardPanel
   }

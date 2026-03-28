@@ -310,6 +310,10 @@ class TaskQueueManager:
         """获取全部失败任务"""
         return db.fetchall("SELECT * FROM tasks WHERE status = 'failed' ORDER BY created_at DESC")
 
+    def get_task(self, task_id: str) -> Optional[Dict]:
+        """根据task_id获取任务"""
+        return db.fetchone("SELECT * FROM tasks WHERE task_id = ?", (task_id,))
+
     def repair_processed_task_ids(self) -> Dict:
         """按当前规则修正已完成任务的 task_id"""
         records = ProcessedTaskDAO.get_all()
