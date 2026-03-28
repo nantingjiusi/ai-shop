@@ -2704,6 +2704,13 @@ async def confirm_manual_publish_success(task_id: str):
     manager.mark_completed(task_id)
     return {"success": True, "task_id": task_id}
 
+@app.post("/api/task-queue/update-failed-reason")
+async def update_task_failed_reason(task_id: str, new_error: str):
+    """Update failed reason for a task and all tasks with same shop+sku."""
+    manager = get_task_queue()
+    count = manager.update_failed_reason(task_id, new_error)
+    return {"success": True, "task_id": task_id, "updated_count": count}
+
 # ============================================================================
 # Database APIs
 # ============================================================================
@@ -3066,7 +3073,9 @@ def run_upload_worker():
                     result = asyncio.run(do_upload())
 
                     if result.get("success"):
-                        manager.mark_completed(task_id)
+                        douyin_item_id = result.get("douyin_item_id", "")
+                        douyin_url = result.get("douyin_url", "")
+                        manager.mark_completed(task_id, douyin_item_id, douyin_url)
                         append_upload_log(f"已完成上传，准备处理下一个任务: {folder_path}")
                         if result.get("pending"):
                             append_upload_log(f"商品处于待手动发布状态: {folder_path}")

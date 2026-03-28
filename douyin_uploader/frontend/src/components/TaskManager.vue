@@ -34,10 +34,16 @@ const pricingStrategies = ref([])
 let refreshTimer = null
 
 const showProcessedTasks = ref(true)
+const showPendingTasks = ref(true)
+const showFailedTasks = ref(true)
 const showAddDialog = ref(false)
+const showUpdateReasonDialog = ref(false)
+const updateReasonTask = ref(null)
+const updateReasonValue = ref('')
 const newTaskPaths = ref('')
 const selectedStrategyId = ref(null)
 const failedCategoryFilter = ref('all')
+const failedSkuFilter = ref('')
 
 const taskQueueStatus = computed(() => store.taskQueueStatus || {})
 const taskQueueTasks = computed(() => store.taskQueueTasks || [])
@@ -115,8 +121,15 @@ const failedCategoryOptions = computed(() => {
 })
 
 const filteredFailedTasks = computed(() => {
-  if (failedCategoryFilter.value === 'all') return failedTasks.value
-  return failedTasks.value.filter((task) => (task.category || '未记录原因') === failedCategoryFilter.value)
+  let tasks = failedTasks.value
+  if (failedCategoryFilter.value !== 'all') {
+    tasks = tasks.filter((task) => (task.category || '未记录原因') === failedCategoryFilter.value)
+  }
+  if (failedSkuFilter.value.trim()) {
+    const searchSku = failedSkuFilter.value.trim().toLowerCase()
+    tasks = tasks.filter((task) => (task.sku || '').toLowerCase().includes(searchSku))
+  }
+  return tasks
 })
 
 function formatTime(value) {
@@ -203,6 +216,32 @@ async function removeTaskItem(taskId, tip = '任务已删除') {
     await refreshData()
   } catch (error) {
     message.error(`删除任务失败：${error.message || error}`)
+  }
+}
+
+async function updateFailedReasonItem(task) {
+  if (!task || task.status !== 'failed') {
+    return
+  }
+  updateReasonTask.value = task
+  updateReasonValue.value = task.error || ''
+  showUpdateReasonDialog.value = true
+}
+
+async function confirmUpdateFailedReason() {
+  if (!updateReasonTask.value) return
+  const newError = updateReasonValue.value.trim()
+  if (!newError) {
+    message.warning('失败原因不能为空')
+    return
+  }
+  try {
+    const result = await store.updateFailedReason(updateReasonTask.value.task_id, newError)
+    message.success(`已修改 ${result.updated_count} 个任务的失败原因`)
+    showUpdateReasonDialog.value = false
+    await refreshData()
+  } catch (error) {
+    message.error(`修改失败：${error.message || error}`)
   }
 }
 
@@ -465,9 +504,14 @@ onBeforeUnmount(() => {
       <div class="content-grid">
         <NCard title="待处理任务" size="small" class="section-card pending-panel">
           <template #header-extra>
-            <NTag size="small" type="warning">{{ pendingTasks.length }} 条</NTag>
+            <NSpace :size="8">
+              <NTag size="small" type="warning">{{ pendingTasks.length }} 条</NTag>
+              <NButton size="tiny" tertiary @click="showPendingTasks = !showPendingTasks">
+                {{ showPendingTasks ? '收起' : '展开' }}
+              </NButton>
+            </NSpace>
           </template>
-          <div class="task-list-panel pending-list-panel">
+          <div v-if="showPendingTasks" class="task-list-panel pending-list-panel">
             <NEmpty v-if="!pendingTasks.length" description="当前没有待处理任务" />
             <div v-else class="task-list">
               <div v-for="task in pendingTasks" :key="task.task_id" class="task-item">
@@ -508,7 +552,7 @@ onBeforeUnmount(() => {
 
         <NCard title="失败任务" size="small" class="section-card failed-panel">
           <template #header-extra>
-            <NSpace :size="8">
+            <NSpace :size="8" align="center">
               <NSelect
                 v-model:value="failedCategoryFilter"
                 :options="failedCategoryOptions.map(o => ({ label: `${o.label}（${o.count}）`, value: o.key }))"
@@ -517,18 +561,27 @@ onBeforeUnmount(() => {
                 placeholder="筛选"
                 class="failed-category-select"
               />
+              <NInput
+                v-model:value="failedSkuFilter"
+                size="small"
+                placeholder="按货号筛选"
+                clearable
+                style="width: 120px;"
+              />
               <NTag size="small" type="error">{{ filteredFailedTasks.length }} 条</NTag>
               <NButton size="tiny" tertiary :loading="loadingFailed" @click="loadFailedTasks">刷新</NButton>
+              <NButton size="tiny" tertiary @click="showFailedTasks = !showFailedTasks">
+                {{ showFailedTasks ? '收起' : '展开' }}
+              </NButton>
               <NButton size="tiny" type="error" secondary :loading="deletingFailed" @click="confirmDeleteFilteredFailedTasks">删除</NButton>
             </NSpace>
           </template>
-          <div class="task-list-panel failed-list-panel">
+          <div v-if="showFailedTasks" class="task-list-panel failed-list-panel">
             <NEmpty v-if="!filteredFailedTasks.length" description="当前筛选下没有失败任务" />
             <div v-else class="task-list">
               <div v-for="task in filteredFailedTasks" :key="task.task_id" class="task-item task-item-error">
                 <div class="task-header">
                   <span class="task-title">{{ taskPrimaryText(task) }}</span>
-
                 </div>
                 <div class="task-desc">{{ taskSecondaryText(task) }}</div>
                 <div class="task-meta">任务ID：{{ task.task_id }}</div>
@@ -537,6 +590,7 @@ onBeforeUnmount(() => {
                 <div v-if="task.has_successful_sku" class="task-meta text-teal-600">[同SKU已成功]</div>
                 <div class="task-actions">
                   <NButton size="tiny" tertiary type="primary" @click="retryTask(task.task_id)">重试</NButton>
+                  <NButton size="tiny" tertiary type="warning" @click="updateFailedReasonItem(task)">改原因</NButton>
                   <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条失败任务')">删除</NButton>
                 </div>
               </div>
@@ -563,6 +617,7 @@ onBeforeUnmount(() => {
                 <NTag size="small" type="success">已完成</NTag>
               </div>
               <div class="task-desc">{{ task.folder_path || '无目录信息' }}</div>
+              <div class="task-meta">任务ID：{{ task.task_id }}</div>
               <div class="task-meta">完成时间：{{ formatTime(task.completed_at) }}</div>
               <div class="task-meta">抖音商品ID：{{ task.douyin_item_id || '-' }}</div>
               <div class="task-actions">
@@ -601,6 +656,33 @@ onBeforeUnmount(() => {
         <NSpace justify="end">
           <NButton @click="showAddDialog = false">取消</NButton>
           <NButton type="primary" :loading="addingTasks" @click="addBatchTasks">开始添加</NButton>
+        </NSpace>
+      </template>
+    </NModal>
+
+    <NModal
+      v-model:show="showUpdateReasonDialog"
+      preset="card"
+      title="修改失败原因"
+      :style="{ width: '400px' }"
+    >
+      <NForm label-placement="top">
+        <NFormItem label="任务ID">
+          <NInput :value="updateReasonTask?.task_id || ''" disabled />
+        </NFormItem>
+        <NFormItem label="新的失败原因">
+          <NInput
+            v-model:value="updateReasonValue"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入新的失败原因"
+          />
+        </NFormItem>
+      </NForm>
+      <template #action>
+        <NSpace justify="end">
+          <NButton @click="showUpdateReasonDialog = false">取消</NButton>
+          <NButton type="primary" @click="confirmUpdateFailedReason">确认修改</NButton>
         </NSpace>
       </template>
     </NModal>
@@ -663,7 +745,7 @@ onBeforeUnmount(() => {
 
 .content-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 16px;
   align-items: stretch;
 }
@@ -689,11 +771,9 @@ onBeforeUnmount(() => {
 }
 
 .pending-panel {
-  height: 540px;
 }
 
 .pending-list-panel {
-  height: 480px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -735,18 +815,13 @@ onBeforeUnmount(() => {
 }
 
 .failed-panel {
-  height: 540px !important;
-  max-height: 540px !important;
 }
 
 .failed-panel :deep(.n-card__content) {
-  height: 100% !important;
-  max-height: 100% !important;
   padding: 0 !important;
 }
 
 .failed-list-panel {
-  height: 480px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -780,7 +855,6 @@ onBeforeUnmount(() => {
 }
 
 .processed-panel {
-  max-height: 360px;
   overflow-y: auto;
   overflow-x: hidden;
 }

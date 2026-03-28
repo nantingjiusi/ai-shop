@@ -303,6 +303,12 @@ class Database:
             if 'folder_path' not in columns:
                 cursor.execute('ALTER TABLE processed_tasks ADD COLUMN folder_path TEXT')
                 print('[Database] added folder_path column to processed_tasks')
+            if 'douyin_item_id' not in columns:
+                cursor.execute('ALTER TABLE processed_tasks ADD COLUMN douyin_item_id TEXT')
+                print('[Database] added douyin_item_id column to processed_tasks')
+            if 'douyin_url' not in columns:
+                cursor.execute('ALTER TABLE processed_tasks ADD COLUMN douyin_url TEXT')
+                print('[Database] added douyin_url column to processed_tasks')
         except Exception as e:
             print(f'[Database] processed_tasks migration failed: {e}')
 
@@ -318,6 +324,9 @@ class Database:
             if columns and 'price_strategy_snapshot' not in columns:
                 cursor.execute('ALTER TABLE tasks ADD COLUMN price_strategy_snapshot TEXT')
                 print('[Database] added price_strategy_snapshot column to tasks')
+            if columns and 'shop_id' not in columns:
+                cursor.execute('ALTER TABLE tasks ADD COLUMN shop_id TEXT')
+                print('[Database] added shop_id column to tasks')
         except Exception as e:
             print(f'[Database] tasks migration failed: {e}')
 
@@ -679,9 +688,9 @@ class ProcessedTaskDAO:
     def add_processed(task: Dict):
         """Insert or replace a processed task record."""
         db.execute('''
-            INSERT OR REPLACE INTO processed_tasks 
-            (task_id, folder_name, folder_path, shop_name, sku, title, completed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT OR REPLACE INTO processed_tasks
+            (task_id, folder_name, folder_path, shop_name, sku, title, completed_at, douyin_item_id, douyin_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             task['task_id'],
             task.get('folder_name', ''),
@@ -689,7 +698,9 @@ class ProcessedTaskDAO:
             task.get('shop_name', ''),
             task.get('sku', ''),
             task.get('title', ''),
-            task.get('completed_at', datetime.now().isoformat())
+            task.get('completed_at', datetime.now().isoformat()),
+            task.get('douyin_item_id', ''),
+            task.get('douyin_url', '')
         ))
     
     @staticmethod

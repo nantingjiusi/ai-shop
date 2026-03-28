@@ -187,7 +187,7 @@ class TaskQueueManager:
             return task
         return None
 
-    def mark_completed(self, task_id: str):
+    def mark_completed(self, task_id: str, douyin_item_id: str = '', douyin_url: str = ''):
         """标记任务完成"""
         task = TaskDAO.get_task(task_id)
         if not task:
@@ -202,6 +202,8 @@ class TaskQueueManager:
             'sku': task.get('sku', ''),
             'title': task.get('title', ''),
             'completed_at': datetime.now().isoformat(),
+            'douyin_item_id': douyin_item_id,
+            'douyin_url': douyin_url,
         })
         print(f"任务已完成: {task_id}")
 
@@ -227,6 +229,42 @@ class TaskQueueManager:
                 (retry_count, error, task_id)
             )
             print(f"任务失败，已重置为待重试: {task_id} (第{retry_count}次，共{max_retries}次)")
+
+    def update_failed_reason(self, task_id: str, new_error: str) -> int:
+        """更新任务失败原因，同店铺+同SKU的任务统一修改，返回修改数量"""
+        task = TaskDAO.get_task(task_id)
+        if not task:
+            return 0
+
+        shop_id = task.get('shop_id', '')
+        shop_name = task.get('shop_name', '')
+        sku = task.get('sku', '')
+
+        if not sku:
+            TaskDAO.update_error(task_id, new_error)
+            return 1
+
+        if shop_id:
+            cursor = db.execute(
+                "UPDATE tasks SET error = ? WHERE sku = ? AND shop_id = ? AND status = 'failed'",
+                (new_error, sku, shop_id)
+            )
+            count = cursor.rowcount
+        elif shop_name:
+            cursor = db.execute(
+                "UPDATE tasks SET error = ? WHERE sku = ? AND shop_name = ? AND status = 'failed'",
+                (new_error, sku, shop_name)
+            )
+            count = cursor.rowcount
+        else:
+            cursor = db.execute(
+                "UPDATE tasks SET error = ? WHERE sku = ? AND shop_id IS NULL AND shop_name IS NULL AND status = 'failed'",
+                (new_error, sku)
+            )
+            count = cursor.rowcount
+        identifier = shop_id or shop_name or '(无)'
+        print(f"已更新 {count} 个任务的失败原因（店铺:{identifier}, SKU:{sku}）")
+        return count
 
     def get_queue_status(self) -> Dict:
         """获取队列状态"""

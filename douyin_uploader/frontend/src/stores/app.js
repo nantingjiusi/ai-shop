@@ -576,6 +576,11 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function updateFailedReason(taskId, newError) {
+    const res = await api.post('/task-queue/update-failed-reason', null, { params: { task_id: taskId, new_error: newError } })
+    return res.data
+  }
+
   async function fetchDailyLogs() {
     const res = await api.get('/daily-logs')
     dailyLogs.value = res.data.items || []
@@ -700,6 +705,7 @@ export const useAppStore = defineStore('app', () => {
     fetchFailedTasks,
     retryFailedTask,
     confirmManualPublishSuccess,
+    updateFailedReason,
     selectFoldersBatch,
     fetchDailyLogs,
     fetchDailyLogDetail,
