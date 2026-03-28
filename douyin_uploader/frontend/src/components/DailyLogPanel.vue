@@ -13,6 +13,7 @@ import {
   useMessage
 } from 'naive-ui'
 import { useAppStore } from '../stores/app'
+import { marked } from 'marked'
 
 const store = useAppStore()
 const message = useMessage()
@@ -23,6 +24,7 @@ const content = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const dirty = ref(false)
+const isEditing = ref(false)
 
 function formatDate(date) {
   const year = date.getFullYear()
@@ -31,137 +33,14 @@ function formatDate(date) {
   return `${year}-${month}-${day}`
 }
 
-function escapeHtml(text) {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function renderInline(text) {
-  let html = escapeHtml(text)
-  html = html.replace(/&lt;br\s*\/?&gt;/gi, '<br>')
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
-  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>')
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-  html = html.replace(/\n/g, '<br>')
-  return html
-}
-
 function renderMarkdown(source) {
-  const lines = (source || '').split('\n')
-  const html = []
-  let inCodeBlock = false
-  let codeLines = []
-  let listItems = []
-  let orderedItems = []
-  let paragraph = []
-
-  const flushParagraph = () => {
-    if (!paragraph.length) return
-    html.push(`<p>${renderInline(paragraph.join('<br>'))}</p>`)
-    paragraph = []
-  }
-
-  const flushList = () => {
-    if (!listItems.length) return
-    html.push(`<ul>${listItems.map((item) => `<li>${renderInline(item)}</li>`).join('')}</ul>`)
-    listItems = []
-  }
-
-  const flushOrderedList = () => {
-    if (!orderedItems.length) return
-    html.push(`<ol>${orderedItems.map((item) => `<li>${renderInline(item)}</li>`).join('')}</ol>`)
-    orderedItems = []
-  }
-
-  const flushCodeBlock = () => {
-    if (!codeLines.length) return
-    html.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`)
-    codeLines = []
-  }
-
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/\r$/, '')
-
-    if (line.trim().startsWith('```')) {
-      flushParagraph()
-      flushList()
-      flushOrderedList()
-      if (inCodeBlock) {
-        flushCodeBlock()
-        inCodeBlock = false
-      } else {
-        inCodeBlock = true
-      }
-      continue
-    }
-
-    if (inCodeBlock) {
-      codeLines.push(line)
-      continue
-    }
-
-    if (!line.trim()) {
-      flushParagraph()
-      flushList()
-      flushOrderedList()
-      continue
-    }
-
-    const heading = line.match(/^(#{1,6})\s+(.*)$/)
-    if (heading) {
-      flushParagraph()
-      flushList()
-      flushOrderedList()
-      const level = heading[1].length
-      html.push(`<h${level}>${renderInline(heading[2])}</h${level}>`)
-      continue
-    }
-
-    const blockquote = line.match(/^>\s?(.*)$/)
-    if (blockquote) {
-      flushParagraph()
-      flushList()
-      flushOrderedList()
-      html.push(`<blockquote>${renderInline(blockquote[1])}</blockquote>`)
-      continue
-    }
-
-    const list = line.match(/^[-*]\s+(.*)$/)
-    if (list) {
-      flushParagraph()
-      flushOrderedList()
-      listItems.push(list[1])
-      continue
-    }
-
-    const orderedList = line.match(/^\d+\.\s+(.*)$/)
-    if (orderedList) {
-      flushParagraph()
-      flushList()
-      orderedItems.push(orderedList[1])
-      continue
-    }
-
-    paragraph.push(line)
-  }
-
-  flushParagraph()
-  flushList()
-  flushOrderedList()
-  if (inCodeBlock) {
-    flushCodeBlock()
-  }
-
-  return html.join('')
+  if (!source) return '<p style="color:#94a3b8">预览为空</p>'
+  return marked(source)
 }
 
 const sortedLogs = computed(() => [...(store.dailyLogs || [])].sort((a, b) => b.date.localeCompare(a.date)))
 const previewHtml = computed(() => renderMarkdown(content.value))
+const previewColClass = computed(() => isEditing.value ? 'grid-cols-2' : 'grid-cols-1')
 
 async function loadLogList() {
   await store.fetchDailyLogs()
@@ -189,6 +68,7 @@ async function loadLog(date, { silent = false } = {}) {
     selectedDate.value = res.date
     content.value = res.content || ''
     dirty.value = false
+    isEditing.value = false
   } catch (error) {
     message.error(`加载日志失败：${error.message}`)
   } finally {
@@ -217,6 +97,15 @@ async function createTodayLog() {
   const today = formatDate(new Date())
   selectedDate.value = today
   await loadLog(today, { silent: true })
+}
+
+function startEdit() {
+  isEditing.value = true
+}
+
+function cancelEdit() {
+  content.value = content.value
+  isEditing.value = false
 }
 
 async function removeLog() {
@@ -278,7 +167,9 @@ onMounted(async () => {
 
         <NSpace wrap>
           <NButton secondary @click="createTodayLog">打开今日日志</NButton>
-          <NButton type="primary" :loading="saving" @click="saveLog">保存日志</NButton>
+          <NButton v-if="isEditing" @click="cancelEdit">取消</NButton>
+          <NButton v-if="isEditing" type="primary" :loading="saving" @click="saveLog">保存日志</NButton>
+          <NButton v-if="!isEditing" @click="startEdit">编辑</NButton>
         </NSpace>
       </div>
 
@@ -333,24 +224,27 @@ onMounted(async () => {
             正在加载日志内容...
           </NAlert>
 
-          <div v-else class="editor-preview-grid">
-            <NCard embedded class="rounded-2xl daily-log-panel">
-              <template #header>Markdown 编辑区</template>
-              <div class="daily-log-panel-body">
+          <div v-else class="editor-preview-area" :class="previewColClass">
+            <NCard v-if="isEditing" embedded class="content-card">
+              <template #header>
+                <span class="text-sm font-medium text-slate-500">编辑</span>
+              </template>
+              <div class="content-body">
                 <NInput
-                  class="daily-log-editor-input"
                   v-model:value="content"
                   type="textarea"
-                  :autosize="false"
+                  :autosize="{ minRows: 20, maxRows: 40 }"
                   placeholder="在这里写今天的日志，支持 Markdown。"
                   @update:value="dirty = true"
                 />
               </div>
             </NCard>
 
-            <NCard embedded class="rounded-2xl daily-log-panel">
-              <template #header>预览</template>
-              <div class="daily-log-panel-body">
+            <NCard embedded class="content-card">
+              <template #header>
+                <span class="text-sm font-medium text-slate-500">预览</span>
+              </template>
+              <div class="content-body">
                 <div class="markdown-preview" v-html="previewHtml" />
               </div>
             </NCard>
@@ -383,34 +277,29 @@ onMounted(async () => {
   padding-right: 4px;
 }
 
-.editor-preview-grid {
+.editor-preview-area {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  transition: grid-template-columns 0.2s;
 }
 
-.daily-log-panel {
-  min-height: 620px;
+.editor-preview-area.grid-cols-1 {
+  grid-template-columns: 1fr;
 }
 
-.daily-log-panel-body {
-  height: 560px;
+.editor-preview-area.grid-cols-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.content-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.content-body {
+  flex: 1;
   overflow-y: auto;
-}
-
-.daily-log-editor-input {
-  height: 100%;
-}
-
-.daily-log-editor-input :deep(.n-input-wrapper),
-.daily-log-editor-input :deep(.n-input__textarea),
-.daily-log-editor-input :deep(textarea) {
-  height: 100%;
-}
-
-.daily-log-editor-input :deep(textarea) {
-  min-height: 100%;
-  resize: none;
 }
 
 .markdown-preview {
