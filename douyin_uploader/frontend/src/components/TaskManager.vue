@@ -511,7 +511,7 @@ onBeforeUnmount(() => {
               </NButton>
             </NSpace>
           </template>
-          <div v-if="showPendingTasks" class="task-list-panel pending-list-panel">
+          <div v-show="showPendingTasks" class="task-list-panel pending-list-panel">
             <NEmpty v-if="!pendingTasks.length" description="当前没有待处理任务" />
             <div v-else class="task-list">
               <div v-for="task in pendingTasks" :key="task.task_id" class="task-item">
@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
               <NButton size="tiny" type="error" secondary :loading="deletingFailed" @click="confirmDeleteFilteredFailedTasks">删除</NButton>
             </NSpace>
           </template>
-          <div v-if="showFailedTasks" class="task-list-panel failed-list-panel">
+          <div v-show="showFailedTasks" class="task-list-panel failed-list-panel">
             <NEmpty v-if="!filteredFailedTasks.length" description="当前筛选下没有失败任务" />
             <div v-else class="task-list">
               <div v-for="task in filteredFailedTasks" :key="task.task_id" class="task-item task-item-error">
@@ -608,7 +608,7 @@ onBeforeUnmount(() => {
             </NButton>
           </NSpace>
         </template>
-        <div v-if="showProcessedTasks" class="task-list-panel processed-panel">
+        <div v-show="showProcessedTasks" class="task-list-panel processed-panel">
           <NEmpty v-if="!processedTasksList.length" description="暂无已完成任务记录" />
           <div v-else class="task-list processed-list">
             <div v-for="task in processedTasksList" :key="task.task_id" class="task-item">
@@ -747,7 +747,6 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1fr;
   gap: 16px;
-  align-items: stretch;
 }
 
 .completed-card {
@@ -773,7 +772,12 @@ onBeforeUnmount(() => {
 .pending-panel {
 }
 
+.pending-panel :deep(.n-card__content) {
+  padding: 0 !important;
+}
+
 .pending-list-panel {
+  height: 480px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -822,6 +826,7 @@ onBeforeUnmount(() => {
 }
 
 .failed-list-panel {
+  height: 480px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -855,6 +860,7 @@ onBeforeUnmount(() => {
 }
 
 .processed-panel {
+  max-height: 360px;
   overflow-y: auto;
   overflow-x: hidden;
 }
