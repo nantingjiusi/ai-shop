@@ -1602,11 +1602,43 @@ class ProductUploader:
 
             try:
                 highlight_overlay = browser.page.locator(".goods-publish-highlight-group")
-                if await highlight_overlay.count() > 0:
-                    self._emit_runtime_log("检测到引导高亮层，尝试移除...")
-                    await browser.page.evaluate("""
-                        document.querySelectorAll('.goods-publish-highlight-group').forEach(el => el.remove());
+                count = await highlight_overlay.count()
+                if count > 0:
+                    self._emit_runtime_log(f"检测到 {count} 个引导高亮层，正在选择性移除...")
+                    highlight_info = await browser.page.evaluate("""
+                        () => {
+                            const layers = document.querySelectorAll('.goods-publish-highlight-group');
+                            return Array.from(layers).map((el, idx) => {
+                                const text = el.innerText || el.textContent || '';
+                                const buttons = el.querySelectorAll('button');
+                                const buttonTexts = Array.from(buttons).map(b => b.innerText || b.textContent || '').filter(t => t);
+                                return {
+                                    index: idx + 1,
+                                    text: text.trim().substring(0, 100),
+                                    buttons: buttonTexts.slice(0, 3)
+                                };
+                            });
+                        }
                     """)
+                    for info in highlight_info:
+                        self._emit_runtime_log(f"  引导层{info['index']}: 文本={info['text'][:50]}... 按钮={info['buttons']}")
+                    await browser.page.evaluate("""
+                        () => {
+                            const layers = document.querySelectorAll('.goods-publish-highlight-group');
+                            const keywords = ['颜色分类', '尺码大小', '添加规格图'];
+                            layers.forEach(layer => {
+                                const text = (layer.innerText || layer.textContent || '').toLowerCase();
+                                const shouldRemove = keywords.some(k => text.includes(k.toLowerCase()));
+                                if (shouldRemove) {
+                                    layer.remove();
+                                }
+                            });
+                        }
+                    """)
+                    remaining = await browser.page.locator(".goods-publish-highlight-group").count()
+                    removed = count - remaining
+                    if removed > 0:
+                        self._emit_runtime_log(f"已移除 {removed} 个引导高亮层（颜色分类/尺码大小相关）")
                     await asyncio.sleep(0.3)
 
                 batch_btn = browser.page.get_by_role("button", name="批量设置")

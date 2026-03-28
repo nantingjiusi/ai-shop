@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from database import ProcessedTaskDAO, SizeChartSupplementDAO
+
 router = APIRouter(prefix="/api/product-supplement", tags=["product-supplement"])
 
 
@@ -19,6 +21,7 @@ async def get_failed_tasks_for_supplement():
 
     manager = get_task_queue()
     failed_tasks = manager.get_failed_tasks()
+    supplemented_ids = SizeChartSupplementDAO.get_supplemented_task_ids()
 
     normalized_tasks = []
     for task in failed_tasks:
@@ -26,6 +29,11 @@ async def get_failed_tasks_for_supplement():
         error = item.get("error", "")
         first_line = (error or "").strip().split("\n")[0] if error else "未知错误"
         item["category"] = first_line[:50] if len(first_line) > 50 else first_line
+
+        shop_name = item.get("shop_name", "")
+        sku = item.get("sku", "")
+        item["has_successful_sku"] = ProcessedTaskDAO.has_successful_sku(shop_name, sku) if shop_name and sku else False
+        item["is_supplemented"] = item["task_id"] in supplemented_ids
 
         json_path = item.get("json_path", "")
         if not json_path:
@@ -117,6 +125,8 @@ async def add_size_chart(request: AddSizeChartRequest):
 
             with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
+
+            SizeChartSupplementDAO.add_supplement(task_id, json_path, size_chart_str)
 
             results.append({
                 "task_id": task_id,

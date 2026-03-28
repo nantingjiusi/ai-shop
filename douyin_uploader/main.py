@@ -98,7 +98,6 @@ class ShopProfileRequest(BaseModel):
     shop_name: str
     extra_prompt: str = ""
     title_prompt: str = ""
-    require_menswear: bool = False
     required_keywords: List[str] = []
     attributes: List[Dict[str, Any]] = []
     remove_attribute_keys: List[str] = []
@@ -414,7 +413,6 @@ async def upsert_shop(profile: ShopProfileRequest):
     data = {
         "extra_prompt": profile.extra_prompt or "",
         "title_prompt": profile.title_prompt or profile.extra_prompt or "",
-        "require_menswear": bool(profile.require_menswear),
         "required_keywords": profile.required_keywords or [],
         "attributes": profile.attributes or [],
         "remove_attribute_keys": profile.remove_attribute_keys or [],
@@ -2390,6 +2388,18 @@ def select_file_gui():
     return file_path
 
 
+def select_image_gui():
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes('-topmost', True)
+    file_path = filedialog.askopenfilename(
+        filetypes=[("Image files", "*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp"), ("All files", "*.*")],
+        title="选择尺码图"
+    )
+    root.destroy()
+    return file_path
+
+
 def select_save_file_gui():
     root = tk.Tk()
     root.withdraw()
@@ -2491,6 +2501,21 @@ async def select_info_json():
     t.start()
     t.join()
     return {"file_path": result.get('file_path', '')}
+
+
+@app.get("/api/product-supplement/select-image")
+async def select_size_chart_image():
+    import threading
+    result = {}
+
+    def run():
+        result['file_path'] = select_image_gui()
+
+    t = threading.Thread(target=run)
+    t.start()
+    t.join()
+    return {"file_path": result.get('file_path', '')}
+
 
 task_queue_instance = None
 upload_worker_thread = None
@@ -2628,12 +2653,16 @@ def _build_failed_task_category(error: str) -> str:
 @app.get("/api/task-queue/failed-tasks")
 async def get_failed_tasks():
     """Get failed tasks list."""
+    from database import ProcessedTaskDAO
     manager = get_task_queue()
     failed_tasks = manager.get_failed_tasks()
     normalized_tasks = []
     for task in failed_tasks:
         item = dict(task)
         item["category"] = _build_failed_task_category(item.get("error", ""))
+        shop_name = item.get("shop_name", "")
+        sku = item.get("sku", "")
+        item["has_successful_sku"] = ProcessedTaskDAO.has_successful_sku(shop_name, sku) if shop_name and sku else False
         normalized_tasks.append(item)
     return {"success": True, "tasks": normalized_tasks}
 

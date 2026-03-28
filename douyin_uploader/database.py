@@ -252,6 +252,17 @@ class Database:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS size_chart_supplements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL,
+                json_path TEXT NOT NULL,
+                size_chart_path TEXT NOT NULL,
+                supplemented_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(task_id)
+            )
+        ''')
+
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
 
@@ -700,6 +711,17 @@ class ProcessedTaskDAO:
         """Return processed task count."""
         row = db.fetchone("SELECT COUNT(*) as count FROM processed_tasks")
         return row['count'] if row else 0
+
+    @staticmethod
+    def has_successful_sku(shop_name: str, sku: str) -> bool:
+        """Check if there's a successful task with the same shop_name and sku."""
+        if not shop_name or not sku:
+            return False
+        row = db.fetchone(
+            "SELECT 1 FROM processed_tasks WHERE shop_name = ? AND sku = ? LIMIT 1",
+            (shop_name, sku)
+        )
+        return row is not None
 
 
 # ============================================================================
@@ -1435,6 +1457,36 @@ class KnowledgeNoteDAO:
         new_pinned = 0 if note['is_pinned'] else 1
         db.execute("UPDATE knowledge_notes SET is_pinned = ? WHERE id = ?", (new_pinned, note_id))
         return KnowledgeNoteDAO.get(note_id)
+
+
+class SizeChartSupplementDAO:
+
+    @staticmethod
+    def add_supplement(task_id: str, json_path: str, size_chart_path: str):
+        db.execute('''
+            INSERT OR REPLACE INTO size_chart_supplements (task_id, json_path, size_chart_path, supplemented_at)
+            VALUES (?, ?, ?, ?)
+        ''', (task_id, json_path, size_chart_path, datetime.now().isoformat()))
+
+    @staticmethod
+    def is_supplemented(task_id: str) -> bool:
+        row = db.fetchone(
+            "SELECT 1 FROM size_chart_supplements WHERE task_id = ?",
+            (task_id,)
+        )
+        return row is not None
+
+    @staticmethod
+    def get_supplemented_task_ids() -> set:
+        rows = db.fetchall("SELECT task_id FROM size_chart_supplements")
+        return {row['task_id'] for row in rows}
+
+    @staticmethod
+    def get_supplement_info(task_id: str) -> Optional[Dict]:
+        return db.fetchone(
+            "SELECT * FROM size_chart_supplements WHERE task_id = ?",
+            (task_id,)
+        )
 
 
 # ============================================================================

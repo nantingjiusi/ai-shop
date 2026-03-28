@@ -18,7 +18,6 @@ const message = useMessage()
 const api = axios.create({ baseURL: '/api' })
 
 const sizeChartPath = ref('')
-const sizeChartPreview = ref('')
 const failedTasks = ref([])
 const selectedTaskIds = ref([])
 const loading = ref(false)
@@ -26,7 +25,7 @@ const submitting = ref(false)
 const loaded = ref(false)
 const categoryFilter = ref('all')
 
-const hasSizeChart = computed(() => !!sizeChartPath.value && !!sizeChartPreview.value)
+const hasSizeChart = computed(() => !!sizeChartPath.value)
 
 const canSubmit = computed(() => hasSizeChart.value && selectedTaskIds.value.length > 0)
 
@@ -50,12 +49,15 @@ const filteredTasks = computed(() => {
 })
 
 function toggleTaskSelection(task, checked) {
+  if (task.is_supplemented) {
+    return
+  }
   if (checked) {
     selectedTaskIds.value.push(task.task_id)
     const taskSku = task.sku
     if (taskSku) {
       failedTasks.value.forEach(t => {
-        if (t.sku === taskSku && !selectedTaskIds.value.includes(t.task_id)) {
+        if (t.sku === taskSku && !t.is_supplemented && !selectedTaskIds.value.includes(t.task_id)) {
           selectedTaskIds.value.push(t.task_id)
         }
       })
@@ -75,15 +77,10 @@ function toggleTaskSelection(task, checked) {
 
 async function selectSizeChart() {
   try {
-    const res = await api.get('/select-info-json')
+    const res = await api.get('/product-supplement/select-image')
     if (res.data?.file_path) {
       const filePath = res.data.file_path
-      if (!filePath.toLowerCase().match(/\.(png|jpg|jpeg|gif|bmp|webp)$/)) {
-        message.warning('请选择图片文件（PNG/JPG/GIF/BMP/WEBP）')
-        return
-      }
       sizeChartPath.value = filePath
-      sizeChartPreview.value = `file://${filePath.replace(/\\/g, '/')}`
       message.success('已选择尺码图')
     }
   } catch (error) {
@@ -186,8 +183,24 @@ onMounted(() => {
 
             <NSpace class="mt-4">
               <NButton @click="selectSizeChart">选择尺码图</NButton>
-              <NButton v-if="hasSizeChart" @click="sizeChartPath = ''; sizeChartPreview = ''">
+              <NButton v-if="hasSizeChart" @click="sizeChartPath = ''">
                 清除选择
+              </NButton>
+            </NSpace>
+
+            <NSpace v-if="canSubmit" vertical :size="12" class="mt-6 pt-6 border-t border-slate-200">
+              <div class="text-sm text-slate-600">
+                已选择 <strong>{{ selectedTaskIds.length }}</strong> 个任务
+              </div>
+              <div class="text-sm text-slate-500">
+                尺码图：<span class="break-all">{{ sizeChartPath }}</span>
+              </div>
+              <NButton
+                type="primary"
+                :loading="submitting"
+                @click="submitSupplement"
+              >
+                确认补充
               </NButton>
             </NSpace>
           </div>
@@ -238,6 +251,7 @@ onMounted(() => {
                   <NCheckbox
                     :value="task.task_id"
                     :checked="selectedTaskIds.includes(task.task_id)"
+                    :disabled="task.is_supplemented"
                     @update:checked="(checked) => toggleTaskSelection(task, checked)"
                   />
                   <div class="flex-1 min-w-0">
@@ -245,6 +259,8 @@ onMounted(() => {
                     <div class="text-sm text-slate-500 mt-1">{{ getTaskSecondaryText(task) }}</div>
                     <div class="text-xs text-slate-400 mt-1">
                       详情图：{{ task.detail_count || 0 }} 张
+                      <span v-if="task.has_successful_sku" class="ml-2 text-teal-600 font-medium">[同SKU已成功]</span>
+                      <span v-if="task.is_supplemented" class="ml-2 text-blue-600 font-medium">[已补充尺码图]</span>
                     </div>
                     <div v-if="task.category" class="text-xs text-red-500 mt-1">
                       {{ task.category }}
@@ -261,32 +277,6 @@ onMounted(() => {
         </NCard>
       </NGi>
     </NGrid>
-
-    <NCard v-if="canSubmit" :bordered="false" size="large" class="rounded-3xl shadow-sm">
-      <template #header>
-        <div class="text-lg font-semibold text-slate-900">确认补充</div>
-      </template>
-
-      <NThing description="确认后，选中的任务将把尺码图添加到详情图数组的第一位。">
-        <template #header-extra>
-          <NSpace>
-            <NButton @click="selectSizeChart">重新选择尺码图</NButton>
-            <NButton
-              type="primary"
-              :loading="submitting"
-              @click="submitSupplement"
-            >
-              确认补充到 {{ selectedTaskIds.length }} 个任务
-            </NButton>
-          </NSpace>
-        </template>
-      </NThing>
-
-      <div class="mt-4 text-sm text-slate-500">
-        <p>尺码图路径：{{ sizeChartPath }}</p>
-        <p class="mt-1">将添加到 {{ selectedTaskIds.length }} 个任务的详情图数组第一位</p>
-      </div>
-    </NCard>
   </div>
 </template>
 

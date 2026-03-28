@@ -45,7 +45,6 @@ function createEmptyForm() {
     shop_name: '',
     extra_prompt: '',
     title_prompt: '',
-    require_menswear: false,
     required_keywords_text: '',
     attributes: [],
     remove_attribute_keys_text: '',
@@ -101,7 +100,6 @@ const shopRows = computed(() =>
     shop_id: value.shop_id || key,
     shop_name: value.shop_name || key,
     required_keywords: formatCommaText(value.required_keywords || []),
-    require_menswear: value.require_menswear ? '是' : '否',
     attributes_count: Array.isArray(value.attributes) ? value.attributes.length : 0,
     mappings_count: Array.isArray(value.attribute_key_mappings) ? value.attribute_key_mappings.length : 0,
     title_sources_count: Array.isArray(value.title_source_configs) ? value.title_source_configs.filter((item) => item.enabled).length : 0,
@@ -125,7 +123,6 @@ const tableColumns = [
   { title: '店铺名称', key: 'shop_name', ellipsis: { tooltip: true } },
   { title: '店铺 ID', key: 'shop_id', width: 140, ellipsis: { tooltip: true } },
   { title: '必含关键词', key: 'required_keywords', minWidth: 180, ellipsis: { tooltip: true } },
-  { title: '男装限定', key: 'require_menswear', width: 80 },
   { title: '属性数量', key: 'attributes_count', width: 90, render: (row) => `${row.attributes_count} 条` },
   { title: '映射数量', key: 'mappings_count', width: 90, render: (row) => `${row.mappings_count} 条` },
   { title: '标题源', key: 'title_sources_count', width: 90, render: (row) => `${row.title_sources_count} 个` },
@@ -199,7 +196,6 @@ function selectShop(name) {
     shop_name: shop.shop_name || name,
     extra_prompt: shop.extra_prompt || '',
     title_prompt: shop.title_prompt || shop.extra_prompt || '',
-    require_menswear: !!shop.require_menswear,
     required_keywords_text: formatCommaText(shop.required_keywords || []),
     attributes: Array.isArray(shop.attributes) ? shop.attributes.map((item) => ({ key: item.key || '', value: item.value || '' })) : [],
     remove_attribute_keys_text: formatCommaText(shop.remove_attribute_keys || []),
@@ -223,7 +219,6 @@ async function saveShop() {
       shop_name: form.value.shop_name.trim(),
       extra_prompt: form.value.extra_prompt || '',
       title_prompt: form.value.title_prompt || '',
-      require_menswear: !!form.value.require_menswear,
       required_keywords: parseCommaText(form.value.required_keywords_text),
       attributes: cleanAttributes(form.value.attributes),
       remove_attribute_keys: parseCommaText(form.value.remove_attribute_keys_text),
@@ -328,7 +323,6 @@ onMounted(loadShops)
               <div class="shop-item__title">{{ row.shop_name }}</div>
               <div class="shop-item__meta">店铺 ID：{{ row.shop_id }}</div>
               <div class="shop-item__meta">必含关键词：{{ row.required_keywords || '未设置' }}</div>
-              <div class="shop-item__meta">男装限定：{{ row.require_menswear }}</div>
               <div class="shop-item__meta">属性数量：{{ row.attributes_count }} 条</div>
               <div class="shop-item__meta">映射数量：{{ row.mappings_count }} 条</div>
               <div class="shop-item__meta">标题来源：{{ row.title_sources_count }} 个</div>
@@ -355,7 +349,6 @@ onMounted(loadShops)
         <NFormItem label="店铺名称"><NInput v-model:value="form.shop_name" placeholder="请输入店铺名称" /></NFormItem>
         <NFormItem label="店铺 ID（可选）"><NInput v-model:value="form.shop_id" placeholder="不填时默认使用店铺名称" /></NFormItem>
         <NFormItem label="商品标题必含关键词"><NInput v-model:value="form.required_keywords_text" placeholder="多个关键词用逗号分隔" /></NFormItem>
-        <NFormItem label="是否强制男装"><NCheckbox v-model:checked="form.require_menswear">是</NCheckbox></NFormItem>
         <NFormItem label="额外提示词"><NInput v-model:value="form.extra_prompt" placeholder="用于标题生成的补充要求" /></NFormItem>
         <NFormItem label="标题生成提示词"><NInput v-model:value="form.title_prompt" type="textarea" :autosize="{ minRows: 4, maxRows: 8 }" /></NFormItem>
 

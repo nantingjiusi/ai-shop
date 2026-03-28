@@ -516,6 +516,7 @@ onBeforeUnmount(() => {
                 <div class="task-meta">任务ID：{{ task.task_id }}</div>
                 <div class="task-meta">失败时间：{{ formatTime(task.completed_at || task.created_at) }}</div>
                 <div class="task-error">{{ task.error || '未记录错误原因' }}</div>
+                <div v-if="task.has_successful_sku" class="task-meta text-teal-600">[同SKU已成功]</div>
                 <div class="task-actions">
                   <NButton size="tiny" tertiary type="primary" @click="retryTask(task.task_id)">重试</NButton>
                   <NButton size="tiny" tertiary type="error" @click="confirmRemoveTask(task.task_id, '这条失败任务')">删除</NButton>

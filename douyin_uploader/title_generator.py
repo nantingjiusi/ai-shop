@@ -226,8 +226,6 @@ class DoubanTitleGenerator:
     def _get_shop_prompt_config(self, shop_name: str, shop_id: str = "") -> Tuple[str, List[str], str, List[Dict[str, Any]]]:
         global_extra_prompt = config_manager.get("douban.extra_prompt", "") or ""
         required_keywords = config_manager.get("douban.required_keywords", []) or []
-        if config_manager.get("douban.require_menswear", False):
-            required_keywords = ["男装"] + [item for item in required_keywords if item != "男装"]
 
         title_prompt = ""
         title_source_configs = self._normalize_title_source_configs([])
@@ -239,8 +237,6 @@ class DoubanTitleGenerator:
             if isinstance(profile, dict) and profile:
                 title_prompt = (profile.get("title_prompt") or profile.get("extra_prompt") or "").strip()
                 shop_keywords = profile.get("required_keywords", []) or []
-                if profile.get("require_menswear"):
-                    shop_keywords = ["男装"] + [item for item in shop_keywords if item != "男装"]
                 for keyword in shop_keywords:
                     if keyword and keyword not in required_keywords:
                         required_keywords.append(keyword)
