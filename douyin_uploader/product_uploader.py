@@ -746,6 +746,14 @@ class ProductUploader:
         self._emit_runtime_log(f"\n[8] 发布商品...")
         await self.wait_for_user("准备发布商品")
         submit_result = await self._submit_product(browser)
+
+        # 发布成功，删除标题缓存
+        json_path = product.get('json_path', '')
+        if json_path:
+            from database import TitleCacheDAO
+            TitleCacheDAO.delete_title(json_path)
+            self._emit_runtime_log(f"发布成功，已删除标题缓存: {json_path}")
+
         return {
             "success": True,
             "douyin_title": product.get("douyin_title", ""),
@@ -793,17 +801,33 @@ class ProductUploader:
             raise  # 重新抛出异常，让上层重试
         
         await self.wait_for_user("主图上传完成")
+
     async def _fill_title_with_cache(self, browser: DouyinBrowser, product: Dict, cached_title: str = None) -> str:
         """填写标题，支持缓存，返回实际使用的标题"""
+        json_path = product.get('json_path', '')
         ocr_texts = get_ocr_texts_from_json(product)
         self._emit_runtime_log(f"从JSON中提取了 {len(ocr_texts)} 条标题来源文本")
-        
-        # 如果有缓存的标题，直接使用
-        if cached_title:
-            self._emit_runtime_log(f"使用缓存的标题: {cached_title}")
+
+        title = None
+        title_source = ""
+
+        # 优先从数据库缓存读取
+        if not title and json_path:
+            from database import TitleCacheDAO
+            db_cached = TitleCacheDAO.get_title(json_path)
+            if db_cached:
+                title = db_cached
+                title_source = "数据库缓存"
+                self._emit_runtime_log(f"使用数据库缓存的标题: {title}")
+
+        # 其次使用内存缓存（当前任务内）
+        if not title and cached_title:
             title = cached_title
-        else:
-            # 否则生成新标题
+            title_source = "内存缓存"
+            self._emit_runtime_log(f"使用内存缓存的标题: {title}")
+
+        # 如果都没有，向豆包请求新标题
+        if not title:
             try:
                 douban_config = self.title_generator.get_runtime_config_summary()
                 self._emit_runtime_log(
@@ -812,12 +836,21 @@ class ProductUploader:
                     f"client={douban_config.get('has_client') or 'no'}"
                 )
                 title = self.title_generator.generate_title(ocr_texts, product)
+                title_source = "豆包API"
+                self._emit_runtime_log(f"通过豆包API生成标题: {title}")
+
+                # 成功后缓存到数据库
+                if json_path and title:
+                    from database import TitleCacheDAO
+                    TitleCacheDAO.set_title(json_path, title)
+                    self._emit_runtime_log(f"标题已缓存到数据库: {title[:30]}...")
+
             except DoubanAPIError as e:
                 raise Exception(f"标题生成失败: {e}")
-        
+
         title = title[:60]
-        
-        self._emit_runtime_log(f"生成的标题: {title}")
+
+        self._emit_runtime_log(f"[{title_source}] 最终标题: {title}")
         try:
             candidates = [
                 browser.page.get_by_role("textbox", name="请输入1-60个字符（1-30个汉字）").first,
@@ -1100,6 +1133,11 @@ class ProductUploader:
 
             if failed_attrs:
                 self._emit_runtime_log(f"⚠️ 属性选择失败列表: {failed_attrs}")
+                fast_fail_threshold = int(config_manager.get('upload.fast_fail_attr_threshold', 3))
+                if len(failed_attrs) >= fast_fail_threshold:
+                    error_msg = f"属性选择失败过多（{len(failed_attrs)}个），快速失败"
+                    self._emit_runtime_log(f"❌ {error_msg}")
+                    raise Exception(error_msg)
             sku = dom.get('sku', '')
             if sku:
                 try:
@@ -1174,71 +1212,11 @@ class ProductUploader:
                 self._emit_runtime_log(f"上传主图视频失败: {e}")
         except Exception as e:
             self._emit_runtime_log(f"属性填写错误: {e}")
+            if "快速失败" in str(e):
+                raise
 
         await self.wait_for_user("属性填写完成")
 
-    async def _fill_title_with_cache(self, browser: DouyinBrowser, product: Dict, cached_title: str = None) -> str:
-        """填写标题，支持缓存，返回实际使用的标题"""
-        ocr_texts = get_ocr_texts_from_json(product)
-        self._emit_runtime_log(f"从JSON中提取了 {len(ocr_texts)} 条标题来源文本")
-        
-        # 如果有缓存的标题，直接使用
-        if cached_title:
-            self._emit_runtime_log(f"使用缓存的标题: {cached_title}")
-            title = cached_title
-        else:
-            # 否则生成新标题
-            try:
-                douban_config = self.title_generator.get_runtime_config_summary()
-                self._emit_runtime_log(
-                    f"当前豆包配置: model={douban_config.get('model') or '-'}, "
-                    f"api_key={douban_config.get('api_key') or '-'}, "
-                    f"client={douban_config.get('has_client') or 'no'}"
-                )
-                title = self.title_generator.generate_title(ocr_texts, product)
-            except DoubanAPIError as e:
-                raise Exception(f"标题生成失败: {e}")
-        
-        title = title[:60]
-        
-        self._emit_runtime_log(f"生成的标题: {title}")
-        try:
-            candidates = [
-                browser.page.get_by_role("textbox", name="请输入1-60个字符（1-30个汉字）").first,
-                browser.page.get_by_role("textbox", name="请输入1-60个字符（1-30个汉字）").first,
-                browser.page.get_by_placeholder("请输入1-60个字符（1-30个汉字）").first,
-                browser.page.get_by_placeholder("请输入1-60个字符（1-30个汉字）").first,
-                browser.page.locator('textarea[placeholder*="请输入"]').first,
-                browser.page.locator('input[placeholder*="请输入"]').first,
-                browser.page.locator('textarea[maxlength="60"]').first,
-                browser.page.locator('input[maxlength="60"]').first,
-            ]
-
-            title_input = None
-            for c in candidates:
-                if await c.count() > 0:
-                    title_input = c
-                    break
-
-            if not title_input:
-                raise Exception("未找到标题输入框")
-
-            await title_input.fill(title)
-            actual_title = await title_input.input_value()
-            self._emit_runtime_log(f"<<< 已填写: 标题 -> {actual_title}")
-            await asyncio.sleep(0.5)
-
-            await browser.page.keyboard.press("Tab")
-            self._emit_runtime_log("标题输入框已失去焦点，等待系统响应...")
-            await asyncio.sleep(3)
-
-            self._emit_runtime_log("标题处理完成，准备点击下一步")
-        except Exception as e:
-            self._emit_runtime_log(f"标题填写错误: {e}")
-            raise  # 重新抛出异常，让上层重试
-        
-        await self.wait_for_user("标题填写完成")
-        return title  # 返回使用的标题，用于缓存
     async def _select_category(self, browser: DouyinBrowser, product: Dict):
         try:
             self._emit_runtime_log("点击下一步按钮...")

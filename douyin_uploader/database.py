@@ -263,6 +263,16 @@ class Database:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS title_cache (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                json_path TEXT NOT NULL,
+                title TEXT NOT NULL,
+                cached_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(json_path)
+            )
+        ''')
+
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
 
@@ -1487,6 +1497,36 @@ class SizeChartSupplementDAO:
             "SELECT * FROM size_chart_supplements WHERE task_id = ?",
             (task_id,)
         )
+
+
+class TitleCacheDAO:
+
+    @staticmethod
+    def set_title(json_path: str, title: str):
+        db.execute('''
+            INSERT OR REPLACE INTO title_cache (json_path, title, cached_at)
+            VALUES (?, ?, ?)
+        ''', (json_path, title, datetime.now().isoformat()))
+
+    @staticmethod
+    def get_title(json_path: str) -> Optional[str]:
+        row = db.fetchone(
+            "SELECT title FROM title_cache WHERE json_path = ?",
+            (json_path,)
+        )
+        return row['title'] if row else None
+
+    @staticmethod
+    def has_title(json_path: str) -> bool:
+        return TitleCacheDAO.get_title(json_path) is not None
+
+    @staticmethod
+    def delete_title(json_path: str):
+        db.execute("DELETE FROM title_cache WHERE json_path = ?", (json_path,))
+
+    @staticmethod
+    def get_all_cached_titles() -> List[Dict]:
+        return db.fetchall("SELECT * FROM title_cache ORDER BY cached_at DESC")
 
 
 # ============================================================================

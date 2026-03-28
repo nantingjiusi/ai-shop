@@ -54,6 +54,7 @@ const detailUploadWaitMs = ref(10000)
 const autoPublishWaitMs = ref(10000)
 const closeBrowserDelayMs = ref(10000)
 const attributeDelayMs = ref(1000)
+const fastFailAttrThreshold = ref(3)
 const pageLoadWaitMs = ref(5000)
 const keepBrowserOpenAfterPublish = ref(false)
 const keepBrowserOpenOnFailure = ref(true)
@@ -140,6 +141,7 @@ async function loadConfig() {
   autoPublishWaitMs.value = upload.auto_publish_wait_ms ?? 10000
   closeBrowserDelayMs.value = upload.close_browser_delay_ms ?? upload.post_publish_wait_ms ?? 10000
   attributeDelayMs.value = upload.attribute_delay_ms ?? 1000
+  fastFailAttrThreshold.value = upload.fast_fail_attr_threshold ?? 3
   pageLoadWaitMs.value = upload.page_load_wait_ms ?? 5000
   keepBrowserOpenAfterPublish.value = upload.keep_browser_open_after_publish ?? false
   keepBrowserOpenOnFailure.value = upload.keep_browser_open_on_failure ?? true
@@ -331,6 +333,7 @@ async function saveUploadConfig() {
     await store.updateConfig('upload.close_browser_delay_ms', parseInt(closeBrowserDelayMs.value, 10))
     await store.updateConfig('upload.post_publish_wait_ms', parseInt(closeBrowserDelayMs.value, 10))
     await store.updateConfig('upload.attribute_delay_ms', parseInt(attributeDelayMs.value, 10))
+    await store.updateConfig('upload.fast_fail_attr_threshold', parseInt(fastFailAttrThreshold.value, 10))
     await store.updateConfig('upload.page_load_wait_ms', parseInt(pageLoadWaitMs.value, 10))
     await store.updateConfig('upload.keep_browser_open_after_publish', keepBrowserOpenAfterPublish.value)
     await store.updateConfig('upload.keep_browser_open_on_failure', keepBrowserOpenOnFailure.value)
@@ -688,6 +691,11 @@ onMounted(async () => {
           <NGridItem :span="24" :m-span="12">
             <NFormItem label="属性选择延迟 (ms)" size="small">
               <NInputNumber v-model:value="attributeDelayMs" :min="100" :max="5000" :step="100" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="属性快速失败阈值" size="small">
+              <NInputNumber v-model:value="fastFailAttrThreshold" :min="1" :max="10" :step="1" class="full-width" />
             </NFormItem>
           </NGridItem>
           <NGridItem :span="24" :m-span="12">
