@@ -567,6 +567,7 @@ onBeforeUnmount(() => {
                 placeholder="按货号筛选"
                 clearable
                 style="width: 120px;"
+                class="failed-sku-input"
               />
               <NTag size="small" type="error">{{ filteredFailedTasks.length }} 条</NTag>
               <NButton size="tiny" tertiary :loading="loadingFailed" @click="loadFailedTasks">刷新</NButton>
@@ -832,13 +833,12 @@ onBeforeUnmount(() => {
 }
 
 .failed-category-select {
-  --n-height: 20px !important;
 }
 
 .failed-category-select :deep(.n-base-selection) {
   padding: 0 6px !important;
-  line-height: 18px !important;
-  min-height: 18px !important;
+  line-height: 22px !important;
+  min-height: 24px !important;
 }
 
 .failed-category-select :deep(.n-base-selection .n-base-loading) {
@@ -847,11 +847,19 @@ onBeforeUnmount(() => {
 }
 
 .failed-category-select :deep(.n-base-selection .n-base-select-placeholder) {
-  line-height: 18px !important;
+  line-height: 22px !important;
 }
 
 .failed-category-select :deep(.n-base-select .n-base-select-peer) {
-  height: 20px !important;
+  height: 24px !important;
+}
+
+.failed-sku-input {
+  --n-height: 24px !important;
+}
+
+.failed-sku-input :deep(.n-input__input-el) {
+  height: 22px !important;
 }
 
 .failed-panel :deep(.n-card-header__extra) {
