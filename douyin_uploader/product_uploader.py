@@ -484,42 +484,29 @@ class ProductUploader:
                     options = await dropdown.locator('.ecom-g-select-item').all()
                     self._emit_runtime_log(f"  找到 {len(options)} 个下拉选项")
 
-                    selected = False
-                    option_pairs = []
+                    no_data_texts = ["暂无数据", "没有找到", "no data"]
+                    has_valid_options = False
                     for option in options:
-                        option_text = await option.text_content()
-                        option_text = option_text.strip() if option_text else ""
-                        self._emit_runtime_log(f"    选项: {option_text}")
-                        option_pairs.append((option_text, option))
-
-                    best_option_text = self._pick_best_fabric_option(normalized_name, [text for text, _ in option_pairs])
-                    if best_option_text:
-                        for option_text, option in option_pairs:
-                            if option_text == best_option_text:
-                                await option.click()
-                                selected = True
-                                await asyncio.sleep(0.3)
-                                if self._fabric_compare_text(best_option_text) == self._fabric_compare_text(normalized_name):
-                                    self._emit_runtime_log(f"<<< 已选择: 面料 -> {best_option_text}（完整匹配）")
-                                else:
-                                    self._emit_runtime_log(f"<<< 已选择: 面料 -> {best_option_text}（最近匹配）")
-                                break
-
-                    if not selected:
-                        self._emit_runtime_log("  未找到匹配项，尝试添加新材质...")
                         try:
-                            # 先关闭当前下拉框
+                            is_visible = await option.is_visible()
+                            if is_visible:
+                                has_valid_options = True
+                                break
+                        except Exception:
+                            continue
+
+                    if not has_valid_options:
+                        self._emit_runtime_log("  下拉框中无可见选项（显示暂无数据），尝试添加新材质...")
+                        selected = False
+                        try:
                             await browser.page.keyboard.press("Escape")
                             await asyncio.sleep(0.3)
-                            
-                            # 点击"添加材质"按钮
                             add_btn = fabric_block.locator("button:has-text('添加材质')").first
                             if await add_btn.count() > 0:
                                 await add_btn.click()
                                 self._emit_runtime_log("  已点击'添加材质'按钮")
                                 await asyncio.sleep(0.5)
-                            
-                            # 重新获取选择框并点击，打开下拉框
+
                             select_inputs = fabric_rows.locator("input[type=\"search\"][id^=\"rc_select_\"]")
                             area_count = await select_inputs.count()
                             if area_count > i:
@@ -527,15 +514,13 @@ class ProductUploader:
                                 await fabric_selector.click()
                                 self._emit_runtime_log(f"  已点击选择框 {i+1}")
                                 await asyncio.sleep(0.5)
-                            
-                            # 等待下拉框出现
+
                             dropdown = browser.page.locator('.ecom-g-select-dropdown')
                             for _ in range(5):
                                 if await dropdown.count() > 0:
                                     break
                                 await asyncio.sleep(0.3)
-                            
-                            # 在下拉框中点击当前可见的"新建属性值"，避免点到隐藏副本
+
                             if await dropdown.count() > 0:
                                 new_value_btns = dropdown.get_by_text("新建属性值")
                                 if await new_value_btns.count() > 0:
@@ -552,11 +537,89 @@ class ProductUploader:
                                         raise Exception("未找到可见的新建属性值按钮")
                                     await visible_new_value_btn.scroll_into_view_if_needed()
                                     await visible_new_value_btn.click(timeout=2000)
-                                    self._emit_runtime_log("  已点击'新建属性值'（第一次）")
+                                    self._emit_runtime_log("  已点击'新建属性值'")
+                                    await asyncio.sleep(0.5)
+
+                                    new_value_input = browser.page.get_by_role("textbox", name="请输入属性值").first
+                                    if await new_value_input.count() > 0:
+                                        await new_value_input.click()
+                                        await asyncio.sleep(0.3)
+                                        await new_value_input.fill(normalized_name)
+                                        self._emit_runtime_log(f"  已输入新材质: {normalized_name}")
+                                        await asyncio.sleep(0.3)
+                                        confirm_btn = dropdown.locator(".styles_popupFooter___YHY9 .styles_addSKUNameEdit__Tt6Q6 > span > .icon").first
+                                        if await confirm_btn.count() > 0:
+                                            await confirm_btn.click()
+                                            self._emit_runtime_log("  已点击确认按钮")
+                                            await asyncio.sleep(0.5)
+                                            selected = True
+                                        else:
+                                            await browser.page.keyboard.press("Enter")
+                                            await asyncio.sleep(0.3)
+                                            selected = True
+                                    else:
+                                        self._emit_runtime_log("  未找到属性值输入框")
+                                else:
+                                    self._emit_runtime_log("  在下拉框中未找到'新建属性值'按钮")
+                            else:
+                                self._emit_runtime_log("  下拉框未出现")
+                        except Exception as add_err:
+                            self._emit_runtime_log(f"  添加新材质失败: {add_err}")
+                    else:
+                        selected = False
+                        option_pairs = []
+                        for option in options:
+                            option_text = await option.text_content()
+                            option_text = option_text.strip() if option_text else ""
+                            try:
+                                if await option.is_visible():
+                                    self._emit_runtime_log(f"    选项(可见): {option_text}")
+                                    option_pairs.append((option_text, option))
+                            except Exception:
+                                continue
+
+                        best_option_text = self._pick_best_fabric_option(normalized_name, [text for text, _ in option_pairs])
+                        if best_option_text:
+                            for option_text, option in option_pairs:
+                                if option_text == best_option_text:
+                                    await option.click()
+                                    selected = True
                                     await asyncio.sleep(0.3)
-                                    # 再点一次（有些弹窗需要二次进入输入状态）
-                                    try:
-                                        new_value_btns = dropdown.get_by_text("新建属性值")
+                                    if self._fabric_compare_text(best_option_text) == self._fabric_compare_text(normalized_name):
+                                        self._emit_runtime_log(f"<<< 已选择: 面料 -> {best_option_text}（完整匹配）")
+                                    else:
+                                        self._emit_runtime_log(f"<<< 已选择: 面料 -> {best_option_text}（最近匹配）")
+                                    break
+
+                        if not selected:
+                            self._emit_runtime_log("  未找到匹配项，尝试添加新材质...")
+                            try:
+                                await browser.page.keyboard.press("Escape")
+                                await asyncio.sleep(0.3)
+
+                                add_btn = fabric_block.locator("button:has-text('添加材质')").first
+                                if await add_btn.count() > 0:
+                                    await add_btn.click()
+                                    self._emit_runtime_log("  已点击'添加材质'按钮")
+                                    await asyncio.sleep(0.5)
+
+                                select_inputs = fabric_rows.locator("input[type=\"search\"][id^=\"rc_select_\"]")
+                                area_count = await select_inputs.count()
+                                if area_count > i:
+                                    fabric_selector = select_inputs.nth(i)
+                                    await fabric_selector.click()
+                                    self._emit_runtime_log(f"  已点击选择框 {i+1}")
+                                    await asyncio.sleep(0.5)
+
+                                dropdown = browser.page.locator('.ecom-g-select-dropdown')
+                                for _ in range(5):
+                                    if await dropdown.count() > 0:
+                                        break
+                                    await asyncio.sleep(0.3)
+
+                                if await dropdown.count() > 0:
+                                    new_value_btns = dropdown.get_by_text("新建属性值")
+                                    if await new_value_btns.count() > 0:
                                         visible_new_value_btn = None
                                         for btn_idx in range(await new_value_btns.count() - 1, -1, -1):
                                             candidate = new_value_btns.nth(btn_idx)
@@ -570,41 +633,54 @@ class ProductUploader:
                                             raise Exception("未找到可见的新建属性值按钮")
                                         await visible_new_value_btn.scroll_into_view_if_needed()
                                         await visible_new_value_btn.click(timeout=2000)
-                                        self._emit_runtime_log("  已点击'新建属性值'（第二次）")
-                                        await asyncio.sleep(0.5)
-                                    except Exception as click_err:
-                                        self._emit_runtime_log(f"  第二次点击新建属性值失败，继续输入: {click_err}")
-                                    await asyncio.sleep(0.5)
-                                    
-                                    # 点击输入框并输入属性值
-                                    new_value_input = browser.page.get_by_role("textbox", name="请输入属性值").first
-                                    if await new_value_input.count() > 0:
-                                        await new_value_input.click()
+                                        self._emit_runtime_log("  已点击'新建属性值'（第一次）")
                                         await asyncio.sleep(0.3)
-                                        await new_value_input.fill(normalized_name)
-                                        self._emit_runtime_log(f"  已输入新材质: {normalized_name}")
-                                        await asyncio.sleep(0.3)
-                                        
-                                        # 点击小勾确认按钮
-                                        confirm_btn = dropdown.locator(".styles_popupFooter___YHY9 .styles_addSKUNameEdit__Tt6Q6 > span > .icon").first
-                                        if await confirm_btn.count() > 0:
-                                            await confirm_btn.click()
-                                            self._emit_runtime_log("  已点击确认按钮（小勾）")
+                                        try:
+                                            new_value_btns = dropdown.get_by_text("新建属性值")
+                                            visible_new_value_btn = None
+                                            for btn_idx in range(await new_value_btns.count() - 1, -1, -1):
+                                                candidate = new_value_btns.nth(btn_idx)
+                                                try:
+                                                    if await candidate.is_visible():
+                                                        visible_new_value_btn = candidate
+                                                        break
+                                                except Exception:
+                                                    continue
+                                            if visible_new_value_btn is None:
+                                                raise Exception("未找到可见的新建属性值按钮")
+                                            await visible_new_value_btn.scroll_into_view_if_needed()
+                                            await visible_new_value_btn.click(timeout=2000)
+                                            self._emit_runtime_log("  已点击'新建属性值'（第二次）")
                                             await asyncio.sleep(0.5)
-                                            selected = True
-                                        else:
-                                            # 备用：尝试按 Enter 确认
-                                            await browser.page.keyboard.press("Enter")
+                                        except Exception as click_err:
+                                            self._emit_runtime_log(f"  第二次点击新建属性值失败，继续输入: {click_err}")
+                                        await asyncio.sleep(0.5)
+
+                                        new_value_input = browser.page.get_by_role("textbox", name="请输入属性值").first
+                                        if await new_value_input.count() > 0:
+                                            await new_value_input.click()
                                             await asyncio.sleep(0.3)
-                                            selected = True
+                                            await new_value_input.fill(normalized_name)
+                                            self._emit_runtime_log(f"  已输入新材质: {normalized_name}")
+                                            await asyncio.sleep(0.3)
+                                            confirm_btn = dropdown.locator(".styles_popupFooter___YHY9 .styles_addSKUNameEdit__Tt6Q6 > span > .icon").first
+                                            if await confirm_btn.count() > 0:
+                                                await confirm_btn.click()
+                                                self._emit_runtime_log("  已点击确认按钮（小勾）")
+                                                await asyncio.sleep(0.5)
+                                                selected = True
+                                            else:
+                                                await browser.page.keyboard.press("Enter")
+                                                await asyncio.sleep(0.3)
+                                                selected = True
+                                        else:
+                                            self._emit_runtime_log("  未找到属性值输入框")
                                     else:
-                                        self._emit_runtime_log("  未找到属性值输入框")
+                                        self._emit_runtime_log("  在下拉框中未找到'新建属性值'按钮")
                                 else:
-                                    self._emit_runtime_log("  在下拉框中未找到'新建属性值'按钮")
-                            else:
-                                self._emit_runtime_log("  下拉框未出现")
-                        except Exception as add_err:
-                            self._emit_runtime_log(f"  添加新材质失败: {add_err}")
+                                    self._emit_runtime_log("  下拉框未出现")
+                            except Exception as add_err:
+                                self._emit_runtime_log(f"  添加新材质失败: {add_err}")
                 else:
                     self._emit_runtime_log("  下拉框未出现，按Enter确认")
                     await browser.page.keyboard.press("Enter")
