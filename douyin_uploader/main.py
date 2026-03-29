@@ -947,6 +947,106 @@ async def get_product_detail(json_path: str):
         return {"success": False, "message": str(e)}
 
 
+@app.get("/api/products/images")
+async def get_product_images(folder_path: str = ""):
+    if not folder_path:
+        return {"success": False, "message": "folder_path required"}
+    try:
+        from pathlib import Path
+        target_path = _resolve_safe_path(folder_path, should_exist=True, enforce_allowed_dirs=False)
+        if target_path.is_file():
+            target_path = target_path.parent
+
+        main_dir = target_path / "main"
+        image_extensions = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'}
+        images = []
+        if main_dir.exists() and main_dir.is_dir():
+            for file in sorted(main_dir.iterdir()):
+                if file.is_file() and file.suffix.lower() in image_extensions:
+                    images.append(f"/api/products/image-proxy?path={file.as_posix()}")
+        else:
+            for file in sorted(target_path.iterdir()):
+                if file.is_file() and file.suffix.lower() in image_extensions and file.name.startswith("main_"):
+                    images.append(f"/api/products/image-proxy?path={file.as_posix()}")
+
+        if not images:
+            return {"success": False, "message": "未找到主图"}
+
+        return {"success": True, "images": images}
+    except HTTPException as exc:
+        return {"success": False, "message": exc.detail}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
+
+@app.get("/api/products/image-proxy")
+async def image_proxy(path: str = ""):
+    if not path:
+        return {"success": False, "message": "path required"}
+    try:
+        safe_path = _resolve_safe_path(path, should_exist=True, enforce_allowed_dirs=False)
+        from pathlib import Path
+        if safe_path.is_file():
+            ext = safe_path.suffix.lower()
+            content_type_map = {
+                '.jpg': 'image/jpeg',
+                '.jpeg': 'image/jpeg',
+                '.png': 'image/png',
+                '.gif': 'image/gif',
+                '.webp': 'image/webp',
+                '.bmp': 'image/bmp',
+            }
+            content_type = content_type_map.get(ext, 'application/octet-stream')
+            with open(safe_path, 'rb') as f:
+                image_data = f.read()
+            from starlette.responses import Response
+            return Response(content=image_data, media_type=content_type)
+        return {"success": False, "message": "not a file"}
+    except HTTPException as exc:
+        return {"success": False, "message": exc.detail}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
+
+@app.get("/api/products/detail-images")
+async def get_detail_images(folder_path: str = ""):
+    if not folder_path:
+        return {"success": False, "message": "folder_path required"}
+    try:
+        from pathlib import Path
+        target_path = _resolve_safe_path(folder_path, should_exist=True, enforce_allowed_dirs=False)
+        if target_path.is_file():
+            target_path = target_path.parent
+
+        json_path = target_path / "info.json"
+        if not json_path.exists():
+            return {"success": False, "message": "未找到 info.json"}
+
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
+        from pathlib import Path
+        images = []
+        detail_list = data.get("images", {}).get("detail", [])
+        for img in detail_list:
+            if isinstance(img, dict):
+                path = img.get("path", "")
+            else:
+                path = str(img)
+            if path:
+                p = Path(path)
+                images.append(f"/api/products/image-proxy?path={p.as_posix()}")
+
+        if not images:
+            return {"success": False, "message": "未找到详情图"}
+
+        return {"success": True, "images": images}
+    except HTTPException as exc:
+        return {"success": False, "message": exc.detail}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
+
+
 @app.post("/api/products/open-folder")
 async def open_product_folder(folder_path: str = ""):
     if not folder_path:

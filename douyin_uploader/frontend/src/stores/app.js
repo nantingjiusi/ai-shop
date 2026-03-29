@@ -198,6 +198,16 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  async function fetchProductImages(folderPath) {
+    const res = await api.get('/products/images', { params: { folder_path: folderPath } })
+    return res.data
+  }
+
+  async function fetchDetailImages(folderPath) {
+    const res = await api.get('/products/detail-images', { params: { folder_path: folderPath } })
+    return res.data
+  }
+
   async function openProductFolder(folderPath) {
     const res = await api.post('/products/open-folder', null, { params: { folder_path: folderPath } })
     return res.data
@@ -655,6 +665,8 @@ export const useAppStore = defineStore('app', () => {
     fetchProducts,
     fetchProductSummary,
     fetchProductDetail,
+    fetchProductImages,
+    fetchDetailImages,
     openProductFolder,
     repairDouyinIds,
     updateProductFields,

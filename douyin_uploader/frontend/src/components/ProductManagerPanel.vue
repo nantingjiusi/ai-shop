@@ -7,6 +7,8 @@ import {
   NEmpty,
   NForm,
   NFormItem,
+  NImage,
+  NImageGroup,
   NInput,
   NModal,
   NPagination,
@@ -30,6 +32,13 @@ const items = ref([])
 const shopOptions = ref([])
 const detailVisible = ref(false)
 const detail = ref(null)
+
+const mainImageVisible = ref(false)
+const mainImages = ref([])
+const mainImageIndex = ref(0)
+
+const detailImageVisible = ref(false)
+const detailImages = ref([])
 
 const filters = ref({
   shop_profile_id: '',
@@ -328,6 +337,57 @@ async function openFolder(item) {
   }
 }
 
+async function viewMainImages(item) {
+  const folderPath = resolveFolderPath(item)
+  if (!folderPath) {
+    message.warning('未找到商品目录路径')
+    return
+  }
+  try {
+    const res = await store.fetchProductImages(folderPath)
+    if (!res.success || !res.images?.length) {
+      message.warning('未找到主图')
+      return
+    }
+    mainImages.value = res.images
+    mainImageIndex.value = 0
+    mainImageVisible.value = true
+  } catch (error) {
+    message.error(`加载主图失败：${error.message}`)
+  }
+}
+
+function prevMainImage() {
+  if (mainImageIndex.value > 0) {
+    mainImageIndex.value--
+  }
+}
+
+function nextMainImage() {
+  if (mainImageIndex.value < mainImages.value.length - 1) {
+    mainImageIndex.value++
+  }
+}
+
+async function viewDetailImages(item) {
+  const folderPath = resolveFolderPath(item)
+  if (!folderPath) {
+    message.warning('未找到商品目录路径')
+    return
+  }
+  try {
+    const res = await store.fetchDetailImages(folderPath)
+    if (!res.success || !res.images?.length) {
+      message.warning('未找到详情图')
+      return
+    }
+    detailImages.value = res.images
+    detailImageVisible.value = true
+  } catch (error) {
+    message.error(`加载详情图失败：${error.message}`)
+  }
+}
+
 const columns = [
   { title: 'id', key: 'id', width: 80 },
   { title: '店铺', key: 'shop_name', width: 150, ellipsis: { tooltip: true } },
@@ -337,10 +397,12 @@ const columns = [
   { title: '抖音商品ID', key: 'douyin_item_id', width: 150, ellipsis: { tooltip: true }, render: (row) => row.douyin_item_id ? h(NButton, { text: true, type: 'primary', onClick: () => copyId(row.douyin_item_id) }, { default: () => row.douyin_item_id }) : '-' },
   { title: '状态', key: 'status', width: 100, render: (row) => h(NTag, { size: 'small', round: true, type: row.status === 'off_shelf' ? 'default' : 'success' }, { default: () => row.status === 'off_shelf' ? '已下架' : '上架中' }) },
   { title: '标题', key: 'title', ellipsis: { tooltip: true } },
-  { title: '操作', key: 'actions', width: 240, render: (row) => h(NSpace, { size: 6, wrap: true }, { default: () => [
+  { title: '操作', key: 'actions', width: 320, render: (row) => h(NSpace, { size: 6, wrap: true }, { default: () => [
     h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => showDetail(row) }, { default: () => '详情' }),
-    h(NButton, { size: 'tiny', secondary: true, onClick: () => openFolder(row) }, { default: () => '打开目录' }),
-    h(NButton, { size: 'tiny', secondary: true, type: row.status === 'off_shelf' ? 'success' : 'warning', onClick: () => setStatus(row, row.status === 'off_shelf' ? 'active' : 'off_shelf') }, { default: () => row.status === 'off_shelf' ? '恢复上架' : '下架' }),
+    h(NButton, { size: 'tiny', secondary: true, onClick: () => viewMainImages(row) }, { default: () => '主图' }),
+    h(NButton, { size: 'tiny', secondary: true, onClick: () => viewDetailImages(row) }, { default: () => '详情图' }),
+    h(NButton, { size: 'tiny', secondary: true, onClick: () => openFolder(row) }, { default: () => '目录' }),
+    h(NButton, { size: 'tiny', secondary: true, type: row.status === 'off_shelf' ? 'success' : 'warning', onClick: () => setStatus(row, row.status === 'off_shelf' ? 'active' : 'off_shelf') }, { default: () => row.status === 'off_shelf' ? '上架' : '下架' }),
     h(NButton, { size: 'tiny', secondary: true, type: 'error', onClick: () => deleteItem(row) }, { default: () => '删除' }),
   ]}) },
 ]
@@ -463,6 +525,25 @@ onUnmounted(() => {
         </NSpace>
       </template>
     </NModal>
+
+    <NModal v-model:show="mainImageVisible" :mask-closable="true" preset="card" title="商品主图" :bordered="false" :style="{ width: 'min(90vw, 1200px)', height: 'min(85vh, 800px)' }" content-style="height: calc(100% - 60px); display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1a1a1a; padding: 20px;">
+      <div class="main-image-viewer">
+        <div class="main-image-container">
+          <img v-if="mainImages.length > 0" :src="mainImages[mainImageIndex]" :alt="`主图 ${mainImageIndex + 1}`" class="main-image" />
+          <div v-if="mainImages.length > 1" class="image-counter">{{ mainImageIndex + 1 }} / {{ mainImages.length }}</div>
+        </div>
+        <div v-if="mainImages.length > 1" class="main-image-nav">
+          <NButton :disabled="mainImageIndex <= 0" @click="prevMainImage">上一张</NButton>
+          <NButton :disabled="mainImageIndex >= mainImages.length - 1" @click="nextMainImage">下一张</NButton>
+        </div>
+      </div>
+    </NModal>
+
+    <NModal v-model:show="detailImageVisible" :mask-closable="true" preset="card" title="商品详情图" :bordered="false" :style="{ width: 'min(90vw, 1200px)', height: 'min(90vh, 900px)' }" content-style="height: calc(100% - 60px); overflow-y: auto; padding: 16px;">
+      <div class="detail-images">
+        <img v-for="(img, idx) in detailImages" :key="idx" :src="img" :alt="`详情图 ${idx + 1}`" class="detail-image" />
+      </div>
+    </NModal>
   </div>
 </template>
 
@@ -494,4 +575,11 @@ onUnmounted(() => {
   .action-toolbar { justify-content:flex-start; }
   .action-toolbar :deep(.n-button), .mobile-item-actions :deep(.n-button) { width:100%; }
 }
+.main-image-viewer { display: flex; flex-direction: column; align-items: center; gap: 16px; height: 100%; width: 100%; overflow: hidden; }
+.main-image-container { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; width: 100%; max-height: 100%; overflow: hidden; }
+.main-image { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px; }
+.image-counter { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: white; padding: 4px 12px; border-radius: 12px; font-size: 13px; }
+.main-image-nav { flex-shrink: 0; }
+.detail-images { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.detail-image { width: 100%; border-radius: 8px; }
 </style>
