@@ -74,6 +74,27 @@ After editing files with Chinese text, run all of the following:
 4. Syntax check if the file is code
 5. Confirm any file-touching command in this turn used an explicitly UTF-8-safe path
 
+## 并发配置规则
+
+所有并发相关配置必须存储到数据库 `config` 表，使用 `ConfigDAO`：
+
+```python
+from database import ConfigDAO
+
+# 读取
+max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
+
+# 写入
+ConfigDAO.set("scraper.concurrent_workers", 3)
+ConfigDAO.set("upload.concurrent_workers", 2)
+```
+
+配置项：
+| 配置键 | 默认值 | 说明 |
+|--------|--------|------|
+| `scraper.concurrent_workers` | 3 | 采集并发数 |
+| `upload.concurrent_workers` | 2 | 上传并发数 |
+
 ## Response Rule
 
 If any of the above checks fail, report failure directly and continue fixing. Do not say it is done.

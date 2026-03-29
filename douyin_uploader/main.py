@@ -622,44 +622,62 @@ async def run_upload_task(json_dir: str, start_index: int, strategy_binding: Dic
 
         append_upload_log("开始遍历商品文件")
 
-        for i, json_file in enumerate(json_files):
-            if i < start_index:
-                continue
+        from concurrent_uploader import ConcurrentUploaderManager
 
-            upload_status["current"] = i + 1
-            await broadcast_status()
+        uploader_manager = ConcurrentUploaderManager(
+            max_workers=2,
+            delay_between_tasks=uploader.delay_between / 1000,
+            headless=headless,
+            cookie=cookie_str,
+            auto_publish=auto_publish,
+            price_strategy=strategy_snapshot,
+            price_strategy_id=strategy_binding.get("price_strategy_id"),
+            price_strategy_name=strategy_binding.get("price_strategy_name", ""),
+            logger=append_upload_log,
+            runtime_logger=append_upload_log,
+        )
 
-            browser = await ensure_upload_browser()
-            result = await uploader.upload_single_product(str(json_file), browser)
-            upload_status["results"].append({
-                "file": json_file.parent.name,
-                "result": result
-            })
-            append_upload_log(f"已处理商品: {json_file.parent.name}")
-            await broadcast_status()
+        json_files_to_process = [json_file for i, json_file in enumerate(json_files) if i >= start_index]
 
-            if isinstance(result, dict) and result.get("pending"):
-                upload_status["paused"] = True
-                upload_status["running"] = False
+        if start_index > 0:
+            append_upload_log(f"从第 {start_index + 1} 个商品开始上传")
+
+        all_results = []
+        pause_requested = False
+
+        for batch_start in range(0, len(json_files_to_process), 2):
+            if upload_status.get("paused") or pause_requested:
+                break
+
+            batch = json_files_to_process[batch_start:batch_start + 2]
+            batch_results = uploader_manager.upload_batch(batch)
+
+            for result in batch_results:
+                file_index = start_index + batch_start + result.get("index", 0)
+                upload_status["current"] = file_index + 1
+                upload_status["results"].append({
+                    "file": result.get("file", ""),
+                    "result": result.get("result")
+                })
+
+                if result.get("pending"):
+                    upload_status["paused"] = True
+                    upload_status["running"] = False
+                    pause_requested = True
+                    append_upload_log(f"上传需要暂停: {result.get('file')}")
+                    break
+                elif not result.get("success"):
+                    append_upload_log(f"上传失败: {result.get('file')}, error: {result.get('error')}")
+                else:
+                    append_upload_log(f"已处理商品: {result.get('file')}")
+
+            all_results.extend(batch_results)
+
+            if batch_start + 2 < len(json_files_to_process):
                 await broadcast_status()
-                while upload_status["paused"]:
-                    await asyncio.sleep(1)
-                if not upload_status["running"]:
-                    return
-            elif auto_publish:
-                try:
-                    browser = await handle_browser_after_upload_result(
-                        browser,
-                        result,
-                        auto_publish=auto_publish,
-                        headless=headless,
-                        cookie_str=cookie_str,
-                        log_prefix="[Upload] ",
-                        recreate_after_close=False,
-                    )
-                except Exception as e:
-                    append_upload_log(f"上传后处理浏览器异常: {e}")
-                await asyncio.sleep(uploader.delay_between / 1000)
+
+        if not pause_requested:
+            append_upload_log(f"所有 {len(json_files_to_process)} 个商品上传完成")
     except Exception as e:
         upload_status["logs"].append({
             "time": time.strftime("%H:%M:%S"),
@@ -1979,19 +1997,14 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                     if input_file:
                         log_msg(f"开始读取任务文件: {input_file}")
                         log_msg(f"正在读取任务文件: {input_file}")
-                        last_offset = -1
+
+                        from database import ScrapeCompletedOffsetDAO
+
+                        last_offset = ScrapeCompletedOffsetDAO.get_next_start_offset(input_file)
+                        if last_offset > 0:
+                            log_msg(f"从数据库恢复进度，继续从 offset: {last_offset} 开始")
+
                         idle_since = None
-                        file_state = saved_config.get("file_state", {})
-                        if input_file in file_state:
-                            last_offset = file_state[input_file]
-                            log_msg(f"继续从上次偏移开始读取: {last_offset}")
-                            log_msg(f"文件状态异常，重置偏移: {last_offset}")
-                            log_msg(f"偏移重置中: {last_offset}")
-                            log_msg(f"恢复文件偏移: {last_offset}")
-                        
-                        print(f"[DEBUG] input_file: {input_file}")
-                        print(f"[DEBUG] file_state: {file_state}")
-                        print(f"[DEBUG] last_offset: {last_offset}")
 
                         while scraper_status["running"]:
                             print(f"[DEBUG] Loop running: scraper_stop_event={scraper_stop_event}, is_set={scraper_stop_event.is_set() if scraper_stop_event else 'None'}, running={scraper_status['running']}")
@@ -1999,7 +2012,7 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                 log_msg("采集已收到停止信号，退出循环")
                                 break
                             
-                            tasks = load_tasks_from_file(input_file, last_offset)
+                            tasks = load_tasks_from_file(input_file, 0)
                             if not tasks:
                                 if idle_since is None:
                                     idle_since = time.time()
@@ -2017,22 +2030,38 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                 continue
 
                             idle_since = None
+
+                            completed_in_db = set(ScrapeCompletedOffsetDAO.get_completed_offsets(input_file))
+                            tasks = [t for t in tasks if t.get("offset", -1) not in completed_in_db]
+                            if not tasks:
+                                log_msg("本轮任务均已完成，跳过")
+                                time.sleep(1)
+                                continue
+
                             scraper_status["total"] = len(tasks)
                             log_msg(f"本轮读取到 {len(tasks)} 条任务")
                             log_msg(f"待处理任务数量: {len(tasks)}")
-                            for task in tasks:
-                                if not scraper_status["running"]:
-                                    break
 
-                                url = task["link"]
-                                idx = task["offset"]
-                                scraper_status["current"] = idx + 1
-                                scraper_status["file_offset"] = task["offset"]
-                                log_msg(f"准备采集商品链接: {url}")
-                                log_msg(f"开始处理链接: {url}")
-                                result = scraper.scrape_product(page, url, idx)
-                                log_msg(f"已完成第 {idx + 1} 条采集: {url}")
-                                log_msg(f"采集进度 {idx + 1}: {url}")
+                            from concurrent_scraper import ConcurrentScraperManager
+                            from database import ConfigDAO
+
+                            scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
+
+                            concurrent_manager = ConcurrentScraperManager(
+                                output_folder=output_folder,
+                                headless=headless,
+                                max_workers=scraper_max_workers,
+                                delay_between_tasks=0.2,
+                                cookie=cookie,
+                                logger=log_msg,
+                                should_stop=should_stop,
+                                warning_logger=warn_msg,
+                                input_file=input_file,
+                            )
+
+                            batch_results = concurrent_manager.scrape_batch(tasks)
+
+                            for result in batch_results:
                                 if result.get('success'):
                                     folder_path = result.get('folder')
                                     if folder_path:
@@ -2041,32 +2070,18 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                             task_id = queue_manager.add_task(folder_path)
                                             if task_id:
                                                 log_msg(f"采集成功，已加入上传队列: {folder_path}")
-                                                log_msg(f"已记录输出目录: {folder_path}")
-                                                last_offset = task["offset"]
-                                                file_state[input_file] = last_offset
-                                                saved_config["file_state"] = file_state
-                                                saved_config["last_input_file"] = input_file
-                                                saved_config["last_offset"] = last_offset
-                                                save_scraper_config(saved_config)
                                             else:
                                                 log_msg(f"采集成功，但加入上传队列失败: {folder_path}")
-                                                log_msg(f"加入队列失败，仍已保存目录: {folder_path}")
-                                                last_offset = task["offset"]
-                                                file_state[input_file] = last_offset
-                                                saved_config["file_state"] = file_state
-                                                saved_config["last_input_file"] = input_file
-                                                saved_config["last_offset"] = last_offset
-                                                save_scraper_config(saved_config)
                                         except Exception as e:
                                             log_msg(f"加入上传队列异常: {e}")
                                             log_msg("本次采集结果已保存，但加入上传队列失败")
                                 else:
-                                    error_message = result.get("error") or url
+                                    error_message = result.get("error") or result.get("url", "")
                                     warn_msg({
                                         "code": "scrape_failed",
                                         "message": f"采集失败，未生成商品目录: {error_message}",
                                         "detail": {
-                                            "url": url,
+                                            "url": result.get("url", ""),
                                             "item_id": result.get("item_id", ""),
                                             "title": result.get("title", ""),
                                             "folder_path": result.get("folder", ""),
@@ -2074,12 +2089,10 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                     })
                                     log_msg(f"采集失败，未生成商品目录: {error_message}")
 
-                                time.sleep(0.2)
-                            
                             if not scraper_status["running"]:
                                 log_msg("采集已收到停止信号，退出当前任务循环")
                                 break
-                            
+
                             log_msg("等待下一轮文件轮询...")
                             should_break = False
                             for _ in range(30):
@@ -2093,52 +2106,54 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                     else:
                         scraper_status["total"] = len(links)
                         scraper_status["current"] = 0
-                        # 批量处理手动粘贴的链接
-                        log_msg(f"开始处理 {len(links)} 条链接")
-                        for i, url in enumerate(links):
-                            if not scraper_status["running"]:
-                                break
+                        log_msg(f"开始处理 {len(links)} 条链接 (并行模式)")
 
-                            scraper_status["current"] = i + 1
-                            log_msg(f"开始采集链接: {url}")
-                            log_msg(f"正在处理链接: {url}")
-                            try:
-                                result = scraper.scrape_product(page, url, i)
-                                log_msg(f"采集进度 {i + 1}/{len(links)}: {url}")
-                                log_msg(f"已完成第 {i + 1}/{len(links)} 条: {url}")
-                                if result.get('success'):
-                                    folder_path = result.get('folder')
-                                    if folder_path:
-                                        try:
-                                            queue_manager = get_task_queue()
-                                            task_id = queue_manager.add_task(folder_path)
-                                            if task_id:
-                                                log_msg(f"采集成功，已加入上传队列: {folder_path}")
-                                                log_msg(f"输出目录: {folder_path}")
-                                        except Exception as e:
-                                            log_msg(f"加入上传队列异常: {e}")
-                                            log_msg(f"队列处理失败: {e}")
-                                else:
-                                    warn_msg({
-                                        "code": "scrape_failed",
-                                        "message": f"采集失败: {result.get('error') or url}",
-                                        "detail": {
-                                            "url": url,
-                                            "item_id": result.get("item_id", ""),
-                                            "title": result.get("title", ""),
-                                            "folder_path": result.get("folder", ""),
-                                        },
-                                    })
-                                    log_msg(f"采集失败: {result}")
-                            except Exception as ex:
+                        from concurrent_scraper import ConcurrentScraperManager
+                        from database import ConfigDAO
+
+                        scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
+                        link_tasks = [{"link": url, "offset": i} for i, url in enumerate(links)]
+
+                        concurrent_manager = ConcurrentScraperManager(
+                            output_folder=output_folder,
+                            headless=headless,
+                            max_workers=scraper_max_workers,
+                            delay_between_tasks=0.2,
+                            cookie=cookie,
+                            logger=log_msg,
+                            should_stop=should_stop,
+                            warning_logger=warn_msg,
+                        )
+
+                        batch_results = concurrent_manager.scrape_batch(link_tasks)
+
+                        for result in batch_results:
+                            scraper_status["current"] = result.get("offset", 0) + 1
+
+                            if result.get('success'):
+                                folder_path = result.get('folder')
+                                if folder_path:
+                                    try:
+                                        queue_manager = get_task_queue()
+                                        task_id = queue_manager.add_task(folder_path)
+                                        if task_id:
+                                            log_msg(f"采集成功，已加入上传队列: {folder_path}")
+                                            log_msg(f"输出目录: {folder_path}")
+                                    except Exception as e:
+                                        log_msg(f"加入上传队列异常: {e}")
+                                        log_msg(f"队列处理失败: {e}")
+                            else:
                                 warn_msg({
-                                    "code": "scrape_exception",
-                                    "message": f"采集异常: {str(ex)}",
-                                    "detail": {"url": url},
+                                    "code": "scrape_failed",
+                                    "message": f"采集失败: {result.get('error') or result.get('url', '')}",
+                                    "detail": {
+                                        "url": result.get("url", ""),
+                                        "item_id": result.get("item_id", ""),
+                                        "title": result.get("title", ""),
+                                        "folder_path": result.get("folder", ""),
+                                    },
                                 })
-                                log_msg(f"采集失败: {str(ex)}")
-                                log_msg(f"采集异常详情: {str(ex)}")
-                            time.sleep(2)
+                                log_msg(f"采集失败: {result.get('error')}")
 
                         scraper_status["running"] = False
                         scraper_status["idle_timed_out"] = False
@@ -2535,6 +2550,7 @@ async def select_size_chart_image():
 task_queue_instance = None
 upload_worker_thread = None
 upload_worker_stop_event = None
+concurrent_upload_worker = None
 
 
 class UploadInterruptedError(Exception):
@@ -3171,7 +3187,7 @@ def run_upload_worker():
     except Exception as exc:
         upload_status["logs"].append({
             "time": time.strftime("%H:%M:%S"),
-            "message": f"Upload Worker 鑷村懡寮傚父: {exc}",
+            "message": f"Upload Worker 异常: {exc}",
         })
     finally:
         upload_worker_thread = None

@@ -61,26 +61,37 @@ class DouyinBrowser:
         return self
     
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        try:
-            if self.page:
+        cleanup_error = None
+
+        if self.page:
+            try:
                 await self.page.close()
-        except:
-            pass
-        try:
-            if self.context:
+            except Exception as e:
+                cleanup_error = e
+
+        if self.context:
+            try:
                 await self.context.close()
-        except:
-            pass
-        try:
-            if self.browser:
+            except Exception as e:
+                cleanup_error = e
+
+        if self.browser:
+            try:
                 await self.browser.close()
-        except:
-            pass
-        try:
-            if self.playwright:
+            except Exception as e:
+                cleanup_error = e
+
+        if self.playwright:
+            try:
                 await self.playwright.stop()
-        except:
-            pass
+            except Exception as e:
+                cleanup_error = e
+
+        if exc_val is not None:
+            raise exc_val from cleanup_error
+
+        if cleanup_error is not None:
+            raise cleanup_error
     
     async def set_cookies(self, cookie_str: str):
         self._log(f"[Browser] 开始设置Cookie，长度: {len(cookie_str) if cookie_str else 0}")

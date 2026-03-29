@@ -1864,6 +1864,46 @@ class Scraper17zwd:
                 current_item_id = extract_numeric_item_id_from_url(url)
                 current_sku = product_info.get("sku", "") or dom_data.get("sku", "")
                 current_title = product_info.get("title", "") or dom_data.get("title", "")
+
+                other_fabric_percent = 0.0
+                for fp in fabric_parts:
+                    name = str(fp.get("name", "")).strip()
+                    if name in ("其他材质", "其他", "other"):
+                        try:
+                            other_fabric_percent = float(fp.get("percent", "0").replace("%", ""))
+                        except Exception:
+                            other_fabric_percent = 0.0
+                        break
+
+                if other_fabric_percent > 15.0:
+                    warning_message = f"其他材质占比 {other_fabric_percent}% 超过 15%，已跳过当前商品"
+                    self._emit_warning(
+                        "fabric_other_over_15",
+                        warning_message,
+                        {
+                            "item_id": current_item_id,
+                            "sku": current_sku,
+                            "url": url,
+                            "title": current_title,
+                            "folder_path": folder_path,
+                            "raw_text": fabric_raw_text,
+                            "parsed": fabric_parts,
+                            "other_percent": other_fabric_percent,
+                        },
+                    )
+                    try:
+                        ScrapeLogDAO.log(
+                            item_id=current_item_id or extract_name_from_url(url),
+                            url=url,
+                            status='failed',
+                            folder_path=folder_path,
+                            error=warning_message
+                        )
+                    except Exception as log_error:
+                        self.logger(f"保存采集失败日志失败: {log_error}")
+                    result["error"] = warning_message
+                    return result
+
                 warning_message = "面料信息缺失，已跳过当前商品"
                 self._emit_warning(
                     "fabric_missing",

@@ -273,6 +273,15 @@ class Database:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS scrape_completed_offsets (
+                input_file TEXT NOT NULL,
+                offset INTEGER NOT NULL,
+                completed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (input_file, offset)
+            )
+        ''')
+
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
 
@@ -816,6 +825,63 @@ class ScrapeWarningDAO:
             "SELECT * FROM scrape_warnings ORDER BY created_at DESC LIMIT ?",
             (limit,)
         )
+
+
+class ScrapeCompletedOffsetDAO:
+    """Database access for tracking completed scrape offsets per input file."""
+
+    @staticmethod
+    def mark_completed(input_file: str, offset: int):
+        """Mark an offset as completed for the given input file."""
+        db.execute(
+            '''
+            INSERT OR IGNORE INTO scrape_completed_offsets (input_file, offset, completed_at)
+            VALUES (?, ?, ?)
+            ''',
+            (input_file, offset, datetime.now().isoformat())
+        )
+
+    @staticmethod
+    def mark_completed_batch(input_file: str, offsets: List[int]):
+        """Mark multiple offsets as completed."""
+        for offset in offsets:
+            ScrapeCompletedOffsetDAO.mark_completed(input_file, offset)
+
+    @staticmethod
+    def get_completed_offsets(input_file: str) -> List[int]:
+        """Get all completed offsets for the given input file."""
+        rows = db.fetchall(
+            "SELECT offset FROM scrape_completed_offsets WHERE input_file = ? ORDER BY offset",
+            (input_file,)
+        )
+        return [row["offset"] for row in rows]
+
+    @staticmethod
+    def get_next_start_offset(input_file: str) -> int:
+        """Get the next offset to start from based on completed offsets."""
+        completed = ScrapeCompletedOffsetDAO.get_completed_offsets(input_file)
+        if not completed:
+            return 0
+        max_offset = max(completed)
+        has_gap = any(i not in completed for i in range(max_offset + 1))
+        return max_offset + 1 if not has_gap else 0
+
+    @staticmethod
+    def clear_completed_offsets(input_file: str):
+        """Clear all completed offsets for the given input file (for reset)."""
+        db.execute(
+            "DELETE FROM scrape_completed_offsets WHERE input_file = ?",
+            (input_file,)
+        )
+
+    @staticmethod
+    def is_offset_completed(input_file: str, offset: int) -> bool:
+        """Check if a specific offset is completed."""
+        rows = db.fetchall(
+            "SELECT 1 FROM scrape_completed_offsets WHERE input_file = ? AND offset = ?",
+            (input_file, offset)
+        )
+        return len(rows) > 0
 
 
 # ============================================================================
