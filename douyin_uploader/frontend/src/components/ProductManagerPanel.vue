@@ -10,6 +10,7 @@ import {
   NImage,
   NImageGroup,
   NInput,
+  NInputNumber,
   NModal,
   NPagination,
   NSelect,
@@ -45,6 +46,8 @@ const filters = ref({
   sku_keyword: '',
   douyin_item_id_keyword: '',
   status: '',
+  source_price_min: '',
+  source_price_max: '',
 })
 
 const editForm = ref({
@@ -115,6 +118,8 @@ async function loadProducts() {
       sku_keyword: filters.value.sku_keyword.trim(),
       douyin_item_id_keyword: filters.value.douyin_item_id_keyword.trim(),
       status: filters.value.status,
+      source_price_min: filters.value.source_price_min,
+      source_price_max: filters.value.source_price_max,
     })
     items.value = res.items || []
     pagination.value.total = Number(res.total || 0)
@@ -396,6 +401,15 @@ const columns = [
   { title: '抖音价', key: 'douyin_price', width: 90, render: (row) => row.douyin_price ?? '-' },
   { title: '抖音商品ID', key: 'douyin_item_id', width: 150, ellipsis: { tooltip: true }, render: (row) => row.douyin_item_id ? h(NButton, { text: true, type: 'primary', onClick: () => copyId(row.douyin_item_id) }, { default: () => row.douyin_item_id }) : '-' },
   { title: '状态', key: 'status', width: 100, render: (row) => h(NTag, { size: 'small', round: true, type: row.status === 'off_shelf' ? 'default' : 'success' }, { default: () => row.status === 'off_shelf' ? '已下架' : '上架中' }) },
+  { title: '预览', key: 'preview', width: 70, render: (row) => {
+    if (!row.preview_url) return null
+    return h(NImage, {
+      width: 50,
+      height: 50,
+      objectFit: 'cover',
+      src: row.preview_url,
+    })
+  }},
   { title: '标题', key: 'title', ellipsis: { tooltip: true } },
   { title: '操作', key: 'actions', width: 320, render: (row) => h(NSpace, { size: 6, wrap: true }, { default: () => [
     h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => showDetail(row) }, { default: () => '详情' }),
@@ -461,6 +475,13 @@ onUnmounted(() => {
           </NFormItem>
           <NFormItem label="状态" size="small" class="filter-field filter-field-status">
             <NSelect v-model:value="filters.status" size="small" :options="statusOptions" @update:value="refreshList" />
+          </NFormItem>
+          <NFormItem label="来源价区间" size="small" class="filter-field filter-field-price">
+            <NSpace>
+              <NInputNumber v-model:value="filters.source_price_min" size="small" placeholder="最低" :show-button="false" style="width: 80px" @keyup.enter="refreshList" />
+              <span style="line-height: 24px">-</span>
+              <NInputNumber v-model:value="filters.source_price_max" size="small" placeholder="最高" :show-button="false" style="width: 80px" @keyup.enter="refreshList" />
+            </NSpace>
           </NFormItem>
           <NFormItem label="操作" size="small" class="filter-field filter-field-actions">
             <NSpace wrap>

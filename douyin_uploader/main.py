@@ -806,13 +806,18 @@ async def list_products(json_dir: str = None):
         try:
             with open(json_file, 'r', encoding='utf-8') as f:
                 data = json.load(f)
+                main_list = data.get("images", {}).get("main", [])
+                preview_url = ""
+                if main_list and isinstance(main_list[0], dict):
+                    preview_url = f"/api/products/image-proxy?path={Path(main_list[0].get('path', '')).as_posix()}"
                 products.append({
                     "name": json_file.parent.name,
                     "title": data.get('title', ''),
                     "price": data.get('price', ''),
                     "sizes": data.get('sizes', []),
                     "main_count": data.get('main_count', 0),
-                    "detail_count": data.get('detail_count', 0)
+                    "detail_count": data.get('detail_count', 0),
+                    "preview_url": preview_url,
                 })
         except:
             pass
@@ -828,8 +833,23 @@ async def list_products_summary(
     title_keyword: str = "",
     sku_keyword: str = "",
     douyin_item_id_keyword: str = "",
-    status: str = ""
+    status: str = "",
+    source_price_min: str = "",
+    source_price_max: str = "",
 ):
+    min_price = None
+    max_price = None
+    if source_price_min:
+        try:
+            min_price = float(source_price_min)
+        except (ValueError, TypeError):
+            pass
+    if source_price_max:
+        try:
+            max_price = float(source_price_max)
+        except (ValueError, TypeError):
+            pass
+
     from database import ProductDAO
     return ProductDAO.list_page(
         page=page,
@@ -839,7 +859,9 @@ async def list_products_summary(
         title_keyword=title_keyword,
         sku_keyword=sku_keyword,
         douyin_item_id_keyword=douyin_item_id_keyword,
-        status=status
+        status=status,
+        source_price_min=min_price,
+        source_price_max=max_price,
     )
 
 
@@ -957,17 +979,23 @@ async def get_product_images(folder_path: str = ""):
         if target_path.is_file():
             target_path = target_path.parent
 
-        main_dir = target_path / "main"
-        image_extensions = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'}
+        json_path = target_path / "info.json"
+        if not json_path.exists():
+            return {"success": False, "message": "未找到 info.json"}
+
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
         images = []
-        if main_dir.exists() and main_dir.is_dir():
-            for file in sorted(main_dir.iterdir()):
-                if file.is_file() and file.suffix.lower() in image_extensions:
-                    images.append(f"/api/products/image-proxy?path={file.as_posix()}")
-        else:
-            for file in sorted(target_path.iterdir()):
-                if file.is_file() and file.suffix.lower() in image_extensions and file.name.startswith("main_"):
-                    images.append(f"/api/products/image-proxy?path={file.as_posix()}")
+        main_list = data.get("images", {}).get("main", [])
+        for img in main_list:
+            if isinstance(img, dict):
+                path = img.get("path", "")
+            else:
+                path = str(img)
+            if path:
+                p = Path(path)
+                images.append(f"/api/products/image-proxy?path={p.as_posix()}")
 
         if not images:
             return {"success": False, "message": "未找到主图"}

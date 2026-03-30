@@ -1115,7 +1115,9 @@ class ProductDAO:
         title_keyword: str = "",
         sku_keyword: str = "",
         douyin_item_id_keyword: str = "",
-        status: str = ""
+        status: str = "",
+        source_price_min: float = None,
+        source_price_max: float = None,
     ):
         page = max(1, int(page or 1))
         page_size = max(1, min(100, int(page_size or 20)))
@@ -1128,6 +1130,8 @@ class ProductDAO:
             sku_keyword=sku_keyword,
             douyin_item_id_keyword=douyin_item_id_keyword,
             status=status,
+            source_price_min=source_price_min,
+            source_price_max=source_price_max,
         )
 
         total_row = db.fetchone(
@@ -1141,6 +1145,27 @@ class ProductDAO:
 
         total = int((total_row or {}).get("total", 0))
         pages = max(1, (total + page_size - 1) // page_size)
+
+        for item in items:
+            json_path = item.get("json_path", "")
+            if json_path:
+                json_file = Path(json_path)
+                if json_file.exists():
+                    try:
+                        with open(json_file, 'r', encoding='utf-8') as f:
+                            data = json.load(f)
+                            main_list = data.get("images", {}).get("main", [])
+                            if main_list and isinstance(main_list[0], dict):
+                                item["preview_url"] = f"/api/products/image-proxy?path={Path(main_list[0].get('path', '')).as_posix()}"
+                            else:
+                                item["preview_url"] = ""
+                    except Exception:
+                        item["preview_url"] = ""
+                else:
+                    item["preview_url"] = ""
+            else:
+                item["preview_url"] = ""
+
         return {
             "items": items,
             "total": total,
@@ -1191,7 +1216,9 @@ class ProductDAO:
         title_keyword: str = "",
         sku_keyword: str = "",
         douyin_item_id_keyword: str = "",
-        status: str = ""
+        status: str = "",
+        source_price_min: float = None,
+        source_price_max: float = None,
     ):
         where_clauses = []
         params: List[Any] = []
@@ -1218,6 +1245,14 @@ class ProductDAO:
         if status:
             where_clauses.append("IFNULL(status, 'active') = ?")
             params.append(status)
+
+        if source_price_min is not None:
+            where_clauses.append("source_price >= ?")
+            params.append(float(source_price_min))
+
+        if source_price_max is not None:
+            where_clauses.append("source_price <= ?")
+            params.append(float(source_price_max))
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
         return where_sql, tuple(params)
