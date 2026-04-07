@@ -13,6 +13,7 @@ import {
   NInput,
   NInputNumber,
   NModal,
+  NSelect,
   NSpace,
   NSwitch,
   NTag,
@@ -45,8 +46,8 @@ const doubanApiKey = ref('')
 const doubanModel = ref('')
 const doubanHasKey = ref(false)
 const doubanPromptTemplate = ref('')
-const doubanExtraPrompt = ref('')
 const doubanRequiredKeywords = ref('')
+const doubanExtraPrompt = ref('')
 
 const autoPublish = ref(false)
 const uploadHeadless = ref(true)
@@ -91,10 +92,6 @@ function editStrategy(item) {
     min_profit: Number(item.min_profit || 0),
     enabled: !!item.enabled
   }
-}
-
-function openEditor(name) {
-  activeEditor.value = name
 }
 
 function closeEditor() {

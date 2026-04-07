@@ -1097,6 +1097,27 @@ class ProductDAO:
         return True
 
     @staticmethod
+    def _add_preview_url(item: Dict[str, Any]) -> Dict[str, Any]:
+        json_path = item.get("json_path", "")
+        if json_path:
+            json_file = Path(json_path)
+            if json_file.exists():
+                try:
+                    with open(json_file, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        main_list = data.get("images", {}).get("main", [])
+                        if main_list and isinstance(main_list[0], dict):
+                            item["preview_url"] = f"/api/products/image-proxy?path={Path(main_list[0].get('path', '')).as_posix()}"
+                        else:
+                            item["preview_url"] = ""
+                except Exception:
+                    item["preview_url"] = ""
+            else:
+                item["preview_url"] = ""
+        else:
+            item["preview_url"] = ""
+        return item
+
     def get_by_json_path(json_path: str) -> Optional[Dict[str, Any]]:
         return db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
 
@@ -1118,6 +1139,7 @@ class ProductDAO:
         status: str = "",
         source_price_min: float = None,
         source_price_max: float = None,
+        merge_same_sku: bool = False,
     ):
         page = max(1, int(page or 1))
         page_size = max(1, min(100, int(page_size or 20)))
@@ -1134,41 +1156,57 @@ class ProductDAO:
             source_price_max=source_price_max,
         )
 
-        total_row = db.fetchone(
+        raw_total_row = db.fetchone(
             f"SELECT COUNT(*) AS total FROM products {where_sql}",
             params
         )
-        items = db.fetchall(
-            f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC LIMIT ? OFFSET ?",
-            tuple(list(params) + [page_size, offset])
-        )
+        raw_total = int(raw_total_row.get("total", 0))
 
-        total = int((total_row or {}).get("total", 0))
-        pages = max(1, (total + page_size - 1) // page_size)
+        if merge_same_sku:
+            all_items = db.fetchall(
+                f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC",
+                tuple(params)
+            )
+
+            group_map = {}
+            for item in all_items:
+                key = f"{item.get('shop_name', '')}_{item.get('sku', '')}"
+                if key not in group_map:
+                    group_map[key] = []
+                group_map[key].append(item)
+
+            merged_items = []
+            for key, group in group_map.items():
+                first_item = dict(group[0])
+                first_item['_group_key'] = key
+                first_item['_group_size'] = len(group)
+                first_item['_group_items'] = [dict(item) for item in group]
+                merged_items.append(first_item)
+
+            merged_total = len(merged_items)
+            total = merged_total
+            pages = max(1, (total + page_size - 1) // page_size)
+            paginated_items = merged_items[offset:offset + page_size]
+            items = paginated_items
+        else:
+            items = db.fetchall(
+                f"SELECT * FROM products {where_sql} ORDER BY updated_at DESC LIMIT ? OFFSET ?",
+                tuple(list(params) + [page_size, offset])
+            )
+            total = raw_total
+            pages = max(1, (total + page_size - 1) // page_size)
+            merged_total = total
 
         for item in items:
-            json_path = item.get("json_path", "")
-            if json_path:
-                json_file = Path(json_path)
-                if json_file.exists():
-                    try:
-                        with open(json_file, 'r', encoding='utf-8') as f:
-                            data = json.load(f)
-                            main_list = data.get("images", {}).get("main", [])
-                            if main_list and isinstance(main_list[0], dict):
-                                item["preview_url"] = f"/api/products/image-proxy?path={Path(main_list[0].get('path', '')).as_posix()}"
-                            else:
-                                item["preview_url"] = ""
-                    except Exception:
-                        item["preview_url"] = ""
-                else:
-                    item["preview_url"] = ""
-            else:
-                item["preview_url"] = ""
+            item = ProductDAO._add_preview_url(item)
+            if item.get('_group_items'):
+                item['_group_items'] = [ProductDAO._add_preview_url(sub) for sub in item['_group_items']]
 
         return {
             "items": items,
             "total": total,
+            "raw_total": raw_total,
+            "merged_total": merged_total,
             "page": page,
             "page_size": page_size,
             "pages": pages,

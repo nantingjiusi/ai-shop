@@ -167,6 +167,11 @@ export const useAppStore = defineStore('app', () => {
     return res.data.shops || {}
   }
 
+  async function batchUpdateTitleSource(titleSourceConfigs) {
+    const res = await api.post('/shops/batch-title-source', { title_source_configs: titleSourceConfigs })
+    return res.data
+  }
+
   async function deleteShop(shopId) {
     const res = await api.delete('/shops', { params: { shop_id: shopId } })
     return res.data.shops || {}
@@ -659,6 +664,7 @@ export const useAppStore = defineStore('app', () => {
     updateDoubanConfig,
     fetchShops,
     upsertShop,
+    batchUpdateTitleSource,
     deleteShop,
     login,
     refreshCookie,

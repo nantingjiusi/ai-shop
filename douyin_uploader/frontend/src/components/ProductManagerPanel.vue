@@ -41,6 +41,24 @@ const mainImageIndex = ref(0)
 const detailImageVisible = ref(false)
 const detailImages = ref([])
 
+const mergeSameSku = ref(true)
+const expandedGroups = ref(new Set())
+
+const displayItems = computed(() => {
+  const result = []
+  for (const item of items.value) {
+    result.push(item)
+    if (item._group_size > 1 && expandedGroups.value.has(item._group_key)) {
+      for (const subItem of item._group_items || []) {
+        if (subItem.id !== item.id) {
+          result.push({ ...subItem, _isSubItem: true })
+        }
+      }
+    }
+  }
+  return result
+})
+
 const filters = ref({
   shop_profile_id: '',
   sku_keyword: '',
@@ -120,16 +138,27 @@ async function loadProducts() {
       status: filters.value.status,
       source_price_min: filters.value.source_price_min,
       source_price_max: filters.value.source_price_max,
+      merge_same_sku: mergeSameSku.value,
     })
     items.value = res.items || []
     pagination.value.total = Number(res.total || 0)
     pagination.value.page = Number(res.page || pagination.value.page)
     pagination.value.pageSize = Number(res.page_size || pagination.value.pageSize)
+    expandedGroups.value = new Set()
   } catch (error) {
     message.error(`加载商品失败：${error.message}`)
   } finally {
     loading.value = false
   }
+}
+
+function toggleGroupExpand(key) {
+  if (expandedGroups.value.has(key)) {
+    expandedGroups.value.delete(key)
+  } else {
+    expandedGroups.value.add(key)
+  }
+  expandedGroups.value = new Set(expandedGroups.value)
 }
 
 function refreshList() {
@@ -396,29 +425,57 @@ async function viewDetailImages(item) {
 const columns = [
   { title: 'id', key: 'id', width: 80 },
   { title: '店铺', key: 'shop_name', width: 150, ellipsis: { tooltip: true } },
-  { title: 'SKU', key: 'sku', width: 140, ellipsis: { tooltip: true } },
+  { title: 'SKU', key: 'sku', width: 140, render: (row) => {
+    if (row._isSubItem) {
+      return h('div', { style: 'padding-left: 24px; color: #666;' }, `↳ ${row.sku || '-'}`)
+    }
+    if (row._group_size > 1) {
+      const isExpanded = expandedGroups.value.has(row._group_key)
+      return h('div', { style: 'display: flex; align-items: center; gap: 4px;' }, [
+        h(NButton, { text: true, type: 'primary', size: 'tiny', onClick: () => toggleGroupExpand(row._group_key) }, {
+          icon: () => h('span', { style: `transform: rotate(${isExpanded ? 90 : 0}deg); transition: transform 0.2s; display: inline-block;` }, '▶')
+        }),
+        h('span', {}, row.sku || '-'),
+        h(NTag, { size: 'tiny', type: 'warning' }, { default: () => `同款${row._group_size}` }),
+      ])
+    }
+    return row.sku || '-'
+  }},
   { title: '来源价', key: 'source_price', width: 90, render: (row) => row.source_price ?? '-' },
   { title: '抖音价', key: 'douyin_price', width: 90, render: (row) => row.douyin_price ?? '-' },
   { title: '抖音商品ID', key: 'douyin_item_id', width: 150, ellipsis: { tooltip: true }, render: (row) => row.douyin_item_id ? h(NButton, { text: true, type: 'primary', onClick: () => copyId(row.douyin_item_id) }, { default: () => row.douyin_item_id }) : '-' },
   { title: '状态', key: 'status', width: 100, render: (row) => h(NTag, { size: 'small', round: true, type: row.status === 'off_shelf' ? 'default' : 'success' }, { default: () => row.status === 'off_shelf' ? '已下架' : '上架中' }) },
   { title: '预览', key: 'preview', width: 70, render: (row) => {
     if (!row.preview_url) return null
-    return h(NImage, {
-      width: 50,
-      height: 50,
-      objectFit: 'cover',
-      src: row.preview_url,
-    })
+    return h('div', { class: 'preview-clickable', onClick: () => viewMainImages(row) }, [
+      h(NImage, {
+        width: 50,
+        height: 50,
+        objectFit: 'cover',
+        src: row.preview_url,
+        previewDisabled: true,
+      })
+    ])
   }},
   { title: '标题', key: 'title', ellipsis: { tooltip: true } },
-  { title: '操作', key: 'actions', width: 320, render: (row) => h(NSpace, { size: 6, wrap: true }, { default: () => [
-    h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => showDetail(row) }, { default: () => '详情' }),
-    h(NButton, { size: 'tiny', secondary: true, onClick: () => viewMainImages(row) }, { default: () => '主图' }),
-    h(NButton, { size: 'tiny', secondary: true, onClick: () => viewDetailImages(row) }, { default: () => '详情图' }),
-    h(NButton, { size: 'tiny', secondary: true, onClick: () => openFolder(row) }, { default: () => '目录' }),
-    h(NButton, { size: 'tiny', secondary: true, type: row.status === 'off_shelf' ? 'success' : 'warning', onClick: () => setStatus(row, row.status === 'off_shelf' ? 'active' : 'off_shelf') }, { default: () => row.status === 'off_shelf' ? '上架' : '下架' }),
-    h(NButton, { size: 'tiny', secondary: true, type: 'error', onClick: () => deleteItem(row) }, { default: () => '删除' }),
-  ]}) },
+  { title: '操作', key: 'actions', width: 280, render: (row) => {
+    if (row._isSubItem) {
+      return h(NSpace, { size: 6, wrap: true }, { default: () => [
+        h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => showDetail(row) }, { default: () => '详情' }),
+        h(NButton, { size: 'tiny', secondary: true, onClick: () => viewDetailImages(row) }, { default: () => '详情图' }),
+        h(NButton, { size: 'tiny', secondary: true, onClick: () => openFolder(row) }, { default: () => '目录' }),
+        h(NButton, { size: 'tiny', secondary: true, type: row.status === 'off_shelf' ? 'success' : 'warning', onClick: () => setStatus(row, row.status === 'off_shelf' ? 'active' : 'off_shelf') }, { default: () => row.status === 'off_shelf' ? '上架' : '下架' }),
+        h(NButton, { size: 'tiny', secondary: true, type: 'error', onClick: () => deleteItem(row) }, { default: () => '删除' }),
+      ]})
+    }
+    return h(NSpace, { size: 6, wrap: true }, { default: () => [
+      h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => showDetail(row) }, { default: () => '详情' }),
+      h(NButton, { size: 'tiny', secondary: true, onClick: () => viewDetailImages(row) }, { default: () => '详情图' }),
+      h(NButton, { size: 'tiny', secondary: true, onClick: () => openFolder(row) }, { default: () => '目录' }),
+      h(NButton, { size: 'tiny', secondary: true, type: row.status === 'off_shelf' ? 'success' : 'warning', onClick: () => setStatus(row, row.status === 'off_shelf' ? 'active' : 'off_shelf') }, { default: () => row.status === 'off_shelf' ? '上架' : '下架' }),
+      h(NButton, { size: 'tiny', secondary: true, type: 'error', onClick: () => deleteItem(row) }, { default: () => '删除' }),
+    ]})
+  }},
 ]
 
 onMounted(async () => {
@@ -485,6 +542,10 @@ onUnmounted(() => {
           </NFormItem>
           <NFormItem label="操作" size="small" class="filter-field filter-field-actions">
             <NSpace wrap>
+              <NSwitch v-model:value="mergeSameSku" size="small" @update:value="refreshList">
+                <template #checked>合并同款</template>
+                <template #unchecked>显示全部</template>
+              </NSwitch>
               <NButton size="small" type="primary" @click="refreshList">查询</NButton>
               <NButton size="small" secondary @click="resetFilters">重置</NButton>
             </NSpace>
@@ -493,7 +554,7 @@ onUnmounted(() => {
       </NForm>
 
       <div v-if="!isMobile" class="table-wrap">
-        <NDataTable :columns="columns" :data="items" :loading="loading" :bordered="false" :single-line="false" size="small" />
+        <NDataTable :columns="columns" :data="displayItems" :loading="loading" :bordered="false" :single-line="false" size="small" :row-key="(row) => row.id" />
       </div>
 
       <div v-else class="mobile-list">
@@ -560,7 +621,7 @@ onUnmounted(() => {
       </div>
     </NModal>
 
-    <NModal v-model:show="detailImageVisible" :mask-closable="true" preset="card" title="商品详情图" :bordered="false" :style="{ width: 'min(90vw, 1200px)', height: 'min(90vh, 900px)' }" content-style="height: calc(100% - 60px); overflow-y: auto; padding: 16px;">
+    <NModal v-model:show="detailImageVisible" :mask-closable="true" preset="card" title="商品详情图" :bordered="false" :style="{ width: 'min(60vw, 800px)', height: 'min(90vh, 900px)' }" content-style="height: calc(100% - 60px); overflow-y: auto; padding: 16px;">
       <div class="detail-images">
         <img v-for="(img, idx) in detailImages" :key="idx" :src="img" :alt="`详情图 ${idx + 1}`" class="detail-image" />
       </div>
@@ -579,6 +640,8 @@ onUnmounted(() => {
 .filter-toolbar { display:flex; flex-wrap:wrap; gap:12px 16px; align-items:flex-end; }
 .filter-field { margin-bottom:0; }
 .filter-field-shop { min-width:180px; flex:1 1 180px; }
+.preview-clickable { cursor: pointer; border-radius: 4px; overflow: hidden; }
+.preview-clickable:hover { opacity: 0.8; }
 .filter-field-sku { min-width:160px; flex:1 1 160px; }
 .filter-field-douyin { min-width:200px; flex:1 1 220px; }
 .filter-field-status { width:140px; flex:0 0 140px; }

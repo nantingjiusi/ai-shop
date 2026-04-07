@@ -428,6 +428,22 @@ async def delete_shop(shop_id: str):
     shops = shop_manager.delete_profile(shop_id)
     return {"success": True, "shops": shops}
 
+
+class BatchTitleSourceUpdateRequest(BaseModel):
+    title_source_configs: List[Dict[str, Any]] = []
+
+
+@app.post("/api/shops/batch-title-source")
+async def batch_update_title_source(request: BatchTitleSourceUpdateRequest):
+    from shop_manager import shop_manager
+    profiles = shop_manager.get_profiles()
+    for shop_id, profile in profiles.items():
+        data = dict(profile)
+        data["title_source_configs"] = request.title_source_configs or []
+        shop_manager.upsert_profile(profile.get("shop_name", ""), data, shop_id)
+    return {"success": True, "message": f"已更新 {len(profiles)} 个商家的标题来源配置"}
+
+
 @app.get("/api/config/price-strategy")
 async def get_price_strategy():
     from config_manager import config_manager
@@ -442,7 +458,6 @@ async def update_price_strategy(strategy: PriceStrategy):
         'min_profit': strategy.min_profit
     })
     return {"success": True, "strategy": strategy}
-
 
 @app.get("/api/pricing-strategies")
 async def list_pricing_strategies(enabled_only: bool = False):
@@ -836,6 +851,7 @@ async def list_products_summary(
     status: str = "",
     source_price_min: str = "",
     source_price_max: str = "",
+    merge_same_sku: bool = False,
 ):
     min_price = None
     max_price = None
@@ -862,6 +878,7 @@ async def list_products_summary(
         status=status,
         source_price_min=min_price,
         source_price_max=max_price,
+        merge_same_sku=merge_same_sku,
     )
 
 
