@@ -1,0 +1,20 @@
+{
+  "width": 450,
+  "height": 250,
+  "title": "洗涤说明",
+  "product_name": "T恤",
+  "fabric": "棉39%氨纶6%聚酯纤维（涤纶）24%聚酰胺纤维31%",
+  "lining": "",
+  "color": "",
+  "size": "M",
+  "standard": "",
+  "safety_level": "",
+  "wash_instruction": "",
+  "brand": "",
+  "manufacturer": "",
+  "address": "",
+  "wash_30": true,
+  "no_bleach": true,
+  "line_dry": true,
+  "no_dry_clean": true
+}

@@ -20,6 +20,7 @@ class ConcurrentScraperManager:
         warning_logger: Optional[Callable[[Dict[str, Any]], None]] = None,
         status_callback: Optional[Callable] = None,
         input_file: str = "",
+        on_success_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
     ):
         self.output_folder = output_folder
         self.headless = headless
@@ -31,6 +32,7 @@ class ConcurrentScraperManager:
         self.warning_logger = warning_logger
         self.status_callback = status_callback
         self.input_file = input_file
+        self.on_success_callback = on_success_callback
         self._results: List[Dict[str, Any]] = []
         self._lock = threading.Lock()
         self._stopped = False
@@ -128,6 +130,11 @@ class ConcurrentScraperManager:
 
                     if result.get("success") and result.get("folder"):
                         self.logger(f"并行采集成功: {result['url']}")
+                        if self.on_success_callback:
+                            try:
+                                self.on_success_callback(result)
+                            except Exception as cb_err:
+                                self.logger(f"成功回调执行失败: {cb_err}")
                         offset = result.get("offset", -1)
                         if offset >= 0 and self.input_file:
                             try:
@@ -137,7 +144,9 @@ class ConcurrentScraperManager:
                             except Exception as db_err:
                                 self.logger(f"保存完成 offset 失败: {db_err}")
                     else:
-                        self.logger(f"并行采集失败: {result['url']}, error: {result.get('error')}")
+                        error_msg = result.get('error', '')
+                        if error_msg != 'stopped':
+                            self.logger(f"并行采集失败: {result['url']}, error: {error_msg}")
 
                     if self.delay_between_tasks > 0:
                         time.sleep(self.delay_between_tasks)

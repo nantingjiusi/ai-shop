@@ -274,6 +274,33 @@ class Database:
         ''')
 
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS excel_process_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_path TEXT NOT NULL,
+                original_filename TEXT,
+                output_path TEXT,
+                header_row INTEGER DEFAULT 1,
+                title_column TEXT,
+                data_columns TEXT,
+                prompt TEXT,
+                total_rows INTEGER DEFAULT 0,
+                processed_rows INTEGER DEFAULT 0,
+                success_rows INTEGER DEFAULT 0,
+                failed_rows INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'pending',
+                error_message TEXT,
+                started_at TIMESTAMP,
+                completed_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute("PRAGMA table_info(excel_process_records)")
+        columns = [row['name'] for row in self.fetchall("PRAGMA table_info(excel_process_records)")]
+        if 'original_filename' not in columns:
+            self.execute("ALTER TABLE excel_process_records ADD COLUMN original_filename TEXT")
+
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS scrape_completed_offsets (
                 input_file TEXT NOT NULL,
                 offset INTEGER NOT NULL,
@@ -423,7 +450,7 @@ db = Database()
 
 class ConfigDAO:
     """Configuration persistence helpers."""
-    
+
     @staticmethod
     def get(key: str, default=None):
         """Read a config value by key."""
@@ -434,7 +461,7 @@ class ConfigDAO:
             except:
                 return row['value']
         return default
-    
+
     @staticmethod
     def set(key: str, value):
         """Persist a config value."""
@@ -443,7 +470,7 @@ class ConfigDAO:
             "INSERT OR REPLACE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
             (key, json_value, datetime.now().isoformat())
         )
-    
+
     @staticmethod
     def get_all() -> Dict[str, Any]:
         """Return all config values."""
@@ -455,6 +482,113 @@ class ConfigDAO:
             except:
                 result[row['key']] = row['value']
         return result
+
+
+class ExcelProcessRecordDAO:
+    """Excel process record persistence helpers."""
+
+    @staticmethod
+    def create(file_path: str, original_filename: str, header_row: int, title_column: str, data_columns: List[str], prompt: str, total_rows: int) -> int:
+        """Create a new process record, return the id."""
+        import json
+        data_cols_json = json.dumps(data_columns, ensure_ascii=False)
+        cursor = db.execute(
+            """INSERT INTO excel_process_records
+               (file_path, original_filename, header_row, title_column, data_columns, prompt, total_rows, status, started_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?)""",
+            (file_path, original_filename, header_row, title_column, data_cols_json, prompt, total_rows, datetime.now().isoformat())
+        )
+        return cursor.lastrowid
+
+    @staticmethod
+    def update_success(record_id: int, output_path: str, success_rows: int, failed_rows: int):
+        """Update record on success (all rows processed successfully)."""
+        db.execute(
+            """UPDATE excel_process_records
+               SET status='completed', output_path=?, success_rows=?, failed_rows=?,
+                   processed_rows=success_rows+failed_rows, completed_at=?
+               WHERE id=?""",
+            (output_path, success_rows, failed_rows, datetime.now().isoformat(), record_id)
+        )
+
+    @staticmethod
+    def update_partial_success(record_id: int, output_path: str, success_rows: int, failed_rows: int):
+        """Update record when some rows failed (partial success)."""
+        db.execute(
+            """UPDATE excel_process_records
+               SET status='partial', output_path=?, success_rows=?, failed_rows=?,
+                   processed_rows=success_rows+failed_rows, completed_at=?
+               WHERE id=?""",
+            (output_path, success_rows, failed_rows, datetime.now().isoformat(), record_id)
+        )
+
+    @staticmethod
+    def update_stopped(record_id: int, output_path: str, success_rows: int, failed_rows: int):
+        """Update record when manually stopped."""
+        db.execute(
+            """UPDATE excel_process_records
+               SET status='stopped', output_path=?, success_rows=?, failed_rows=?,
+                   processed_rows=success_rows+failed_rows, completed_at=?
+               WHERE id=?""",
+            (output_path, success_rows, failed_rows, datetime.now().isoformat(), record_id)
+        )
+
+    @staticmethod
+    def update_error(record_id: int, error_message: str):
+        """Update record on error."""
+        db.execute(
+            """UPDATE excel_process_records
+               SET status='error', error_message=?, completed_at=?
+               WHERE id=?""",
+            (error_message, datetime.now().isoformat(), record_id)
+        )
+
+    @staticmethod
+    def update_prompt(record_id: int, prompt: str):
+        """Update prompt for a record."""
+        db.execute(
+            "UPDATE excel_process_records SET prompt=? WHERE id=?",
+            (prompt, record_id)
+        )
+
+    @staticmethod
+    def delete(record_id: int):
+        """Delete a process record."""
+        db.execute("DELETE FROM excel_process_records WHERE id=?", (record_id,))
+
+    @staticmethod
+    def get_recent(limit: int = 20) -> List[Dict[str, Any]]:
+        """Get recent process records."""
+        rows = db.fetchall(
+            "SELECT * FROM excel_process_records ORDER BY created_at DESC LIMIT ?",
+            (limit,)
+        )
+        import json
+        result = []
+        for row in rows:
+            record = dict(row)
+            if record.get('data_columns'):
+                try:
+                    record['data_columns'] = json.loads(record['data_columns'])
+                except:
+                    record['data_columns'] = []
+            result.append(record)
+        return result
+
+    @staticmethod
+    def get_by_id(record_id: int) -> Optional[Dict[str, Any]]:
+        """Get a record by id."""
+        row = db.fetchone("SELECT * FROM excel_process_records WHERE id=?", (record_id,))
+        if row:
+            import json
+            record = dict(row)
+            if record.get('data_columns'):
+                try:
+                    record['data_columns'] = json.loads(record['data_columns'])
+                except:
+                    record['data_columns'] = []
+            return record
+        return None
 
 
 def normalize_price_strategy(strategy: Optional[Dict[str, Any]]) -> Dict[str, Any]:

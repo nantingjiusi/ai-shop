@@ -67,6 +67,8 @@ const maxDetailImages = ref(20)
 const uploadRetryTimes = ref(3)
 const uploadDelayBetweenItems = ref(3000)
 
+const excelTestMode = ref(false)
+
 function getCookiePreview(value) {
   if (!value) return ''
   return value.length > 50 ? `${value.slice(0, 50)}...` : value
@@ -96,6 +98,10 @@ function editStrategy(item) {
 
 function closeEditor() {
   activeEditor.value = ''
+}
+
+function openEditor(name) {
+  activeEditor.value = name
 }
 
 function isEditorVisible(name) {
@@ -155,6 +161,8 @@ async function loadConfig() {
   maxDetailImages.value = Number(cfg.images?.max_detail || 20)
   uploadRetryTimes.value = Number(upload.retry_times ?? 3)
   uploadDelayBetweenItems.value = Number(upload.delay_between_items || 3000)
+
+  excelTestMode.value = Boolean(cfg.excel?.test_mode)
 
   doubanExtraPrompt.value = cfg.douban?.extra_prompt || ''
   doubanRequiredKeywords.value = (cfg.douban?.required_keywords || []).join(', ')
@@ -360,6 +368,7 @@ async function saveLimitConfig() {
     await store.updateConfig('images.max_detail', parseInt(maxDetailImages.value, 10))
     await store.updateConfig('upload.retry_times', Math.max(0, parseInt(uploadRetryTimes.value ?? 0, 10) || 0))
     await store.updateConfig('upload.delay_between_items', parseInt(uploadDelayBetweenItems.value, 10))
+    await store.updateConfig('excel.test_mode', excelTestMode.value)
     await loadConfig()
     message.success('数量限制保存成功')
     closeEditor()
@@ -754,6 +763,11 @@ onMounted(async () => {
           <NGridItem :span="24" :m-span="12">
             <NFormItem label="商品间隔时间 (ms)" size="small">
               <NInputNumber v-model:value="uploadDelayBetweenItems" :min="1000" :step="500" class="full-width" />
+            </NFormItem>
+          </NGridItem>
+          <NGridItem :span="24" :m-span="12">
+            <NFormItem label="Excel 测试模式" size="small">
+              <NSwitch v-model:value="excelTestMode" />
             </NFormItem>
           </NGridItem>
         </NGrid>

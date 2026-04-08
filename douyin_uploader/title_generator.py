@@ -390,6 +390,46 @@ class DoubanTitleGenerator:
         final_title = self._ensure_required_keywords(final_title, required_keywords)
         return final_title
 
+    def generate_title_simple(
+        self,
+        source_text: str,
+        price: str = "",
+        sizes: List[str] = None,
+        user_prompt: str = "",
+    ) -> str:
+        self._reload_runtime_config()
+        if not self.api_key:
+            raise DoubanAPIError("豆包 API Key 未配置，请先在后台配置")
+        if not self.model:
+            raise DoubanAPIError("豆包模型未配置，请先在后台配置")
+
+        if not source_text or not source_text.strip():
+            raise DoubanAPIError("标题来源文本为空，无法生成标题")
+
+        sizes = sizes or []
+        sizes_text = ", ".join([str(s) for s in sizes if s]) or "未提供"
+
+        prompt = f"""你是一个专业的抖音商品标题生成专家。请根据以下信息生成一个吸引眼球的商品标题。
+
+商品信息来源：
+{source_text}
+
+商品价格：{price if price else '未提供'}
+可选尺码：{sizes_text}
+商家要求：{user_prompt if user_prompt else '无'}
+
+要求：
+1. 标题简洁有力，突出商品卖点
+2. 符合抖音平台风格
+3. 不要出现品牌名、旗舰店等违规词
+4. 只输出标题，不要附加解释。"""
+
+        title = self._call_api(prompt)
+        if not title or not title.strip():
+            raise DoubanAPIError("豆包 API 返回空标题，请检查 API 配置")
+
+        return title.strip()
+
 
 def get_ocr_texts_from_json(json_data: Dict) -> List[str]:
     generator = DoubanTitleGenerator()

@@ -157,6 +157,134 @@ export const useAppStore = defineStore('app', () => {
     await api.post('/config/douban', payload)
   }
 
+  async function uploadExcel(file, headerRow = 1) {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await api.post('/excel/upload', formData, { params: { header_row: headerRow } })
+    return res.data
+  }
+
+  async function refreshPreview(filePath, headerRow = 1) {
+    const res = await api.get('/excel/preview', { params: { file_path: filePath, header_row: headerRow } })
+    return res.data
+  }
+
+  async function processExcel(params) {
+    const res = await api.post('/excel/process', params)
+    return res.data
+  }
+
+  async function retryFailedExcel(params) {
+    const res = await api.post('/excel/retry-failed', params)
+    return res.data
+  }
+
+  async function downloadExcel(filePath) {
+    const res = await api.get('/excel/download', { params: { file_path: filePath }, responseType: 'blob' })
+    const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filePath.split('/').pop()
+    a.click()
+    window.URL.revokeObjectURL(url)
+  }
+
+  async function deleteExcelRecord(recordId) {
+    await api.delete(`/excel/record/${recordId}`)
+  }
+
+  let excelWs = null
+  const excelProcessorStatus = ref({
+    running: false,
+    current: 0,
+    total: 0,
+    current_title: '',
+    errors: [],
+    completed_indices: [],
+    failed_indices: [],
+    output_path: '',
+    file_path: '',
+  })
+
+  function connectExcelProcessorWs() {
+    if (excelWs && excelWs.readyState === WebSocket.OPEN) return
+    try {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      const host = window.location.host
+      excelWs = new WebSocket(`${protocol}//${host}/ws/excel-processor`)
+
+      excelWs.onopen = () => {
+        console.log('[Excel WS] Connected')
+      }
+
+      excelWs.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data)
+          excelProcessorStatus.value = data
+        } catch (e) {
+          console.error('[Excel WS] Parse error:', e)
+        }
+      }
+
+      excelWs.onclose = () => {
+        excelWs = null
+        if (excelProcessorStatus.value.running) {
+          setTimeout(connectExcelProcessorWs, 3000)
+        }
+      }
+
+      excelWs.onerror = (error) => {
+        console.warn('[Excel WS] Error (may be transient):', error)
+      }
+    } catch (e) {
+      console.error('[Excel WS] Connection error:', e)
+    }
+  }
+
+  function disconnectExcelProcessorWs() {
+    if (excelWs) {
+      excelWs.close()
+      excelWs = null
+    }
+  }
+
+  async function fetchExcelProcessorStatus() {
+    const res = await api.get('/excel-processor/status')
+    excelProcessorStatus.value = res.data
+    return res.data
+  }
+
+  async function fetchExcelProcessRecords() {
+    const res = await api.get('/excel/records')
+    return res.data
+  }
+
+  async function fetchExcelProcessRecord(recordId) {
+    const res = await api.get(`/excel/record/${recordId}`)
+    return res.data
+  }
+
+  async function continueExcelProcess(recordId) {
+    const res = await api.post('/excel/continue', null, { params: { record_id: recordId } })
+    return res.data
+  }
+
+  async function updateRecordPrompt(recordId, prompt) {
+    const res = await api.post(`/excel/record/${recordId}/prompt`, null, { params: { prompt } })
+    return res.data
+  }
+
+  async function stopExcelProcessor() {
+    const res = await api.post('/excel-processor/stop')
+    return res.data
+  }
+
+  async function updateExcelProcessorStatus(params) {
+    const res = await api.post('/excel/update-status', params)
+    return res.data
+  }
+
   async function fetchShops() {
     const res = await api.get('/shops')
     return res.data.shops || {}
@@ -662,6 +790,12 @@ export const useAppStore = defineStore('app', () => {
     deletePricingStrategy,
     fetchDoubanConfig,
     updateDoubanConfig,
+    uploadExcel,
+    refreshPreview,
+    processExcel,
+    retryFailedExcel,
+    downloadExcel,
+    deleteExcelRecord,
     fetchShops,
     upsertShop,
     batchUpdateTitleSource,
@@ -735,7 +869,17 @@ export const useAppStore = defineStore('app', () => {
     saveBoardConfig,
     updateBoardConfig,
     resetBoardConfig,
-    toggleBoardTodo
+    toggleBoardTodo,
+    excelProcessorStatus,
+    connectExcelProcessorWs,
+    disconnectExcelProcessorWs,
+    fetchExcelProcessorStatus,
+    fetchExcelProcessRecords,
+    fetchExcelProcessRecord,
+    continueExcelProcess,
+    updateRecordPrompt,
+    updateExcelProcessorStatus,
+    stopExcelProcessor
   }
 })
 

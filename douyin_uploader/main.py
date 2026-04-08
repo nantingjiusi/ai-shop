@@ -10,7 +10,7 @@ from datetime import datetime
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Dict, List, Any
-from fastapi import FastAPI, HTTPException, WebSocket
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -47,6 +47,19 @@ async def lifespan(app: FastAPI):
     app_event_loop = asyncio.get_running_loop()
     if upload_broadcast_lock is None:
         upload_broadcast_lock = asyncio.Lock()
+
+    from database import ExcelProcessRecordDAO
+    running_records = ExcelProcessRecordDAO.get_recent(100)
+    for record in running_records:
+        if record.get('status') == 'running':
+            ExcelProcessRecordDAO.update_stopped(
+                record['id'],
+                record.get('output_path', ''),
+                record.get('success_rows', 0),
+                record.get('total_rows', 0) - record.get('success_rows', 0) - record.get('failed_rows', 0)
+            )
+            print(f"[Startup] Fixed stuck record {record['id']}")
+
     yield
 
 
@@ -114,6 +127,16 @@ class DoubanConfigRequest(BaseModel):
 class TitleSourceTestRequest(BaseModel):
     json_path: str
     title_source_configs: List[Dict[str, Any]] = []
+
+
+class ExcelProcessRequest(BaseModel):
+    file_path: str
+    original_filename: str = ""
+    header_row: int = 1
+    title_column: str = ""
+    data_columns: List[str] = []
+    prompt: str = ""
+    failed_indices: List[int] = []
 
 
 class DailyLogSaveRequest(BaseModel):
@@ -327,6 +350,29 @@ color_options_status = {
     "ws_clients": []
 }
 
+excel_processor_status = {
+    "running": False,
+    "current": 0,
+    "total": 0,
+    "current_title": "",
+    "errors": [],
+    "completed_indices": [],
+    "failed_indices": [],
+    "ws_clients": [],
+    "output_path": "",
+    "file_path": "",
+    "headers": [],
+    "preview_data": [],
+    "total_rows": 0,
+    "header_row": 1,
+    "title_column": "",
+    "data_columns": [],
+    "prompt": "",
+    "logs": [],
+}
+
+excel_processor_stop_event = None
+
 @app.get("/")
 async def root():
     if FRONTEND_DIR.exists():
@@ -522,6 +568,119 @@ async def update_douban_config(request: DoubanConfigRequest):
             "has_key": bool(incoming_api_key and (request.model or ''))
         }
     }
+
+
+@app.post("/api/excel/upload")
+async def upload_excel(file: UploadFile = File(...), header_row: int = 1):
+    from excel_processor import excel_processor
+    if not file:
+        raise HTTPException(status_code=400, detail="No file provided")
+    content = await file.read()
+    original_filename = file.filename
+    file_path = excel_processor.save_upload(content, file.filename)
+    headers, data = excel_processor.read_excel(file_path, header_row=header_row)
+    return {
+        "success": True,
+        "file_path": file_path,
+        "original_filename": original_filename,
+        "headers": headers,
+        "preview": data[:10],
+        "total_rows": len(data),
+    }
+
+
+@app.get("/api/excel/preview")
+async def get_excel_preview(file_path: str, header_row: int = 1):
+    from excel_processor import excel_processor
+    try:
+        headers, data = excel_processor.read_excel(file_path, header_row=header_row)
+        return {
+            "success": True,
+            "headers": headers,
+            "preview": data[:10],
+            "total_rows": len(data),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/excel/process")
+async def process_excel(request: ExcelProcessRequest):
+    global excel_processor_stop_event
+    import threading
+    import logging
+    logger = logging.getLogger(__name__)
+
+    logger.info(f"[Excel] process_excel called: file={request.file_path}, title_col={request.title_column}, data_cols={request.data_columns}")
+
+    if excel_processor_status["running"]:
+        logger.warning("[Excel] Task already running, rejecting")
+        return {"success": False, "message": "已有任务正在运行，请等待完成或先停止"}
+
+    excel_processor_stop_event = threading.Event()
+
+    task = asyncio.create_task(run_excel_processor_task(
+        file_path=request.file_path,
+        original_filename=request.original_filename,
+        header_row=request.header_row,
+        title_column=request.title_column,
+        data_columns=request.data_columns,
+        prompt=request.prompt,
+    ))
+    task.add_done_callback(lambda t: logger.info(f"[Excel] Task completed with result: {t.result() if not t.exception() else t.exception()}"))
+
+    logger.info("[Excel] Task created and scheduled")
+    return {
+        "success": True,
+        "message": "任务已启动，请通过状态接口查看进度"
+    }
+
+
+@app.post("/api/excel/retry-failed")
+async def retry_failed_excel(request: ExcelProcessRequest):
+    from excel_processor import excel_processor
+    try:
+        failed_indices = request.failed_indices
+        if not failed_indices:
+            return {"success": False, "message": "没有失败行需要重试"}
+
+        headers, data = excel_processor.read_excel(request.file_path, header_row=request.header_row)
+        results, errors = excel_processor.process_data(
+            data=data,
+            prompt=request.prompt,
+            title_column=request.title_column,
+            data_columns=request.data_columns,
+            retry_indices=failed_indices,
+        )
+        output_path = excel_processor.write_excel(
+            request.file_path, data, headers, request.file_path,
+            header_row=request.header_row, title_column=request.title_column,
+            update_rows=results
+        )
+        return {
+            "success": True,
+            "output_path": output_path,
+            "processed_count": len(results),
+            "error_count": len(errors),
+            "errors": errors[:20],
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/excel/download")
+async def download_excel(file_path: str):
+    from fastapi.responses import FileResponse
+    from pathlib import Path
+    path = Path(file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(
+        path,
+        filename=path.name,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
 
 @app.post("/api/login")
 async def login(request: LoginRequest):
@@ -2190,6 +2349,19 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             from concurrent_scraper import ConcurrentScraperManager
                             from database import ConfigDAO
 
+                            def on_scrape_success(result):
+                                folder_path = result.get('folder')
+                                if folder_path:
+                                    try:
+                                        queue_manager = get_task_queue()
+                                        task_id = queue_manager.add_task(folder_path)
+                                        if task_id:
+                                            log_msg(f"采集成功，已加入上传队列: {folder_path}")
+                                        else:
+                                            log_msg(f"采集成功，但加入上传队列失败: {folder_path}")
+                                    except Exception as e:
+                                        log_msg(f"加入上传队列异常: {e}")
+
                             scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
 
                             concurrent_manager = ConcurrentScraperManager(
@@ -2202,37 +2374,27 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                 should_stop=should_stop,
                                 warning_logger=warn_msg,
                                 input_file=input_file,
+                                on_success_callback=on_scrape_success,
                             )
 
                             batch_results = concurrent_manager.scrape_batch(tasks)
 
                             for result in batch_results:
-                                if result.get('success'):
-                                    folder_path = result.get('folder')
-                                    if folder_path:
-                                        try:
-                                            queue_manager = get_task_queue()
-                                            task_id = queue_manager.add_task(folder_path)
-                                            if task_id:
-                                                log_msg(f"采集成功，已加入上传队列: {folder_path}")
-                                            else:
-                                                log_msg(f"采集成功，但加入上传队列失败: {folder_path}")
-                                        except Exception as e:
-                                            log_msg(f"加入上传队列异常: {e}")
-                                            log_msg("本次采集结果已保存，但加入上传队列失败")
-                                else:
+                                if not result.get('success'):
                                     error_message = result.get("error") or result.get("url", "")
-                                    warn_msg({
-                                        "code": "scrape_failed",
-                                        "message": f"采集失败，未生成商品目录: {error_message}",
-                                        "detail": {
-                                            "url": result.get("url", ""),
-                                            "item_id": result.get("item_id", ""),
-                                            "title": result.get("title", ""),
-                                            "folder_path": result.get("folder", ""),
-                                        },
-                                    })
-                                    log_msg(f"采集失败，未生成商品目录: {error_message}")
+                                    if error_message and error_message != 'stopped':
+                                        if scraper_status["running"] and not (scraper_stop_event and scraper_stop_event.is_set()):
+                                            warn_msg({
+                                                "code": "scrape_failed",
+                                                "message": f"采集失败，未生成商品目录: {error_message}",
+                                                "detail": {
+                                                    "url": result.get("url", ""),
+                                                    "item_id": result.get("item_id", ""),
+                                                    "title": result.get("title", ""),
+                                                    "folder_path": result.get("folder", ""),
+                                                },
+                                            })
+                                            log_msg(f"采集失败，未生成商品目录: {error_message}")
 
                             if not scraper_status["running"]:
                                 log_msg("采集已收到停止信号，退出当前任务循环")
@@ -2255,6 +2417,26 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
 
                         from concurrent_scraper import ConcurrentScraperManager
                         from database import ConfigDAO
+                        def on_scrape_success(result):
+                            folder_path = result.get('folder')
+                            if folder_path:
+                                try:
+                                    queue_manager = get_task_queue()
+                                    task_id = queue_manager.add_task(folder_path)
+                                    if task_id:
+                                        log_msg(f"采集成功，已加入上传队列: {folder_path}")
+                                    else:
+                                        from task_queue import _get_task_id
+                                        from database import ProcessedTaskDAO, TaskDAO
+                                        tid = _get_task_id(folder_path)
+                                        if ProcessedTaskDAO.is_processed(tid):
+                                            log_msg(f"商品已处理过，跳过: {tid}")
+                                        elif TaskDAO.get_task(tid):
+                                            log_msg(f"商品已在队列中，跳过: {tid}")
+                                        else:
+                                            log_msg(f"添加队列失败，未知原因: {tid}")
+                                except Exception as e:
+                                    log_msg(f"加入上传队列异常: {e}")
 
                         scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
                         link_tasks = [{"link": url, "offset": i} for i, url in enumerate(links)]
@@ -2268,37 +2450,27 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             logger=log_msg,
                             should_stop=should_stop,
                             warning_logger=warn_msg,
+                            on_success_callback=on_scrape_success,
                         )
 
                         batch_results = concurrent_manager.scrape_batch(link_tasks)
 
                         for result in batch_results:
                             scraper_status["current"] = result.get("offset", 0) + 1
-
-                            if result.get('success'):
-                                folder_path = result.get('folder')
-                                if folder_path:
-                                    try:
-                                        queue_manager = get_task_queue()
-                                        task_id = queue_manager.add_task(folder_path)
-                                        if task_id:
-                                            log_msg(f"采集成功，已加入上传队列: {folder_path}")
-                                            log_msg(f"输出目录: {folder_path}")
-                                    except Exception as e:
-                                        log_msg(f"加入上传队列异常: {e}")
-                                        log_msg(f"队列处理失败: {e}")
-                            else:
-                                warn_msg({
-                                    "code": "scrape_failed",
-                                    "message": f"采集失败: {result.get('error') or result.get('url', '')}",
-                                    "detail": {
-                                        "url": result.get("url", ""),
-                                        "item_id": result.get("item_id", ""),
-                                        "title": result.get("title", ""),
-                                        "folder_path": result.get("folder", ""),
-                                    },
-                                })
-                                log_msg(f"采集失败: {result.get('error')}")
+                            if not result.get('success'):
+                                error_msg = result.get('error', '')
+                                if error_msg and error_msg != 'stopped':
+                                    warn_msg({
+                                        "code": "scrape_failed",
+                                        "message": f"采集失败: {error_msg}",
+                                        "detail": {
+                                            "url": result.get("url", ""),
+                                            "item_id": result.get("item_id", ""),
+                                            "title": result.get("title", ""),
+                                            "folder_path": result.get("folder", ""),
+                                        },
+                                    })
+                                    log_msg(f"采集失败: {error_msg}")
 
                         scraper_status["running"] = False
                         scraper_status["idle_timed_out"] = False
@@ -2470,6 +2642,380 @@ async def reset_scraper():
     scraper_stop_event = None
     await broadcast_scraper_status()
     return {"success": True}
+
+
+async def broadcast_excel_processor_status():
+    status = {
+        "running": excel_processor_status["running"],
+        "current": excel_processor_status["current"],
+        "total": excel_processor_status["total"],
+        "current_title": excel_processor_status["current_title"],
+        "errors": excel_processor_status["errors"][-20:],
+        "completed_indices": excel_processor_status["completed_indices"],
+        "failed_indices": excel_processor_status["failed_indices"],
+        "output_path": excel_processor_status["output_path"],
+        "file_path": excel_processor_status["file_path"],
+        "headers": excel_processor_status.get("headers", []),
+        "preview_data": excel_processor_status.get("preview_data", []),
+        "total_rows": excel_processor_status.get("total_rows", 0),
+        "header_row": excel_processor_status.get("header_row", 1),
+        "title_column": excel_processor_status.get("title_column", ""),
+        "data_columns": excel_processor_status.get("data_columns", []),
+        "prompt": excel_processor_status.get("prompt", ""),
+        "logs": excel_processor_status.get("logs", []),
+    }
+    for client in excel_processor_status["ws_clients"]:
+        try:
+            await client.send_json(status)
+        except:
+            pass
+
+
+def add_excel_log(message):
+    """Add a log message to the status and broadcast."""
+    excel_processor_status["logs"].append({
+        "time": datetime.now().strftime("%H:%M:%S"),
+        "message": message
+    })
+    if len(excel_processor_status["logs"]) > 100:
+        excel_processor_status["logs"] = excel_processor_status["logs"][-100:]
+
+
+@app.websocket("/ws/excel-processor")
+async def websocket_excel_processor(websocket: WebSocket):
+    await websocket.accept()
+    excel_processor_status["ws_clients"].append(websocket)
+    try:
+        await websocket.send_json({
+            "running": excel_processor_status["running"],
+            "current": excel_processor_status["current"],
+            "total": excel_processor_status["total"],
+            "current_title": excel_processor_status["current_title"],
+            "errors": excel_processor_status["errors"][-20:],
+            "completed_indices": excel_processor_status["completed_indices"],
+            "failed_indices": excel_processor_status["failed_indices"],
+            "output_path": excel_processor_status["output_path"],
+            "file_path": excel_processor_status["file_path"],
+            "headers": excel_processor_status.get("headers", []),
+            "preview_data": excel_processor_status.get("preview_data", []),
+            "total_rows": excel_processor_status.get("total_rows", 0),
+            "header_row": excel_processor_status.get("header_row", 1),
+            "title_column": excel_processor_status.get("title_column", ""),
+            "data_columns": excel_processor_status.get("data_columns", []),
+            "prompt": excel_processor_status.get("prompt", ""),
+            "logs": excel_processor_status.get("logs", []),
+        })
+
+        while True:
+            data = await websocket.receive()
+            if "text" in data and data["text"] == "ping":
+                await websocket.send_text("pong")
+    except:
+        pass
+    finally:
+        if websocket in excel_processor_status["ws_clients"]:
+            excel_processor_status["ws_clients"].remove(websocket)
+
+
+@app.get("/api/excel-processor/status")
+async def get_excel_processor_status():
+    return {
+        "running": excel_processor_status["running"],
+        "current": excel_processor_status["current"],
+        "total": excel_processor_status["total"],
+        "current_title": excel_processor_status["current_title"],
+        "errors": excel_processor_status["errors"][-20:],
+        "completed_indices": excel_processor_status["completed_indices"],
+        "failed_indices": excel_processor_status["failed_indices"],
+        "output_path": excel_processor_status["output_path"],
+        "file_path": excel_processor_status["file_path"],
+        "record_id": excel_processor_status.get("record_id"),
+        "headers": excel_processor_status.get("headers", []),
+        "preview_data": excel_processor_status.get("preview_data", []),
+        "total_rows": excel_processor_status.get("total_rows", 0),
+        "header_row": excel_processor_status.get("header_row", 1),
+        "title_column": excel_processor_status.get("title_column", ""),
+        "data_columns": excel_processor_status.get("data_columns", []),
+        "prompt": excel_processor_status.get("prompt", ""),
+        "logs": excel_processor_status.get("logs", []),
+    }
+
+
+@app.get("/api/excel/records")
+async def get_excel_process_records(limit: int = 20):
+    from database import ExcelProcessRecordDAO
+    records = ExcelProcessRecordDAO.get_recent(limit)
+    return {"success": True, "records": records}
+
+
+@app.get("/api/excel/record/{record_id}")
+async def get_excel_process_record(record_id: int):
+    from database import ExcelProcessRecordDAO
+    record = ExcelProcessRecordDAO.get_by_id(record_id)
+    if not record:
+        return {"success": False, "message": "记录不存在"}
+    return {"success": True, "record": record}
+
+
+@app.post("/api/excel/record/{record_id}/prompt")
+async def update_excel_record_prompt(record_id: int, prompt: str = Query(...)):
+    from database import ExcelProcessRecordDAO
+    record = ExcelProcessRecordDAO.get_by_id(record_id)
+    if not record:
+        return {"success": False, "message": "记录不存在"}
+    ExcelProcessRecordDAO.update_prompt(record_id, prompt)
+    return {"success": True}
+
+
+@app.delete("/api/excel/record/{record_id}")
+async def delete_excel_record(record_id: int):
+    from database import ExcelProcessRecordDAO
+    record = ExcelProcessRecordDAO.get_by_id(record_id)
+    if not record:
+        return {"success": False, "message": "记录不存在"}
+    ExcelProcessRecordDAO.delete(record_id)
+    return {"success": True}
+
+
+@app.post("/api/excel/continue")
+async def continue_excel_process(record_id: int):
+    global excel_processor_stop_event
+    import threading
+
+    if excel_processor_status["running"]:
+        return {"success": False, "message": "已有任务正在运行"}
+
+    from database import ExcelProcessRecordDAO
+    record = ExcelProcessRecordDAO.get_by_id(record_id)
+    if not record:
+        return {"success": False, "message": "记录不存在"}
+
+    excel_processor_stop_event = threading.Event()
+
+    asyncio.create_task(run_excel_processor_task(
+        file_path=record["file_path"],
+        original_filename=record.get("original_filename", ""),
+        header_row=record["header_row"],
+        title_column=record["title_column"],
+        data_columns=record["data_columns"],
+        prompt=record["prompt"],
+        continue_from_record_id=record_id,
+    ))
+
+    return {"success": True, "message": "继续处理任务已启动"}
+
+
+@app.post("/api/excel-processor/stop")
+async def stop_excel_processor():
+    global excel_processor_stop_event
+    if excel_processor_stop_event:
+        excel_processor_stop_event.set()
+    excel_processor_status["running"] = False
+    await broadcast_excel_processor_status()
+    return {"success": True}
+
+
+@app.post("/api/excel/update-status")
+async def update_excel_processor_status(
+    file_path: str = None,
+    headers: List[str] = None,
+    preview_data: List = None,
+    total_rows: int = None,
+    header_row: int = None,
+    title_column: str = None,
+    data_columns: List[str] = None,
+    prompt: str = None,
+):
+    if file_path is not None:
+        excel_processor_status["file_path"] = file_path
+    if headers is not None:
+        excel_processor_status["headers"] = headers
+    if preview_data is not None:
+        excel_processor_status["preview_data"] = preview_data
+    if total_rows is not None:
+        excel_processor_status["total_rows"] = total_rows
+    if header_row is not None:
+        excel_processor_status["header_row"] = header_row
+    if title_column is not None:
+        excel_processor_status["title_column"] = title_column
+    if data_columns is not None:
+        excel_processor_status["data_columns"] = data_columns
+    if prompt is not None:
+        excel_processor_status["prompt"] = prompt
+    return {"success": True}
+
+
+async def run_excel_processor_task(
+    file_path: str,
+    original_filename: str,
+    header_row: int,
+    title_column: str,
+    data_columns: List[str],
+    prompt: str,
+    continue_from_record_id: int = None,
+):
+    global excel_processor_stop_event
+
+    from excel_processor import excel_processor
+    from database import ConfigDAO, ExcelProcessRecordDAO
+
+    excel_processor_status["running"] = True
+    excel_processor_status["current"] = 0
+    excel_processor_status["total"] = 0
+    excel_processor_status["current_title"] = ""
+    excel_processor_status["errors"] = []
+    excel_processor_status["completed_indices"] = []
+    excel_processor_status["failed_indices"] = []
+    excel_processor_status["output_path"] = ""
+    excel_processor_status["file_path"] = file_path
+    excel_processor_status["header_row"] = header_row
+    excel_processor_status["title_column"] = title_column
+    excel_processor_status["data_columns"] = data_columns
+    excel_processor_status["prompt"] = prompt
+    excel_processor_status["logs"] = []
+
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.info(f"[Excel] Task started: file={file_path}, header_row={header_row}, title_col={title_column}")
+
+    from database import ExcelProcessRecordDAO
+
+    test_mode = ConfigDAO.get("excel.test_mode", False)
+    import asyncio
+
+    add_excel_log(f"任务开始: {file_path} (调试模式: {test_mode})")
+
+    record_id = None
+    try:
+        headers, data = excel_processor.read_excel(file_path, header_row=header_row)
+        total = len(data)
+        logger.info(f"[Excel] read_excel result: {len(headers)} headers, {total} rows, first row: {data[0] if data else 'empty'}")
+        excel_processor_status["total"] = total
+        excel_processor_status["total_rows"] = total
+        excel_processor_status["headers"] = headers
+        excel_processor_status["preview_data"] = data[:10] if data else []
+
+        if test_mode:
+            logger.info(f"[Excel] Test mode enabled, processing {total} rows")
+
+        record_id = ExcelProcessRecordDAO.create(
+            file_path=file_path,
+            original_filename=original_filename,
+            header_row=header_row,
+            title_column=title_column,
+            data_columns=data_columns,
+            prompt=prompt,
+            total_rows=total
+        )
+        excel_processor_status["record_id"] = record_id
+
+        generator = None if test_mode else __import__('title_generator', fromlist=['DoubanTitleGenerator']).DoubanTitleGenerator()
+        results = []
+        completed = []
+        failed = []
+        errors = []
+
+        skipped_count = 0
+        if continue_from_record_id:
+            existing_record = ExcelProcessRecordDAO.get_by_id(continue_from_record_id)
+            if existing_record and existing_record.get("success_rows", 0) > 0:
+                skipped_count = existing_record.get("success_rows", 0)
+                logger.info(f"[Excel] Continuing from record {continue_from_record_id}, skipping {skipped_count} already processed rows")
+
+        for idx, row in enumerate(data):
+            if idx < skipped_count:
+                continue
+
+            if excel_processor_stop_event and excel_processor_stop_event.is_set():
+                logger.info(f"[Excel] Stop event set, breaking at row {idx+1}")
+                break
+
+            excel_processor_status["current"] = idx + 1
+
+            combined_texts = []
+            for col in data_columns:
+                val = row.get(col, "")
+                if val is not None and str(val).strip():
+                    combined_texts.append(str(val))
+
+            if not combined_texts:
+                errors.append({"row": idx + 1, "error": "No data in selected columns"})
+                failed.append(idx)
+                continue
+
+            source_text = "\n".join(combined_texts)
+            excel_processor_status["current_title"] = source_text[:50]
+
+            try:
+                full_prompt = f"[数据列内容]\n{source_text}\n\n[商家要求]\n{prompt}"
+                logger.info(f"[Excel] Row {idx+1}/{total} prompt: {full_prompt[:100]}...")
+                loop = asyncio.get_event_loop()
+                if test_mode:
+                    await asyncio.sleep(0.3)
+                    new_title = source_text
+                    add_excel_log(f"[调试] 第 {idx+1}/{total} 行 → {source_text[:30]}...")
+                else:
+                    new_title = await loop.run_in_executor(
+                        None,
+                        lambda: generator.generate_title_simple(
+                            source_text=source_text,
+                            price=str(row.get("价格", "")),
+                            sizes=[],
+                            user_prompt=prompt,
+                        )
+                    )
+                    logger.info(f"[Excel] Row {idx+1}/{total} prompt: {source_text[:50]}... → output: {new_title}")
+                    add_excel_log(f"第 {idx+1}/{total} 行 → {source_text[:25]}... → {new_title}")
+                results.append({"index": idx, title_column: new_title})
+                completed.append(idx)
+            except Exception as e:
+                logger.error(f"[Excel] Row {idx+1} error: {e}")
+                add_excel_log(f"第 {idx+1} 行失败 → {source_text[:25]}... → 错误: {str(e)[:50]}")
+                errors.append({"row": idx + 1, "error": str(e)})
+                failed.append(idx)
+
+            if (idx + 1) % 5 == 0 or idx == total - 1:
+                excel_processor_status["completed_indices"] = completed.copy()
+                excel_processor_status["failed_indices"] = failed.copy()
+                await broadcast_excel_processor_status()
+                add_excel_log(f"进度: {idx+1}/{total}, 成功 {len(completed)}, 失败 {len(failed)}")
+                logger.info(f"[Excel] Progress: {idx+1}/{total}, completed={len(completed)}, failed={len(failed)}")
+
+        logger.info(f"[Excel] Loop finished. Writing output... results count={len(results)}")
+        output_path = excel_processor.write_excel(
+            file_path, data, headers, file_path,
+            header_row=header_row, title_column=title_column,
+            update_rows=results
+        )
+        logger.info(f"[Excel] write_excel returned: {output_path}")
+
+        excel_processor_status["output_path"] = output_path
+        excel_processor_status["completed_indices"] = completed
+        excel_processor_status["failed_indices"] = failed
+
+        stopped = excel_processor_stop_event and excel_processor_stop_event.is_set()
+        stopped_count = total - len(completed) - len(failed)
+        if stopped:
+            ExcelProcessRecordDAO.update_stopped(record_id, output_path, len(completed), len(failed) + stopped_count)
+        elif len(failed) > 0:
+            ExcelProcessRecordDAO.update_partial_success(record_id, output_path, len(completed), len(failed))
+        else:
+            ExcelProcessRecordDAO.update_success(record_id, output_path, len(completed), len(failed))
+
+    except Exception as e:
+        import traceback
+        logger.error(f"[Excel] Exception: {e}")
+        logger.error(f"[Excel] Traceback: {traceback.format_exc()}")
+        print(f"[Excel] EXCEPTION: {e}")
+        print(traceback.format_exc())
+        excel_processor_status["errors"].append({"row": 0, "error": str(e)})
+        if record_id:
+            ExcelProcessRecordDAO.update_error(record_id, str(e))
+
+    excel_processor_status["running"] = False
+    excel_processor_status["current_title"] = ""
+    await broadcast_excel_processor_status()
+
 
 @app.get("/api/scrape/file-state")
 async def get_file_state():
