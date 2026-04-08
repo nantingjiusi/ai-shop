@@ -309,6 +309,33 @@ class Database:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS wash_label_templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                width INTEGER DEFAULT 450,
+                height INTEGER DEFAULT 600,
+                title TEXT DEFAULT '',
+                product_name TEXT DEFAULT '',
+                fabric TEXT DEFAULT '',
+                lining TEXT DEFAULT '',
+                color TEXT DEFAULT '',
+                size TEXT DEFAULT '',
+                standard TEXT DEFAULT '',
+                safety_level TEXT DEFAULT '',
+                wash_instruction TEXT DEFAULT '',
+                brand TEXT DEFAULT '',
+                manufacturer TEXT DEFAULT '',
+                address TEXT DEFAULT '',
+                wash_30 INTEGER DEFAULT 1,
+                no_bleach INTEGER DEFAULT 1,
+                line_dry INTEGER DEFAULT 1,
+                no_dry_clean INTEGER DEFAULT 1,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
 
@@ -1811,6 +1838,120 @@ class TitleCacheDAO:
     @staticmethod
     def get_all_cached_titles() -> List[Dict]:
         return db.fetchall("SELECT * FROM title_cache ORDER BY cached_at DESC")
+
+
+# ============================================================================
+# Wash Label Template DAO
+# ============================================================================
+
+class WashLabelTemplateDAO:
+    """Database access for wash label templates."""
+
+    @staticmethod
+    def list_all() -> List[Dict[str, Any]]:
+        rows = db.fetchall("SELECT * FROM wash_label_templates ORDER BY name", ())
+        return [WashLabelTemplateDAO._normalize_row(r) for r in rows]
+
+    @staticmethod
+    def get_by_id(template_id: int) -> Optional[Dict[str, Any]]:
+        row = db.fetchone("SELECT * FROM wash_label_templates WHERE id = ?", (template_id,))
+        return WashLabelTemplateDAO._normalize_row(row) if row else None
+
+    @staticmethod
+    def get_by_name(name: str) -> Optional[Dict[str, Any]]:
+        row = db.fetchone("SELECT * FROM wash_label_templates WHERE name = ?", (name,))
+        return WashLabelTemplateDAO._normalize_row(row) if row else None
+
+    @staticmethod
+    def _normalize_row(row: Dict[str, Any]) -> Dict[str, Any]:
+        if not row:
+            return row
+        row = dict(row)
+        for bool_field in ['wash_30', 'no_bleach', 'line_dry', 'no_dry_clean']:
+            if bool_field in row:
+                row[bool_field] = bool(row[bool_field])
+        return row
+
+    @staticmethod
+    def create(data: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        cursor = db.execute(
+            """
+            INSERT INTO wash_label_templates
+            (name, width, height, title, product_name, fabric, lining, color, size,
+             standard, safety_level, wash_instruction, brand, manufacturer, address,
+             wash_30, no_bleach, line_dry, no_dry_clean, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                data.get('name', ''),
+                int(data.get('width', 450)),
+                int(data.get('height', 600)),
+                data.get('title', ''),
+                data.get('product_name', ''),
+                data.get('fabric', ''),
+                data.get('lining', ''),
+                data.get('color', ''),
+                data.get('size', ''),
+                data.get('standard', ''),
+                data.get('safety_level', ''),
+                data.get('wash_instruction', ''),
+                data.get('brand', ''),
+                data.get('manufacturer', ''),
+                data.get('address', ''),
+                1 if data.get('wash_30', True) else 0,
+                1 if data.get('no_bleach', True) else 0,
+                1 if data.get('line_dry', True) else 0,
+                1 if data.get('no_dry_clean', True) else 0,
+                now, now,
+            )
+        )
+        return WashLabelTemplateDAO.get_by_id(cursor.lastrowid)
+
+    @staticmethod
+    def update(template_id: int, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        existing = WashLabelTemplateDAO.get_by_id(template_id)
+        if not existing:
+            return None
+        now = datetime.now().isoformat()
+        db.execute(
+            """
+            UPDATE wash_label_templates SET
+                name=?, width=?, height=?, title=?, product_name=?, fabric=?,
+                lining=?, color=?, size=?, standard=?, safety_level=?,
+                wash_instruction=?, brand=?, manufacturer=?, address=?,
+                wash_30=?, no_bleach=?, line_dry=?, no_dry_clean=?, updated_at=?
+            WHERE id=?
+            """,
+            (
+                data.get('name', existing['name']),
+                int(data.get('width', existing['width'])),
+                int(data.get('height', existing['height'])),
+                data.get('title', existing['title']),
+                data.get('product_name', existing['product_name']),
+                data.get('fabric', existing['fabric']),
+                data.get('lining', existing['lining']),
+                data.get('color', existing['color']),
+                data.get('size', existing['size']),
+                data.get('standard', existing['standard']),
+                data.get('safety_level', existing['safety_level']),
+                data.get('wash_instruction', existing['wash_instruction']),
+                data.get('brand', existing['brand']),
+                data.get('manufacturer', existing['manufacturer']),
+                data.get('address', existing['address']),
+                1 if data.get('wash_30', True) else 0,
+                1 if data.get('no_bleach', True) else 0,
+                1 if data.get('line_dry', True) else 0,
+                1 if data.get('no_dry_clean', True) else 0,
+                now, template_id,
+            )
+        )
+        return WashLabelTemplateDAO.get_by_id(template_id)
+
+    @staticmethod
+    def delete(template_id: int):
+        db.execute("DELETE FROM wash_label_templates WHERE id = ?", (template_id,))
+        return True
 
 
 # ============================================================================

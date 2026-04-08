@@ -76,9 +76,11 @@ app.add_middleware(
 from routes.shop_details import router as shop_details_router
 from routes.knowledge import router as knowledge_router
 from routes.product_supplement import router as product_supplement_router
+from routes.wash_label import router as wash_label_router
 app.include_router(shop_details_router)
 app.include_router(knowledge_router)
 app.include_router(product_supplement_router)
+app.include_router(wash_label_router)
 
 class PriceStrategy(BaseModel):
     percentage: float
@@ -2994,13 +2996,25 @@ async def run_excel_processor_task(
         excel_processor_status["failed_indices"] = failed
 
         stopped = excel_processor_stop_event and excel_processor_stop_event.is_set()
-        stopped_count = total - len(completed) - len(failed)
+
+        existing_success = 0
+        existing_failed = 0
+        if continue_from_record_id:
+            existing_record = ExcelProcessRecordDAO.get_by_id(continue_from_record_id)
+            if existing_record:
+                existing_success = existing_record.get("success_rows", 0) or 0
+                existing_failed = existing_record.get("failed_rows", 0) or 0
+
+        total_success = existing_success + len(completed)
+        total_failed = existing_failed + len(failed)
+        stopped_count = total - len(completed) - len(failed) - existing_success - existing_failed
+
         if stopped:
-            ExcelProcessRecordDAO.update_stopped(record_id, output_path, len(completed), len(failed) + stopped_count)
+            ExcelProcessRecordDAO.update_stopped(record_id, output_path, total_success, total_failed + stopped_count)
         elif len(failed) > 0:
-            ExcelProcessRecordDAO.update_partial_success(record_id, output_path, len(completed), len(failed))
+            ExcelProcessRecordDAO.update_partial_success(record_id, output_path, total_success, total_failed)
         else:
-            ExcelProcessRecordDAO.update_success(record_id, output_path, len(completed), len(failed))
+            ExcelProcessRecordDAO.update_success(record_id, output_path, total_success, total_failed)
 
     except Exception as e:
         import traceback
