@@ -33,6 +33,7 @@ import KnowledgePanel from './components/KnowledgePanel.vue'
 import SizeChartSupplementPanel from './components/SizeChartSupplementPanel.vue'
 import ExcelProcessorPanel from './components/ExcelProcessorPanel.vue'
 import WashLabelPanel from './components/WashLabelPanel.vue'
+import WashLabelStrategyPanel from './components/WashLabelStrategyPanel.vue'
 
 const HEADER_HEIGHT = 86
 
@@ -88,7 +89,8 @@ const secondaryTabs = [
   { id: 'color-options', name: '颜色图补充', icon: '🎨', desc: '补采颜色图资源并查看专用日志。' },
   { id: 'size-chart-supplement', name: '尺码图补充', icon: '📏', desc: '为缺少尺码图的失败任务补充详情图。' },
   { id: 'excel-processor', name: 'Excel处理', icon: '📊', desc: '上传Excel文件，使用AI批量处理数据。' },
-  { id: 'wash-label', name: '水洗标', icon: '🏷️', desc: '生成和管理水洗标模板。' }
+  { id: 'wash-label', name: '水洗标', icon: '🏷️', desc: '生成和管理水洗标模板。' },
+  { id: 'wash-label-strategy', name: '水洗标策略', icon: '⚙️', desc: '配置自动生成策略和缓存管理。' }
 ]
 
 const tabs = [...primaryTabs, ...secondaryTabs]
@@ -177,6 +179,8 @@ const renderPanel = computed(() => {
       return ExcelProcessorPanel
     case 'wash-label':
       return WashLabelPanel
+    case 'wash-label-strategy':
+      return WashLabelStrategyPanel
     default:
       return WorkBoardPanel
   }

@@ -157,6 +157,11 @@ export const useAppStore = defineStore('app', () => {
     await api.post('/config/douban', payload)
   }
 
+  async function testDoubanConfig() {
+    const res = await api.post('/config/douban/test')
+    return res.data
+  }
+
   async function uploadExcel(file, headerRow = 1) {
     const formData = new FormData()
     formData.append('file', file)
@@ -265,13 +270,22 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
-  async function continueExcelProcess(recordId) {
-    const res = await api.post('/excel/continue', null, { params: { record_id: recordId } })
+  async function continueExcelProcess(recordId, cursor = null) {
+    const params = { record_id: recordId }
+    if (cursor !== null) {
+      params.cursor = cursor
+    }
+    const res = await api.post('/excel/continue', null, { params })
     return res.data
   }
 
   async function updateRecordPrompt(recordId, prompt) {
     const res = await api.post(`/excel/record/${recordId}/prompt`, null, { params: { prompt } })
+    return res.data
+  }
+
+  async function updateExcelCursor(recordId, cursor) {
+    const res = await api.post(`/excel/record/${recordId}/cursor`, null, { params: { cursor } })
     return res.data
   }
 
@@ -790,12 +804,14 @@ export const useAppStore = defineStore('app', () => {
     deletePricingStrategy,
     fetchDoubanConfig,
     updateDoubanConfig,
+    testDoubanConfig,
     uploadExcel,
     refreshPreview,
     processExcel,
     retryFailedExcel,
     downloadExcel,
     deleteExcelRecord,
+    updateExcelCursor,
     fetchShops,
     upsertShop,
     batchUpdateTitleSource,

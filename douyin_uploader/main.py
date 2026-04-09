@@ -572,6 +572,32 @@ async def update_douban_config(request: DoubanConfigRequest):
     }
 
 
+@app.post("/api/config/douban/test")
+async def test_douban_config():
+    from title_generator import DoubanTitleGenerator
+    try:
+        generator = DoubanTitleGenerator()
+        summary = generator.get_runtime_config_summary()
+        if not summary.get("api_key") or not summary.get("model"):
+            return {"success": False, "message": "请先配置豆包 API Key 和模型"}
+
+        test_text = "测试商品信息"
+        result = generator.generate_title_simple(
+            source_text=test_text,
+            price="99",
+            sizes=["S", "M", "L"],
+            user_prompt="这是一条测试数据"
+        )
+        return {
+            "success": True,
+            "message": "连接成功",
+            "model": summary.get("model", ""),
+            "test_result": result
+        }
+    except Exception as e:
+        return {"success": False, "message": f"测试失败: {str(e)}"}
+
+
 @app.post("/api/excel/upload")
 async def upload_excel(file: UploadFile = File(...), header_row: int = 1):
     from excel_processor import excel_processor
@@ -2364,6 +2390,13 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                     except Exception as e:
                                         log_msg(f"加入上传队列异常: {e}")
 
+                                    try:
+                                        from routes.wash_label import _generate_for_info_json
+                                        info_json_path = os.path.join(folder_path, "info.json")
+                                        _generate_for_info_json(info_json_path)
+                                    except Exception as e:
+                                        log_msg(f"生成水洗标异常: {e}")
+
                             scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
 
                             concurrent_manager = ConcurrentScraperManager(
@@ -2440,7 +2473,12 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                 except Exception as e:
                                     log_msg(f"加入上传队列异常: {e}")
 
-                        scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
+                                try:
+                                    from routes.wash_label import _generate_for_info_json
+                                    info_json_path = os.path.join(folder_path, "info.json")
+                                    _generate_for_info_json(info_json_path)
+                                except Exception as e:
+                                    log_msg(f"生成水洗标异常: {e}")
                         link_tasks = [{"link": url, "offset": i} for i, url in enumerate(links)]
 
                         concurrent_manager = ConcurrentScraperManager(
@@ -2780,7 +2818,7 @@ async def delete_excel_record(record_id: int):
 
 
 @app.post("/api/excel/continue")
-async def continue_excel_process(record_id: int):
+async def continue_excel_process(record_id: int, cursor: int = None):
     global excel_processor_stop_event
     import threading
 
@@ -2802,9 +2840,20 @@ async def continue_excel_process(record_id: int):
         data_columns=record["data_columns"],
         prompt=record["prompt"],
         continue_from_record_id=record_id,
+        cursor=cursor,
     ))
 
     return {"success": True, "message": "继续处理任务已启动"}
+
+
+@app.post("/api/excel/record/{record_id}/cursor")
+async def update_excel_cursor(record_id: int, cursor: int = Query(...)):
+    from database import ExcelProcessRecordDAO
+    record = ExcelProcessRecordDAO.get_by_id(record_id)
+    if not record:
+        return {"success": False, "message": "记录不存在"}
+    ExcelProcessRecordDAO.update_cursor(record_id, cursor)
+    return {"success": True, "cursor": cursor}
 
 
 @app.post("/api/excel-processor/stop")
@@ -2855,6 +2904,7 @@ async def run_excel_processor_task(
     data_columns: List[str],
     prompt: str,
     continue_from_record_id: int = None,
+    cursor: int = None,
 ):
     global excel_processor_stop_event
 
@@ -2918,7 +2968,10 @@ async def run_excel_processor_task(
         errors = []
 
         skipped_count = 0
-        if continue_from_record_id:
+        if cursor is not None:
+            skipped_count = cursor
+            logger.info(f"[Excel] Using custom cursor: starting from row {skipped_count + 1}")
+        elif continue_from_record_id:
             existing_record = ExcelProcessRecordDAO.get_by_id(continue_from_record_id)
             if existing_record and existing_record.get("success_rows", 0) > 0:
                 skipped_count = existing_record.get("success_rows", 0)
@@ -3084,7 +3137,7 @@ async def update_scraper_config(cookie: str = None, output_folder: str = None, i
     return {"success": True, "output_folder": config.get("output_folder")}
 
 @app.post("/api/scrape/file-state/reset")
-async def reset_file_offset(file_path: str):
+async def reset_file_offset(file_path: str = Query(...)):
     from scraper_17zwd import load_scraper_config, save_scraper_config as save_config
     config = load_scraper_config()
     file_state = config.get("file_state", {})

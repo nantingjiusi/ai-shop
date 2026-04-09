@@ -75,6 +75,7 @@ const recordColumns = [
     render(row) {
       const colors = {
         '完成': 'success',
+        '部分成功': 'warning',
         '已停止': 'warning',
         '运行中': 'info',
         '错误': 'error'
@@ -100,6 +101,19 @@ const recordColumns = [
     }
   },
   {
+    title: '游标',
+    key: 'cursor',
+    width: 80,
+    render(row) {
+      const cursor = row.cursor || 0
+      return h('span', {
+        style: { cursor: 'pointer', color: '#1890ff' },
+        title: '点击设置起始行',
+        onClick: () => startEditCursor(row)
+      }, cursor > 0 ? `从${cursor + 1}行` : '-')
+    }
+  },
+  {
     title: '提示词',
     key: 'prompt',
     ellipsis: { tooltip: true },
@@ -117,13 +131,13 @@ const recordColumns = [
     width: 220,
     render(row) {
       const buttons = []
-      if (row.status_text === '已停止' || row.status_text === '错误') {
+      if (row.status_text === '已停止' || row.status_text === '错误' || row.status_text === '部分成功') {
         buttons.push(
           h(NButton, {
             size: 'tiny',
             type: 'warning',
             style: { marginRight: '8px' },
-            onClick: () => handleContinueProcess(row.id)
+            onClick: () => handleContinueProcess(row.id, row.cursor)
           }, () => '继续处理')
         )
       }
@@ -350,9 +364,9 @@ async function handleRetryFailed() {
   }
 }
 
-async function handleContinueProcess(recordId) {
+async function handleContinueProcess(recordId, cursor = null) {
   try {
-    await store.continueExcelProcess(recordId)
+    await store.continueExcelProcess(recordId, cursor)
     processing.value = true
     await loadProcessRecords()
     message.info('继续处理任务已启动')
@@ -365,6 +379,29 @@ function startEditPrompt(row) {
   editingPromptRecordId.value = row.id
   editingPromptValue.value = row.prompt || ''
   showPromptModal.value = true
+}
+
+const showCursorModal = ref(false)
+const editingCursorRecordId = ref(null)
+const editingCursorValue = ref(0)
+
+function startEditCursor(row) {
+  editingCursorRecordId.value = row.id
+  editingCursorValue.value = row.cursor || 0
+  showCursorModal.value = true
+}
+
+async function handleSaveCursor() {
+  if (!editingCursorRecordId.value) return
+  try {
+    await store.updateExcelCursor(editingCursorRecordId.value, editingCursorValue.value)
+    await loadProcessRecords()
+    showCursorModal.value = false
+    editingCursorRecordId.value = null
+    message.success('游标已保存')
+  } catch (error) {
+    message.error(`保存失败：${error.message}`)
+  }
 }
 
 async function handleSavePrompt() {
@@ -537,6 +574,18 @@ async function handleDeleteRecord(recordId) {
         </NCard>
       </NGridItem>
     </NGrid>
+
+    <NModal v-model:show="showCursorModal" preset="card" title="设置起始行（游标）" style="width: 400px;">
+      <NFormItem label="从第几行开始处理（0表示从头开始）">
+        <NInputNumber v-model:value="editingCursorValue" :min="0" :max="99999" />
+      </NFormItem>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="showCursorModal = false">取消</NButton>
+          <NButton type="primary" @click="handleSaveCursor">保存</NButton>
+        </NSpace>
+      </template>
+    </NModal>
 
     <NModal v-model:show="showPromptModal" preset="card" title="编辑提示词" style="width: 600px;">
       <NInput

@@ -48,6 +48,7 @@ const doubanHasKey = ref(false)
 const doubanPromptTemplate = ref('')
 const doubanRequiredKeywords = ref('')
 const doubanExtraPrompt = ref('')
+const testing = ref(false)
 
 const autoPublish = ref(false)
 const uploadHeadless = ref(true)
@@ -314,6 +315,35 @@ async function saveDoubanConfig() {
     message.error(`保存豆包配置失败：${error.message}`)
   } finally {
     saving.value = false
+  }
+}
+
+async function testDoubanConfig() {
+  if (!doubanApiKey.value) {
+    message.warning('请先输入豆包 API Key')
+    return
+  }
+  if (!doubanModel.value) {
+    message.warning('请先输入模型 ID')
+    return
+  }
+  testing.value = true
+  try {
+    await store.updateDoubanConfig({
+      api_key: doubanApiKey.value,
+      model: doubanModel.value,
+      prompt_template: doubanPromptTemplate.value || ''
+    })
+    const result = await store.testDoubanConfig()
+    if (result.success) {
+      message.success(`连接成功！模型：${result.model}`)
+    } else {
+      message.error(result.message || '测试失败')
+    }
+  } catch (error) {
+    message.error(`测试失败：${error.message}`)
+  } finally {
+    testing.value = false
   }
 }
 
@@ -634,8 +664,14 @@ onMounted(async () => {
           <NInput v-model:value="doubanExtraPrompt" placeholder="例如：强调宽松版型、春季新款" />
         </NFormItem>
         <NSpace align="center" justify="space-between" wrap>
-          <NTag :type="doubanHasKey ? 'success' : 'warning'" round>{{ doubanHasKey ? '已配置' : '未配置' }}</NTag>
-          <NButton type="primary" @click="saveDoubanConfig" :loading="saving">保存豆包配置</NButton>
+          <NSpace>
+            <NTag :type="doubanHasKey ? 'success' : 'warning'" round>{{ doubanHasKey ? '已配置' : '未配置' }}</NTag>
+            <NTag v-if="doubanHasKey" type="info" round>{{ doubanModel || '未知模型' }}</NTag>
+          </NSpace>
+          <NSpace>
+            <NButton @click="testDoubanConfig" :loading="testing">测试连接</NButton>
+            <NButton type="primary" @click="saveDoubanConfig" :loading="saving">保存配置</NButton>
+          </NSpace>
         </NSpace>
       </NForm>
     </NModal>

@@ -6,11 +6,15 @@ import sqlite3
 import json
 import threading
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, List, Any
 
 BASE_DIR = Path(__file__).parent.resolve()
 DB_FILE = BASE_DIR / "data.db"
+
+def get_shanghai_time():
+    """Get current time in Shanghai timezone (UTC+8)"""
+    return datetime.now(timezone(timedelta(hours=8)))
 
 
 class Database:
@@ -299,6 +303,8 @@ class Database:
         columns = [row['name'] for row in self.fetchall("PRAGMA table_info(excel_process_records)")]
         if 'original_filename' not in columns:
             self.execute("ALTER TABLE excel_process_records ADD COLUMN original_filename TEXT")
+        if 'cursor' not in columns:
+            self.execute("ALTER TABLE excel_process_records ADD COLUMN cursor INTEGER DEFAULT 0")
 
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS scrape_completed_offsets (
@@ -333,6 +339,18 @@ class Database:
                 no_dry_clean INTEGER DEFAULT 1,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS wash_label_cache (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                template_id INTEGER NOT NULL,
+                fabric_text TEXT NOT NULL,
+                image_path TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (template_id) REFERENCES wash_label_templates(id),
+                UNIQUE(template_id, fabric_text)
             )
         ''')
 
@@ -523,7 +541,7 @@ class ExcelProcessRecordDAO:
             """INSERT INTO excel_process_records
                (file_path, original_filename, header_row, title_column, data_columns, prompt, total_rows, status, started_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?)""",
-            (file_path, original_filename, header_row, title_column, data_cols_json, prompt, total_rows, datetime.now().isoformat())
+            (file_path, original_filename, header_row, title_column, data_cols_json, prompt, total_rows, get_shanghai_time().isoformat())
         )
         return cursor.lastrowid
 
@@ -535,7 +553,7 @@ class ExcelProcessRecordDAO:
                SET status='completed', output_path=?, success_rows=?, failed_rows=?,
                    processed_rows=success_rows+failed_rows, completed_at=?
                WHERE id=?""",
-            (output_path, success_rows, failed_rows, datetime.now().isoformat(), record_id)
+            (output_path, success_rows, failed_rows, get_shanghai_time().isoformat(), record_id)
         )
 
     @staticmethod
@@ -546,7 +564,7 @@ class ExcelProcessRecordDAO:
                SET status='partial', output_path=?, success_rows=?, failed_rows=?,
                    processed_rows=success_rows+failed_rows, completed_at=?
                WHERE id=?""",
-            (output_path, success_rows, failed_rows, datetime.now().isoformat(), record_id)
+            (output_path, success_rows, failed_rows, get_shanghai_time().isoformat(), record_id)
         )
 
     @staticmethod
@@ -557,7 +575,7 @@ class ExcelProcessRecordDAO:
                SET status='stopped', output_path=?, success_rows=?, failed_rows=?,
                    processed_rows=success_rows+failed_rows, completed_at=?
                WHERE id=?""",
-            (output_path, success_rows, failed_rows, datetime.now().isoformat(), record_id)
+            (output_path, success_rows, failed_rows, get_shanghai_time().isoformat(), record_id)
         )
 
     @staticmethod
@@ -567,7 +585,7 @@ class ExcelProcessRecordDAO:
             """UPDATE excel_process_records
                SET status='error', error_message=?, completed_at=?
                WHERE id=?""",
-            (error_message, datetime.now().isoformat(), record_id)
+            (error_message, get_shanghai_time().isoformat(), record_id)
         )
 
     @staticmethod
@@ -576,6 +594,14 @@ class ExcelProcessRecordDAO:
         db.execute(
             "UPDATE excel_process_records SET prompt=? WHERE id=?",
             (prompt, record_id)
+        )
+
+    @staticmethod
+    def update_cursor(record_id: int, cursor: int):
+        """Update cursor (start row) for a record."""
+        db.execute(
+            "UPDATE excel_process_records SET cursor=? WHERE id=?",
+            (cursor, record_id)
         )
 
     @staticmethod
@@ -1951,6 +1977,114 @@ class WashLabelTemplateDAO:
     @staticmethod
     def delete(template_id: int):
         db.execute("DELETE FROM wash_label_templates WHERE id = ?", (template_id,))
+        return True
+
+
+# ============================================================================
+# Wash Label Cache DAO
+# ============================================================================
+
+def _format_fabric_text(fabric_list):
+    """Format dom.fabric array into readable text.
+
+    Examples:
+        [{"name":"聚酯纤维","percent":"95"},{"name":"氨纶","percent":"5"}]
+        -> "聚酯纤维95% 氨纶5%"
+
+        [{"name":"棉","percent":"50"},{"name":"聚酯纤维","percent":""}]
+        -> "棉50% 聚酯纤维50%" (空百分比的成分补充为 100-已知)
+
+        [{"name":"棉","percent":"50"},{"name":"氨纶","percent":"5"},{"name":"黏胶纤维","percent":""}]
+        -> "棉50% 氨纶5% 黏胶纤维45%" (其他=100-55=45)
+    """
+    if not fabric_list:
+        return ""
+
+    known = []
+    unknown_names = []
+
+    for item in fabric_list:
+        name = str(item.get("name", "")).strip() if item.get("name") else ""
+        percent = str(item.get("percent", "")).strip() if item.get("percent") else ""
+
+        if not name:
+            continue
+
+        if percent:
+            try:
+                known.append((name, int(percent)))
+            except ValueError:
+                known.append((name, 0))
+        else:
+            unknown_names.append(name)
+
+    known_int_sum = sum(p for _, p in known)
+
+    if unknown_names:
+        other_percent = 100 - known_int_sum
+        if other_percent > 0:
+            for name in unknown_names:
+                known.append((name, other_percent))
+                break
+        else:
+            for name in unknown_names:
+                known.append((name, 0))
+
+    known.sort(key=lambda x: x[1], reverse=True)
+
+    parts = []
+    for name, percent in known:
+        if percent > 0:
+            parts.append(f"{name}{percent}%")
+        elif not unknown_names or name not in unknown_names:
+            parts.append(f"{name}%")
+        else:
+            pass
+
+    return " ".join(parts)
+
+
+class WashLabelCacheDAO:
+    """Database access for wash label cache."""
+
+    @staticmethod
+    def list_all() -> List[Dict[str, Any]]:
+        return db.fetchall("""
+            SELECT c.*, t.name as template_name
+            FROM wash_label_cache c
+            LEFT JOIN wash_label_templates t ON c.template_id = t.id
+            ORDER BY c.created_at DESC
+        """, ())
+
+    @staticmethod
+    def get_by_key(template_id: int, fabric_text: str) -> Optional[Dict[str, Any]]:
+        return db.fetchone(
+            "SELECT * FROM wash_label_cache WHERE template_id = ? AND fabric_text = ?",
+            (template_id, fabric_text)
+        )
+
+    @staticmethod
+    def exists(template_id: int, fabric_text: str) -> bool:
+        row = WashLabelCacheDAO.get_by_key(template_id, fabric_text)
+        return row is not None
+
+    @staticmethod
+    def create(template_id: int, fabric_text: str, image_path: str) -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        cursor = db.execute(
+            "INSERT INTO wash_label_cache (template_id, fabric_text, image_path, created_at) VALUES (?, ?, ?, ?)",
+            (template_id, fabric_text, image_path, now)
+        )
+        return WashLabelCacheDAO.get_by_key(template_id, fabric_text)
+
+    @staticmethod
+    def delete(cache_id: int):
+        db.execute("DELETE FROM wash_label_cache WHERE id = ?", (cache_id,))
+        return True
+
+    @staticmethod
+    def clear():
+        db.execute("DELETE FROM wash_label_cache", ())
         return True
 
 
