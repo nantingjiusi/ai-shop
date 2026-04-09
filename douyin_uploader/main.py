@@ -6,7 +6,7 @@ import threading
 import time
 import logging
 import traceback
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Dict, List, Any
@@ -14,6 +14,10 @@ from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+
+def get_shanghai_time():
+    """Get current time in Shanghai timezone (UTC+8)"""
+    return datetime.now(timezone(timedelta(hours=8)))
 from pydantic import BaseModel
 
 # logging setup
@@ -124,6 +128,10 @@ class DoubanConfigRequest(BaseModel):
     api_key: str = ""
     model: str = ""
     prompt_template: str = ""
+    provider: str = "douban"
+    openai_api_key: str = ""
+    openai_base_url: str = ""
+    openai_model: str = ""
 
 
 class TitleSourceTestRequest(BaseModel):
@@ -139,6 +147,11 @@ class ExcelProcessRequest(BaseModel):
     data_columns: List[str] = []
     prompt: str = ""
     failed_indices: List[int] = []
+    record_id: int = None
+    test_mode: bool = False
+    total_rows: int = 0
+    max_title_length: int = 75
+    max_length_action: str = "truncate"
 
 
 class DailyLogSaveRequest(BaseModel):
@@ -541,11 +554,26 @@ async def get_douban_config():
     if config_manager.get('douban.prompt_template') is None:
         config_manager.set('douban.prompt_template', DEFAULT_DOUBAN_PROMPT_TEMPLATE)
     stored_api_key = config_manager.get('douban.api_key', '') or ''
+    stored_openai_key = config_manager.get('douban.openai_api_key', '') or ''
+    provider = config_manager.get('douban.provider', 'douban') or 'douban'
+    douban_model = config_manager.get('douban.model', '') or ''
+    openai_model = config_manager.get('douban.openai_model', '') or ''
+
+    if provider == 'douban':
+        has_key = bool(stored_api_key and douban_model)
+    else:
+        has_key = bool(stored_openai_key and openai_model)
+
     return {
         "api_key": stored_api_key,
-        "model": config_manager.get('douban.model', ''),
+        "model": douban_model if provider == 'douban' else openai_model,
+        "douban_model": douban_model,
+        "openai_model": openai_model,
         "prompt_template": config_manager.get('douban.prompt_template', DEFAULT_DOUBAN_PROMPT_TEMPLATE),
-        "has_key": bool(stored_api_key and config_manager.get('douban.model'))
+        "provider": provider,
+        "openai_api_key": stored_openai_key,
+        "openai_base_url": config_manager.get('douban.openai_base_url', 'https://api.deepseek.com') or '',
+        "has_key": has_key
     }
 
 @app.post("/api/config/douban")
@@ -555,19 +583,40 @@ async def update_douban_config(request: DoubanConfigRequest):
     incoming_api_key = (request.api_key or '').strip()
     if not incoming_api_key or incoming_api_key == '*****':
         incoming_api_key = existing_api_key
+    existing_openai_key = config_manager.get('douban.openai_api_key', '') or ''
+    incoming_openai_key = (request.openai_api_key or '').strip()
+    if not incoming_openai_key or incoming_openai_key == '*****':
+        incoming_openai_key = existing_openai_key
+
     config_manager.set('douban.api_key', incoming_api_key)
-    config_manager.set('douban.model', request.model or '')
     config_manager.set('douban.prompt_template', request.prompt_template or DEFAULT_DOUBAN_PROMPT_TEMPLATE)
+    config_manager.set('douban.provider', request.provider or 'douban')
+    config_manager.set('douban.openai_api_key', incoming_openai_key)
+    config_manager.set('douban.openai_base_url', request.openai_base_url or 'https://api.deepseek.com')
+
+    if request.provider == 'douban':
+        config_manager.set('douban.model', request.model or '')
+    else:
+        config_manager.set('douban.openai_model', request.openai_model or '')
+
     masked_key = ""
     if incoming_api_key:
         masked_key = incoming_api_key if len(incoming_api_key) <= 8 else f"{incoming_api_key[:6]}...{incoming_api_key[-4:]}"
-    print(f"[Douban Config] updated model={request.model or ''}, api_key={masked_key}")
+    masked_openai_key = ""
+    if incoming_openai_key:
+        masked_openai_key = incoming_openai_key if len(incoming_openai_key) <= 8 else f"{incoming_openai_key[:6]}...{incoming_openai_key[-4:]}"
+    print(f"[Douban Config] updated provider={request.provider}, douban_model={request.model or ''}, openai_model={request.openai_model or ''}, api_key={masked_key}, openai_key={masked_openai_key}")
     return {
         "success": True,
         "current_config": {
-            "model": request.model or '',
+            "provider": request.provider or 'douban',
+            "model": request.model or '' if request.provider == 'douban' else request.openai_model or '',
+            "douban_model": request.model or '',
+            "openai_model": request.openai_model or '',
             "api_key": masked_key,
-            "has_key": bool(incoming_api_key and (request.model or ''))
+            "openai_api_key": masked_openai_key,
+            "openai_base_url": request.openai_base_url or 'https://api.deepseek.com',
+            "has_key": bool((incoming_api_key and request.model) if request.provider == 'douban' else (incoming_openai_key and request.openai_model))
         }
     }
 
@@ -575,11 +624,25 @@ async def update_douban_config(request: DoubanConfigRequest):
 @app.post("/api/config/douban/test")
 async def test_douban_config():
     from title_generator import DoubanTitleGenerator
+    from config_manager import config_manager
     try:
+        current_provider = config_manager.get('douban.provider', 'douban')
+        current_model = config_manager.get('douban.model', '') if current_provider == 'douban' else config_manager.get('douban.openai_model', '')
+        current_key = config_manager.get('douban.api_key', '') if current_provider == 'douban' else config_manager.get('douban.openai_api_key', '')
+        print(f"[Test] provider={current_provider}, model={current_model}, api_key={'有' if current_key else '无'}")
+
         generator = DoubanTitleGenerator()
         summary = generator.get_runtime_config_summary()
-        if not summary.get("api_key") or not summary.get("model"):
-            return {"success": False, "message": "请先配置豆包 API Key 和模型"}
+        print(f"[Test] generator state: provider={generator.provider}, model={generator.model}, openai_model={generator.openai_model}")
+        provider = generator.provider
+        if provider == "douban":
+            if not summary.get("api_key"):
+                return {"success": False, "message": "请先配置豆包 API Key"}
+        else:
+            if not summary.get("api_key"):
+                return {"success": False, "message": "请先配置 OpenAI 兼容 API Key"}
+        if not summary.get("model"):
+            return {"success": False, "message": "请先配置模型 ID"}
 
         test_text = "测试商品信息"
         result = generator.generate_title_simple(
@@ -590,8 +653,9 @@ async def test_douban_config():
         )
         return {
             "success": True,
-            "message": "连接成功",
+            "message": f"连接成功 (Provider: {provider})",
             "model": summary.get("model", ""),
+            "provider": provider,
             "test_result": result
         }
     except Exception as e:
@@ -639,13 +703,35 @@ async def process_excel(request: ExcelProcessRequest):
     import logging
     logger = logging.getLogger(__name__)
 
+    from database import ExcelProcessRecordDAO
+
     logger.info(f"[Excel] process_excel called: file={request.file_path}, title_col={request.title_column}, data_cols={request.data_columns}")
 
     if excel_processor_status["running"]:
         logger.warning("[Excel] Task already running, rejecting")
         return {"success": False, "message": "已有任务正在运行，请等待完成或先停止"}
 
+    record_id = ExcelProcessRecordDAO.create(
+        file_path=request.file_path,
+        original_filename=request.original_filename,
+        header_row=request.header_row,
+        title_column=request.title_column,
+        data_columns=request.data_columns,
+        prompt=request.prompt,
+        total_rows=request.total_rows or 0
+    )
+
     excel_processor_stop_event = threading.Event()
+
+    excel_processor_status["running"] = True
+    excel_processor_status["current"] = 0
+    excel_processor_status["total"] = 0
+    excel_processor_status["logs"] = []
+    excel_processor_status["errors"] = []
+    excel_processor_status["completed_indices"] = []
+    excel_processor_status["failed_indices"] = []
+    excel_processor_status["record_id"] = record_id
+    await broadcast_excel_processor_status()
 
     task = asyncio.create_task(run_excel_processor_task(
         file_path=request.file_path,
@@ -654,46 +740,57 @@ async def process_excel(request: ExcelProcessRequest):
         title_column=request.title_column,
         data_columns=request.data_columns,
         prompt=request.prompt,
+        continue_from_record_id=record_id,
+        test_mode=request.test_mode,
+        max_title_length=request.max_title_length,
+        max_length_action=request.max_length_action,
     ))
     task.add_done_callback(lambda t: logger.info(f"[Excel] Task completed with result: {t.result() if not t.exception() else t.exception()}"))
 
     logger.info("[Excel] Task created and scheduled")
     return {
         "success": True,
+        "record_id": record_id,
         "message": "任务已启动，请通过状态接口查看进度"
     }
 
 
 @app.post("/api/excel/retry-failed")
 async def retry_failed_excel(request: ExcelProcessRequest):
-    from excel_processor import excel_processor
-    try:
-        failed_indices = request.failed_indices
-        if not failed_indices:
-            return {"success": False, "message": "没有失败行需要重试"}
+    global excel_processor_stop_event
+    import threading
 
-        headers, data = excel_processor.read_excel(request.file_path, header_row=request.header_row)
-        results, errors = excel_processor.process_data(
-            data=data,
-            prompt=request.prompt,
-            title_column=request.title_column,
-            data_columns=request.data_columns,
-            retry_indices=failed_indices,
-        )
-        output_path = excel_processor.write_excel(
-            request.file_path, data, headers, request.file_path,
-            header_row=request.header_row, title_column=request.title_column,
-            update_rows=results
-        )
-        return {
-            "success": True,
-            "output_path": output_path,
-            "processed_count": len(results),
-            "error_count": len(errors),
-            "errors": errors[:20],
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    if excel_processor_status["running"]:
+        return {"success": False, "message": "已有任务正在运行"}
+
+    failed_indices = request.failed_indices
+    if not failed_indices:
+        return {"success": False, "message": "没有失败行需要重试"}
+
+    excel_processor_stop_event = threading.Event()
+
+    excel_processor_status["running"] = True
+    excel_processor_status["current"] = 0
+    excel_processor_status["total"] = 0
+    excel_processor_status["logs"] = []
+    excel_processor_status["errors"] = []
+    excel_processor_status["completed_indices"] = []
+    excel_processor_status["failed_indices"] = []
+    excel_processor_status["record_id"] = request.record_id
+    await broadcast_excel_processor_status()
+
+    asyncio.create_task(run_excel_processor_task(
+        file_path=request.file_path,
+        original_filename=request.original_filename or "",
+        header_row=request.header_row,
+        title_column=request.title_column,
+        data_columns=request.data_columns,
+        prompt=request.prompt,
+        continue_from_record_id=request.record_id,
+        retry_failed_indices=failed_indices,
+    ))
+
+    return {"success": True, "record_id": request.record_id, "message": "重试任务已启动"}
 
 
 @app.get("/api/excel/download")
@@ -714,13 +811,20 @@ async def download_excel(file_path: str):
 async def login(request: LoginRequest):
     from douyin_login import DouyinLogin
     login_handler = DouyinLogin()
-    
+
     if request.interactive:
         result = await login_handler.login_interactive()
     else:
         result = await login_handler.login_with_cookie(request.cookie)
-    
+
     return {"success": result}
+
+@app.post("/api/login/check")
+async def check_login():
+    from douyin_login import DouyinLogin
+    login_handler = DouyinLogin()
+    result = await login_handler.check_login_status()
+    return {"success": result, "message": "登录有效" if result else "登录已失效"}
 
 @app.post("/api/login/refresh")
 async def refresh_cookie():
@@ -1626,7 +1730,7 @@ async def get_daily_log_detail(date: str):
 
 @app.post("/api/daily-logs/save")
 async def save_daily_log(request: DailyLogSaveRequest):
-    from database import DailyLogDAO
+    from database import DailyLogDAO, get_shanghai_time
 
     normalized_date = _normalize_daily_log_date(request.date)
     path = _daily_log_path(normalized_date)
@@ -1636,7 +1740,7 @@ async def save_daily_log(request: DailyLogSaveRequest):
         "success": True,
         "date": normalized_date,
         "path": str(path),
-        "updated_at": datetime.now().isoformat(),
+        "updated_at": get_shanghai_time().isoformat(),
         "size": len(content.encode("utf-8"))
     }
 
@@ -1748,6 +1852,49 @@ async def get_scrape_warnings(limit: int = 200, keyword: str = "", source: str =
         "source": source,
         "limit": limit,
     }
+
+
+@app.post("/api/wash-label/retry")
+async def retry_wash_label(request: dict):
+    """Retry wash label generation for a warning item by json_path or url.
+
+    Returns {"success": True} if retry succeeds (warning auto-removed on success).
+    """
+    json_path = request.get("json_path", "")
+    url = request.get("url", "")
+    warning_id = request.get("warning_id")
+
+    if not json_path and not url:
+        return {"success": False, "message": "需要提供 json_path 或 url"}
+
+    try:
+        from routes.wash_label import generate_wash_label_for_folder
+        from database import ScrapeWarningDAO
+
+        folder_path = None
+        if json_path and os.path.exists(json_path):
+            folder_path = os.path.dirname(json_path)
+
+        if not folder_path and url:
+            return {"success": False, "message": "无法确定文件夹路径"}
+
+        success = generate_wash_label_for_folder(folder_path, url)
+
+        if success and warning_id:
+            try:
+                ScrapeWarningDAO.delete(int(warning_id))
+            except Exception:
+                pass
+
+        if success:
+            return {"success": True, "message": "水洗标生成成功"}
+        else:
+            return {"success": False, "message": "水洗标生成失败，请检查策略配置"}
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return {"success": False, "message": f"重试异常: {e}"}
+
 
 @app.post("/api/upload/clear-screenshots")
 async def clear_error_screenshots():
@@ -2379,6 +2526,7 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
 
                             def on_scrape_success(result):
                                 folder_path = result.get('folder')
+                                scrape_url = result.get('url', '')
                                 if folder_path:
                                     try:
                                         queue_manager = get_task_queue()
@@ -2391,9 +2539,10 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                         log_msg(f"加入上传队列异常: {e}")
 
                                     try:
-                                        from routes.wash_label import _generate_for_info_json
-                                        info_json_path = os.path.join(folder_path, "info.json")
-                                        _generate_for_info_json(info_json_path)
+                                        from routes.wash_label import generate_wash_label_for_folder
+                                        wash_result = generate_wash_label_for_folder(folder_path, scrape_url)
+                                        if not wash_result:
+                                            log_msg(f"水洗标生成失败: {scrape_url}")
                                     except Exception as e:
                                         log_msg(f"生成水洗标异常: {e}")
 
@@ -2474,9 +2623,10 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                                     log_msg(f"加入上传队列异常: {e}")
 
                                 try:
-                                    from routes.wash_label import _generate_for_info_json
-                                    info_json_path = os.path.join(folder_path, "info.json")
-                                    _generate_for_info_json(info_json_path)
+                                    from routes.wash_label import generate_wash_label_for_folder
+                                    wash_result = generate_wash_label_for_folder(folder_path, result.get('url', ''))
+                                    if not wash_result:
+                                        log_msg(f"水洗标生成失败: {result.get('url', '')}")
                                 except Exception as e:
                                     log_msg(f"生成水洗标异常: {e}")
                         link_tasks = [{"link": url, "offset": i} for i, url in enumerate(links)]
@@ -2703,6 +2853,7 @@ async def broadcast_excel_processor_status():
         "data_columns": excel_processor_status.get("data_columns", []),
         "prompt": excel_processor_status.get("prompt", ""),
         "logs": excel_processor_status.get("logs", []),
+        "record_id": excel_processor_status.get("record_id"),
     }
     for client in excel_processor_status["ws_clients"]:
         try:
@@ -2713,12 +2864,52 @@ async def broadcast_excel_processor_status():
 
 def add_excel_log(message):
     """Add a log message to the status and broadcast."""
+    from database import get_shanghai_time
     excel_processor_status["logs"].append({
-        "time": datetime.now().strftime("%H:%M:%S"),
+        "time": get_shanghai_time().strftime("%H:%M:%S"),
         "message": message
     })
     if len(excel_processor_status["logs"]) > 100:
         excel_processor_status["logs"] = excel_processor_status["logs"][-100:]
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            loop.create_task(broadcast_excel_processor_status())
+        else:
+            asyncio.run(broadcast_excel_processor_status())
+    except:
+        pass
+
+
+def calc_visual_width(text: str) -> int:
+    """Calculate visual width: Chinese/Japanese/Korean chars = 2, others = 1"""
+    width = 0
+    for char in text:
+        if '\u4e00' <= char <= '\u9fff':
+            width += 2
+        elif '\u3000' <= char <= '\u303f':
+            width += 2
+        elif '\uff00' <= char <= '\uffef':
+            width += 2
+        else:
+            width += 1
+    return width
+
+
+def truncate_by_visual_width(text: str, max_width: int) -> str:
+    """Truncate string by visual width, ensuring Chinese chars fit within limit"""
+    width = 0
+    result = []
+    for char in text:
+        if '\u4e00' <= char <= '\u9fff' or '\u3000' <= char <= '\u303f' or '\uff00' <= char <= '\uffef':
+            char_width = 2
+        else:
+            char_width = 1
+        if width + char_width > max_width:
+            break
+        result.append(char)
+        width += char_width
+    return ''.join(result)
 
 
 @app.websocket("/ws/excel-processor")
@@ -2832,6 +3023,15 @@ async def continue_excel_process(record_id: int, cursor: int = None):
 
     excel_processor_stop_event = threading.Event()
 
+    excel_processor_status["running"] = True
+    excel_processor_status["current"] = 0
+    excel_processor_status["total"] = 0
+    excel_processor_status["logs"] = []
+    excel_processor_status["errors"] = []
+    excel_processor_status["completed_indices"] = []
+    excel_processor_status["failed_indices"] = []
+    await broadcast_excel_processor_status()
+
     asyncio.create_task(run_excel_processor_task(
         file_path=record["file_path"],
         original_filename=record.get("original_filename", ""),
@@ -2841,6 +3041,9 @@ async def continue_excel_process(record_id: int, cursor: int = None):
         prompt=record["prompt"],
         continue_from_record_id=record_id,
         cursor=cursor,
+        test_mode=record.get("test_mode", False),
+        max_title_length=record.get("max_title_length", 60),
+        max_length_action=record.get("max_length_action", "truncate"),
     ))
 
     return {"success": True, "message": "继续处理任务已启动"}
@@ -2905,6 +3108,10 @@ async def run_excel_processor_task(
     prompt: str,
     continue_from_record_id: int = None,
     cursor: int = None,
+    retry_failed_indices: List[int] = None,
+    test_mode: bool = False,
+    max_title_length: int = 75,
+    max_length_action: str = "truncate",
 ):
     global excel_processor_stop_event
 
@@ -2930,10 +3137,9 @@ async def run_excel_processor_task(
     logger = logging.getLogger(__name__)
     logger.info(f"[Excel] Task started: file={file_path}, header_row={header_row}, title_col={title_column}")
 
-    from database import ExcelProcessRecordDAO
+    await broadcast_excel_processor_status()
 
-    test_mode = ConfigDAO.get("excel.test_mode", False)
-    import asyncio
+    from database import ExcelProcessRecordDAO
 
     add_excel_log(f"任务开始: {file_path} (调试模式: {test_mode})")
 
@@ -2950,15 +3156,20 @@ async def run_excel_processor_task(
         if test_mode:
             logger.info(f"[Excel] Test mode enabled, processing {total} rows")
 
-        record_id = ExcelProcessRecordDAO.create(
-            file_path=file_path,
-            original_filename=original_filename,
-            header_row=header_row,
-            title_column=title_column,
-            data_columns=data_columns,
-            prompt=prompt,
-            total_rows=total
-        )
+        record_id = continue_from_record_id
+        if not record_id:
+            record_id = ExcelProcessRecordDAO.create(
+                file_path=file_path,
+                original_filename=original_filename,
+                header_row=header_row,
+                title_column=title_column,
+                data_columns=data_columns,
+                prompt=prompt,
+                total_rows=total,
+                test_mode=test_mode,
+                max_title_length=max_title_length,
+                max_length_action=max_length_action,
+            )
         excel_processor_status["record_id"] = record_id
 
         generator = None if test_mode else __import__('title_generator', fromlist=['DoubanTitleGenerator']).DoubanTitleGenerator()
@@ -2968,7 +3179,10 @@ async def run_excel_processor_task(
         errors = []
 
         skipped_count = 0
-        if cursor is not None:
+        if retry_failed_indices is not None:
+            skipped_count = -1
+            logger.info(f"[Excel] Retrying failed rows: {retry_failed_indices[:10]}...")
+        elif cursor is not None:
             skipped_count = cursor
             logger.info(f"[Excel] Using custom cursor: starting from row {skipped_count + 1}")
         elif continue_from_record_id:
@@ -2978,7 +3192,9 @@ async def run_excel_processor_task(
                 logger.info(f"[Excel] Continuing from record {continue_from_record_id}, skipping {skipped_count} already processed rows")
 
         for idx, row in enumerate(data):
-            if idx < skipped_count:
+            if skipped_count >= 0 and idx < skipped_count:
+                continue
+            if retry_failed_indices is not None and idx not in retry_failed_indices:
                 continue
 
             if excel_processor_stop_event and excel_processor_stop_event.is_set():
@@ -3019,6 +3235,29 @@ async def run_excel_processor_task(
                             user_prompt=prompt,
                         )
                     )
+                    title_len = calc_visual_width(new_title)
+                    if max_title_length > 0 and title_len > max_title_length:
+                        if max_length_action == "retry":
+                            add_excel_log(f"标题过长(视觉宽度{title_len})，重试...")
+                            if max_title_length > 0:
+                                retry_prompt = prompt + " (标题必须控制在{}字以内)".format(max_title_length)
+                            else:
+                                retry_prompt = prompt
+                            try:
+                                new_title = await loop.run_in_executor(
+                                    None,
+                                    lambda: generator.generate_title_simple(
+                                        source_text=source_text,
+                                        price=str(row.get("价格", "")),
+                                        sizes=[],
+                                        user_prompt=retry_prompt,
+                                    )
+                                )
+                            except Exception as retry_err:
+                                logger.warning(f"[Excel] Retry failed: {retry_err}")
+                        else:
+                            new_title = truncate_by_visual_width(new_title, max_title_length)
+                            add_excel_log(f"标题过长(视觉宽度{title_len})，已截断到{max_title_length}")
                     logger.info(f"[Excel] Row {idx+1}/{total} prompt: {source_text[:50]}... → output: {new_title}")
                     add_excel_log(f"第 {idx+1}/{total} 行 → {source_text[:25]}... → {new_title}")
                 results.append({"index": idx, title_column: new_title})
@@ -3050,17 +3289,9 @@ async def run_excel_processor_task(
 
         stopped = excel_processor_stop_event and excel_processor_stop_event.is_set()
 
-        existing_success = 0
-        existing_failed = 0
-        if continue_from_record_id:
-            existing_record = ExcelProcessRecordDAO.get_by_id(continue_from_record_id)
-            if existing_record:
-                existing_success = existing_record.get("success_rows", 0) or 0
-                existing_failed = existing_record.get("failed_rows", 0) or 0
-
-        total_success = existing_success + len(completed)
-        total_failed = existing_failed + len(failed)
-        stopped_count = total - len(completed) - len(failed) - existing_success - existing_failed
+        total_success = len(completed)
+        total_failed = len(failed)
+        stopped_count = total - len(completed) - len(failed)
 
         if stopped:
             ExcelProcessRecordDAO.update_stopped(record_id, output_path, total_success, total_failed + stopped_count)
@@ -3088,7 +3319,10 @@ async def run_excel_processor_task(
 async def get_file_state():
     from scraper_17zwd import load_scraper_config
     config = load_scraper_config()
-    return {"file_state": config.get("file_state", {}), "last_input_file": config.get("last_input_file", ""), "last_offset": config.get("last_offset", 0)}
+    last_input_file = config.get("last_input_file", "")
+    from database import ScrapeCompletedOffsetDAO
+    next_offset = ScrapeCompletedOffsetDAO.get_next_start_offset(last_input_file) if last_input_file else 0
+    return {"file_state": config.get("file_state", {}), "last_input_file": last_input_file, "last_offset": next_offset}
 
 @app.get("/api/scrape/config")
 async def get_scraper_config():
@@ -3145,6 +3379,8 @@ async def reset_file_offset(file_path: str = Query(...)):
         del file_state[file_path]
         config["file_state"] = file_state
         save_config(config)
+    from database import ScrapeCompletedOffsetDAO
+    ScrapeCompletedOffsetDAO.clear_completed_offsets(file_path)
     return {"success": True, "file_path": file_path}
 
 import tkinter as tk
@@ -3344,7 +3580,7 @@ def reconcile_task_queue_runtime_state(manager) -> bool:
                 reset_at = ?
             WHERE status = 'processing'
             """,
-            (datetime.now().isoformat(),),
+            (get_shanghai_time().isoformat(),),
         )
     return False
 
@@ -3540,13 +3776,13 @@ async def export_database():
     
     try:
         backup = {
-            "export_time": datetime.now().isoformat(),
+            "export_time": get_shanghai_time().isoformat(),
             "config": ConfigDAO.get_all(),
             "tasks": TaskDAO.get_all_tasks(),
             "processed_tasks": ProcessedTaskDAO.get_all()
         }
         
-        backup_file = Path(__file__).parent / f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        backup_file = Path(__file__).parent / f"backup_{get_shanghai_time().strftime('%Y%m%d_%H%M%S')}.json"
         with open(backup_file, 'w', encoding='utf-8') as f:
             json.dump(backup, f, ensure_ascii=False, indent=2)
         
@@ -3666,7 +3902,7 @@ def run_upload_worker():
                     reset_at = ?
                 WHERE task_id = ?
                 """,
-                (datetime.now().isoformat(), task_id),
+                (get_shanghai_time().isoformat(), task_id),
             )
 
         initial_auto_publish = config_manager.get("upload.auto_publish", config_manager.get("auto_publish", False))

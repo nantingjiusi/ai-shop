@@ -213,38 +213,43 @@ export const useAppStore = defineStore('app', () => {
   })
 
   function connectExcelProcessorWs() {
-    if (excelWs && excelWs.readyState === WebSocket.OPEN) return
-    try {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const host = window.location.host
-      excelWs = new WebSocket(`${protocol}//${host}/ws/excel-processor`)
+    if (excelWs && excelWs.readyState === WebSocket.OPEN) return Promise.resolve()
+    return new Promise((resolve, reject) => {
+      try {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+        const host = window.location.host
+        excelWs = new WebSocket(`${protocol}//${host}/ws/excel-processor`)
 
-      excelWs.onopen = () => {
-        console.log('[Excel WS] Connected')
-      }
-
-      excelWs.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data)
-          excelProcessorStatus.value = data
-        } catch (e) {
-          console.error('[Excel WS] Parse error:', e)
+        excelWs.onopen = () => {
+          console.log('[Excel WS] Connected')
+          resolve()
         }
-      }
 
-      excelWs.onclose = () => {
-        excelWs = null
-        if (excelProcessorStatus.value.running) {
-          setTimeout(connectExcelProcessorWs, 3000)
+        excelWs.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data)
+            excelProcessorStatus.value = data
+          } catch (e) {
+            console.error('[Excel WS] Parse error:', e)
+          }
         }
-      }
 
-      excelWs.onerror = (error) => {
-        console.warn('[Excel WS] Error (may be transient):', error)
+        excelWs.onclose = () => {
+          excelWs = null
+          if (excelProcessorStatus.value.running) {
+            setTimeout(() => connectExcelProcessorWs(), 3000)
+          }
+        }
+
+        excelWs.onerror = (error) => {
+          console.warn('[Excel WS] Error (may be transient):', error)
+          reject(error)
+        }
+      } catch (e) {
+        console.error('[Excel WS] Connection error:', e)
+        reject(e)
       }
-    } catch (e) {
-      console.error('[Excel WS] Connection error:', e)
-    }
+    })
   }
 
   function disconnectExcelProcessorWs() {
@@ -321,6 +326,11 @@ export const useAppStore = defineStore('app', () => {
 
   async function login(cookie, interactive = false) {
     const res = await api.post('/login', { cookie, interactive })
+    return res.data
+  }
+
+  async function checkLogin() {
+    const res = await api.post('/login/check')
     return res.data
   }
 
@@ -818,6 +828,7 @@ export const useAppStore = defineStore('app', () => {
     deleteShop,
     login,
     refreshCookie,
+    checkLogin,
     fetchProducts,
     fetchProductSummary,
     fetchProductDetail,

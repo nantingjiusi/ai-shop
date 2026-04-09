@@ -293,11 +293,21 @@ class Database:
                 failed_rows INTEGER DEFAULT 0,
                 status TEXT DEFAULT 'pending',
                 error_message TEXT,
+                test_mode INTEGER DEFAULT 0,
+                max_title_length INTEGER DEFAULT 60,
+                max_length_action TEXT DEFAULT 'truncate',
                 started_at TIMESTAMP,
                 completed_at TIMESTAMP,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+        columns = [row['name'] for row in self.fetchall("PRAGMA table_info(excel_process_records)")]
+        if 'test_mode' not in columns:
+            self.execute("ALTER TABLE excel_process_records ADD COLUMN test_mode INTEGER DEFAULT 0")
+        if 'max_title_length' not in columns:
+            self.execute("ALTER TABLE excel_process_records ADD COLUMN max_title_length INTEGER DEFAULT 60")
+        if 'max_length_action' not in columns:
+            self.execute("ALTER TABLE excel_process_records ADD COLUMN max_length_action TEXT DEFAULT 'truncate'")
 
         cursor.execute("PRAGMA table_info(excel_process_records)")
         columns = [row['name'] for row in self.fetchall("PRAGMA table_info(excel_process_records)")]
@@ -353,6 +363,17 @@ class Database:
                 UNIQUE(template_id, fabric_text)
             )
         ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS wash_label_strategy (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                output_dir TEXT NOT NULL DEFAULT 'uploads/wash_labels',
+                strategy_chain TEXT NOT NULL DEFAULT '[]',
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute("INSERT OR IGNORE INTO wash_label_strategy (id, output_dir, strategy_chain) VALUES (1, 'uploads/wash_labels', '[]')")
 
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
@@ -513,7 +534,7 @@ class ConfigDAO:
         json_value = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
         db.execute(
             "INSERT OR REPLACE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
-            (key, json_value, datetime.now().isoformat())
+            (key, json_value, get_shanghai_time().isoformat())
         )
 
     @staticmethod
@@ -533,15 +554,15 @@ class ExcelProcessRecordDAO:
     """Excel process record persistence helpers."""
 
     @staticmethod
-    def create(file_path: str, original_filename: str, header_row: int, title_column: str, data_columns: List[str], prompt: str, total_rows: int) -> int:
+    def create(file_path: str, original_filename: str, header_row: int, title_column: str, data_columns: List[str], prompt: str, total_rows: int, test_mode: bool = False, max_title_length: int = 60, max_length_action: str = "truncate") -> int:
         """Create a new process record, return the id."""
         import json
         data_cols_json = json.dumps(data_columns, ensure_ascii=False)
         cursor = db.execute(
             """INSERT INTO excel_process_records
-               (file_path, original_filename, header_row, title_column, data_columns, prompt, total_rows, status, started_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?)""",
-            (file_path, original_filename, header_row, title_column, data_cols_json, prompt, total_rows, get_shanghai_time().isoformat())
+               (file_path, original_filename, header_row, title_column, data_columns, prompt, total_rows, status, started_at, test_mode, max_title_length, max_length_action)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, ?)""",
+            (file_path, original_filename, header_row, title_column, data_cols_json, prompt, total_rows, get_shanghai_time().isoformat(), 1 if test_mode else 0, max_title_length, max_length_action)
         )
         return cursor.lastrowid
 
@@ -720,7 +741,7 @@ class PricingStrategyDAO:
     @staticmethod
     def create(strategy: Dict[str, Any]) -> Dict[str, Any]:
         normalized = normalize_price_strategy(strategy)
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         cursor = db.execute(
             """
             INSERT INTO pricing_strategies
@@ -757,7 +778,7 @@ class PricingStrategyDAO:
                 normalized["fixed_fee"],
                 normalized["min_profit"],
                 1 if normalized["enabled"] else 0,
-                datetime.now().isoformat(),
+                get_shanghai_time().isoformat(),
                 strategy_id,
             )
         )
@@ -803,7 +824,7 @@ class TaskDAO:
                 task.get('price_strategy_name', ''),
                 strategy_snapshot,
                 task.get('status', 'pending'),
-                task.get('created_at', datetime.now().isoformat())
+                task.get('created_at', get_shanghai_time().isoformat())
             ))
             return True
         except sqlite3.IntegrityError:
@@ -833,12 +854,12 @@ class TaskDAO:
         if status == 'processing':
             db.execute(
                 "UPDATE tasks SET status = ?, started_at = ? WHERE task_id = ?",
-                (status, datetime.now().isoformat(), task_id)
+                (status, get_shanghai_time().isoformat(), task_id)
             )
         elif status in ['completed', 'failed']:
             db.execute(
                 "UPDATE tasks SET status = ?, completed_at = ? WHERE task_id = ?",
-                (status, datetime.now().isoformat(), task_id)
+                (status, get_shanghai_time().isoformat(), task_id)
             )
         else:
             db.execute(
@@ -869,7 +890,7 @@ class TaskDAO:
             UPDATE tasks 
             SET status = 'pending', reset_at = ?, started_at = NULL
             WHERE status = 'processing'
-        ''', (datetime.now().isoformat(),))
+        ''', (get_shanghai_time().isoformat(),))
         return db._get_connection().total_changes
 
 
@@ -894,7 +915,7 @@ class ProcessedTaskDAO:
             task.get('shop_name', ''),
             task.get('sku', ''),
             task.get('title', ''),
-            task.get('completed_at', datetime.now().isoformat()),
+            task.get('completed_at', get_shanghai_time().isoformat()),
             task.get('douyin_item_id', ''),
             task.get('douyin_url', '')
         ))
@@ -954,7 +975,7 @@ class ScrapeLogDAO:
         db.execute('''
             INSERT INTO scrape_logs (item_id, url, status, folder_path, error, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        ''', (item_id, url, status, folder_path, error, datetime.now().isoformat()))
+        ''', (item_id, url, status, folder_path, error, get_shanghai_time().isoformat()))
     
     @staticmethod
     def get_recent(limit: int = 100) -> List[Dict]:
@@ -1002,7 +1023,7 @@ class ScrapeWarningDAO:
                 task_id or "",
                 json_path or "",
                 json.dumps(detail or {}, ensure_ascii=False),
-                datetime.now().isoformat(),
+                get_shanghai_time().isoformat(),
             )
         )
 
@@ -1012,6 +1033,48 @@ class ScrapeWarningDAO:
             "SELECT * FROM scrape_warnings ORDER BY created_at DESC LIMIT ?",
             (limit,)
         )
+
+    @staticmethod
+    def add(
+        source: str = "scrape",
+        category: str = "",
+        code: str = "",
+        message: str = "",
+        item_id: str = "",
+        sku: str = "",
+        title: str = "",
+        url: str = "",
+        folder_path: str = "",
+        task_id: str = "",
+        json_path: str = "",
+        detail_json: str = "{}"
+    ):
+        db.execute(
+            '''
+            INSERT INTO scrape_warnings
+            (source, category, code, message, item_id, sku, title, url, folder_path, task_id, json_path, detail_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                source or "scrape",
+                category or "",
+                code,
+                message,
+                item_id or "",
+                sku or "",
+                title or "",
+                url or "",
+                folder_path or "",
+                task_id or "",
+                json_path or "",
+                detail_json or "{}",
+                get_shanghai_time().isoformat(),
+            )
+        )
+
+    @staticmethod
+    def delete(warning_id: int):
+        db.execute("DELETE FROM scrape_warnings WHERE id = ?", (warning_id,))
 
 
 class ScrapeCompletedOffsetDAO:
@@ -1025,7 +1088,7 @@ class ScrapeCompletedOffsetDAO:
             INSERT OR IGNORE INTO scrape_completed_offsets (input_file, offset, completed_at)
             VALUES (?, ?, ?)
             ''',
-            (input_file, offset, datetime.now().isoformat())
+            (input_file, offset, get_shanghai_time().isoformat())
         )
 
     @staticmethod
@@ -1084,7 +1147,7 @@ class UploadLogDAO:
         db.execute('''
             INSERT INTO upload_logs (task_id, product_name, status, message, json_path, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        ''', (task_id, product_name, status, message, json_path, datetime.now().isoformat()))
+        ''', (task_id, product_name, status, message, json_path, get_shanghai_time().isoformat()))
     
     @staticmethod
     def get_recent(limit: int = 100) -> List[Dict]:
@@ -1108,7 +1171,7 @@ class UploadResultDAO:
         json_path: str = "",
         timestamp: Optional[str] = None
     ):
-        now = timestamp or datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        now = timestamp or get_shanghai_time().strftime('%Y-%m-%d %H:%M:%S')
         db.execute(
             '''
             INSERT INTO upload_results
@@ -1123,7 +1186,7 @@ class UploadResultDAO:
                 title if success else "",
                 float(price or 0) if success else 0,
                 error or "",
-                datetime.now().isoformat(),
+                get_shanghai_time().isoformat(),
             )
         )
 
@@ -1136,7 +1199,7 @@ class UploadResultDAO:
 
     @staticmethod
     def list_today(limit: int = 500) -> List[Dict[str, Any]]:
-        today = datetime.now().strftime('%Y-%m-%d')
+        today = get_shanghai_time().strftime('%Y-%m-%d')
         return db.fetchall(
             """
             SELECT timestamp, product_name, json_path, success, title, price, error
@@ -1154,7 +1217,7 @@ class DailyLogDAO:
 
     @staticmethod
     def upsert(date: str, content: str = "", file_path: str = ""):
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         existing = db.fetchone("SELECT date FROM daily_logs WHERE date = ?", (date,))
         if existing:
             db.execute(
@@ -1196,7 +1259,7 @@ class ProductDAO:
         if not json_path:
             return False
         existing = db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         status = item.get("status")
         if existing and status is None:
             status = existing.get("status") or "active"
@@ -1505,7 +1568,7 @@ class ProductDAO:
             data["douyin_item_id"] = douyin_item_id
         if status is not None:
             data["status"] = status
-        data["updated_at"] = datetime.now().isoformat()
+        data["updated_at"] = get_shanghai_time().isoformat()
         db.execute(
             "UPDATE products SET title=?, douyin_title=?, douyin_url=?, douyin_item_id=?, status=?, updated_at=? WHERE json_path=?",
             (data["title"], data["douyin_title"], data["douyin_url"], data.get("douyin_item_id", ""), data.get("status", "active"), data["updated_at"], json_path)
@@ -1517,7 +1580,7 @@ class ProductDAO:
         normalized_status = (status or "").strip() or "active"
         db.execute(
             "UPDATE products SET status = ?, updated_at = ? WHERE json_path = ?",
-            (normalized_status, datetime.now().isoformat(), json_path)
+            (normalized_status, get_shanghai_time().isoformat(), json_path)
         )
         return db.fetchone("SELECT * FROM products WHERE json_path = ?", (json_path,))
 
@@ -1540,7 +1603,7 @@ class ShopDetailDAO:
 
     @staticmethod
     def upsert(shop_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         existing = ShopDetailDAO.get(shop_id)
         if existing:
             db.execute("""
@@ -1615,7 +1678,7 @@ class ShopContactDAO:
 
     @staticmethod
     def create(data: Dict[str, Any]) -> Dict[str, Any]:
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         cursor = db.execute("""
             INSERT INTO shop_contacts
             (shop_id, contact_type, contact_value, contact_image,
@@ -1695,7 +1758,7 @@ class KnowledgeCategoryDAO:
 
     @staticmethod
     def create(data: Dict[str, Any]) -> Dict[str, Any]:
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         cursor = db.execute("""
             INSERT INTO knowledge_categories (name, color, sort_order, created_at)
             VALUES (?, ?, ?, ?)
@@ -1754,7 +1817,7 @@ class KnowledgeNoteDAO:
 
     @staticmethod
     def create(data: Dict[str, Any]) -> Dict[str, Any]:
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         cursor = db.execute("""
             INSERT INTO knowledge_notes (title, content, category, tags, is_pinned, view_count, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -1776,7 +1839,7 @@ class KnowledgeNoteDAO:
         existing = KnowledgeNoteDAO.get(note_id)
         if not existing:
             return None
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         db.execute("""
             UPDATE knowledge_notes SET title=?, content=?, category=?, tags=?, is_pinned=?, updated_at=?
             WHERE id=?
@@ -1813,7 +1876,7 @@ class SizeChartSupplementDAO:
         db.execute('''
             INSERT OR REPLACE INTO size_chart_supplements (task_id, json_path, size_chart_path, supplemented_at)
             VALUES (?, ?, ?, ?)
-        ''', (task_id, json_path, size_chart_path, datetime.now().isoformat()))
+        ''', (task_id, json_path, size_chart_path, get_shanghai_time().isoformat()))
 
     @staticmethod
     def is_supplemented(task_id: str) -> bool:
@@ -1843,7 +1906,7 @@ class TitleCacheDAO:
         db.execute('''
             INSERT OR REPLACE INTO title_cache (json_path, title, cached_at)
             VALUES (?, ?, ?)
-        ''', (json_path, title, datetime.now().isoformat()))
+        ''', (json_path, title, get_shanghai_time().isoformat()))
 
     @staticmethod
     def get_title(json_path: str) -> Optional[str]:
@@ -1900,7 +1963,7 @@ class WashLabelTemplateDAO:
 
     @staticmethod
     def create(data: Dict[str, Any]) -> Dict[str, Any]:
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         cursor = db.execute(
             """
             INSERT INTO wash_label_templates
@@ -1939,7 +2002,7 @@ class WashLabelTemplateDAO:
         existing = WashLabelTemplateDAO.get_by_id(template_id)
         if not existing:
             return None
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         db.execute(
             """
             UPDATE wash_label_templates SET
@@ -1987,15 +2050,20 @@ class WashLabelTemplateDAO:
 def _format_fabric_text(fabric_list):
     """Format dom.fabric array into readable text.
 
+    Handles float percent values (e.g., "51.3"). When "其他材质" (or similar)
+    has a small percent, it represents the residual and should be excluded
+    from the "其他" calculation.
+
     Examples:
         [{"name":"聚酯纤维","percent":"95"},{"name":"氨纶","percent":"5"}]
         -> "聚酯纤维95% 氨纶5%"
 
+        [{"name":"棉","percent":"51.3"},{"name":"聚酯纤维","percent":"43"},{"name":"再生纤维素纤维","percent":"5.1"},{"name":"其他材质","percent":"0.6"}]
+        -> "棉51.3% 聚酯纤维43% 再生纤维素纤维5.1%"
+        (其他材质0.6%是残余量，不单独显示)
+
         [{"name":"棉","percent":"50"},{"name":"聚酯纤维","percent":""}]
         -> "棉50% 聚酯纤维50%" (空百分比的成分补充为 100-已知)
-
-        [{"name":"棉","percent":"50"},{"name":"氨纶","percent":"5"},{"name":"黏胶纤维","percent":""}]
-        -> "棉50% 氨纶5% 黏胶纤维45%" (其他=100-55=45)
     """
     if not fabric_list:
         return ""
@@ -2005,41 +2073,38 @@ def _format_fabric_text(fabric_list):
 
     for item in fabric_list:
         name = str(item.get("name", "")).strip() if item.get("name") else ""
-        percent = str(item.get("percent", "")).strip() if item.get("percent") else ""
+        percent_str = str(item.get("percent", "")).strip() if item.get("percent") else ""
 
         if not name:
             continue
 
-        if percent:
+        if percent_str:
             try:
-                known.append((name, int(percent)))
+                p = float(percent_str)
+                known.append((name, p))
             except ValueError:
-                known.append((name, 0))
+                unknown_names.append(name)
         else:
             unknown_names.append(name)
 
-    known_int_sum = sum(p for _, p in known)
-
-    if unknown_names:
-        other_percent = 100 - known_int_sum
-        if other_percent > 0:
-            for name in unknown_names:
-                known.append((name, other_percent))
-                break
-        else:
-            for name in unknown_names:
-                known.append((name, 0))
-
     known.sort(key=lambda x: x[1], reverse=True)
+    known_sum = sum(p for _, p in known)
 
     parts = []
-    for name, percent in known:
-        if percent > 0:
-            parts.append(f"{name}{percent}%")
-        elif not unknown_names or name not in unknown_names:
-            parts.append(f"{name}%")
-        else:
-            pass
+    residual_shown = False
+
+    for name, p in known:
+        is_residual = "其他" in name or "其它" in name
+        if is_residual and p < 1.0:
+            continue
+        parts.append(f"{name}{p}%")
+        if is_residual:
+            residual_shown = True
+
+    if unknown_names and not residual_shown:
+        other_percent = round(100 - known_sum, 1)
+        if other_percent > 0:
+            parts.append(f"其他{other_percent}%")
 
     return " ".join(parts)
 
@@ -2070,7 +2135,7 @@ class WashLabelCacheDAO:
 
     @staticmethod
     def create(template_id: int, fabric_text: str, image_path: str) -> Dict[str, Any]:
-        now = datetime.now().isoformat()
+        now = get_shanghai_time().isoformat()
         cursor = db.execute(
             "INSERT INTO wash_label_cache (template_id, fabric_text, image_path, created_at) VALUES (?, ?, ?, ?)",
             (template_id, fabric_text, image_path, now)
@@ -2086,6 +2151,38 @@ class WashLabelCacheDAO:
     def clear():
         db.execute("DELETE FROM wash_label_cache", ())
         return True
+
+
+# ============================================================================
+# Wash Label Strategy DAO
+# ============================================================================
+
+class WashLabelStrategyDAO:
+    """Database access for wash label strategy."""
+
+    @staticmethod
+    def get_strategy() -> Dict[str, Any]:
+        row = db.fetchone("SELECT output_dir, strategy_chain, updated_at FROM wash_label_strategy WHERE id = 1")
+        if not row:
+            return {"output_dir": "uploads/wash_labels", "strategy_chain": []}
+        try:
+            chain = json.loads(row["strategy_chain"])
+        except Exception:
+            chain = []
+        return {
+            "output_dir": row["output_dir"],
+            "strategy_chain": chain,
+            "updated_at": row.get("updated_at")
+        }
+
+    @staticmethod
+    def save_strategy(output_dir: str, strategy_chain: List[Dict[str, Any]]):
+        chain_json = json.dumps(strategy_chain, ensure_ascii=False)
+        db.execute(
+            "UPDATE wash_label_strategy SET output_dir = ?, strategy_chain = ?, updated_at = ? WHERE id = 1",
+            (output_dir, chain_json, get_shanghai_time().isoformat())
+        )
+        return WashLabelStrategyDAO.get_strategy()
 
 
 # ============================================================================

@@ -6,6 +6,7 @@ from config_manager import config_manager
 class DouyinLogin:
     def __init__(self):
         self.shop_url = "https://fxg.jinritemai.com/"
+        self.product_url = "https://fxg.jinritemai.com/ffa/g/create"
         self.login_url = "https://fxg.jinritemai.com/login/common"
     
     async def login_with_cookie(self, cookie_str: str = None) -> bool:
@@ -88,7 +89,29 @@ class DouyinLogin:
         except Exception as e:
             print(f"检查登录状态异常: {e}")
             return False
-    
+
+    async def check_login_status(self) -> bool:
+        """公开方法：检查当前Cookie是否有效，跳转到创建商品页面"""
+        try:
+            async with DouyinBrowser() as browser:
+                cookie_str = config_manager.get('cookies', '')
+                if cookie_str:
+                    await browser.set_cookies(cookie_str)
+                await browser.goto(self.product_url)
+                await asyncio.sleep(3)
+                current_url = browser.page.url
+                print(f"检查登录状态，当前URL: {current_url}")
+                if 'login' not in current_url and 'create' in current_url:
+                    return True
+                title = await browser.page.title()
+                print(f"页面标题: {title}")
+                if '登录' not in title:
+                    return True
+                return False
+        except Exception as e:
+            print(f"检查登录状态出错: {e}")
+            return False
+
     async def refresh_cookies(self) -> str:
         print("正在刷新Cookie...")
         async with DouyinBrowser() as browser:

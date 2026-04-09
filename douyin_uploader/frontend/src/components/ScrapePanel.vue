@@ -199,9 +199,7 @@ async function loadFileState() {
   try {
     const res = await store.fetchFileState()
     fileState.value = res.file_state || {}
-    if (inputFile.value && fileState.value[inputFile.value] !== undefined) {
-      fileOffset.value = fileState.value[inputFile.value]
-    }
+    fileOffset.value = res.last_offset || 0
   } catch (error) {
     console.error('获取文件状态失败:', error)
   }
@@ -233,7 +231,7 @@ async function selectTaskFile() {
   inputFile.value = file
   localStorage.setItem('scrape.last_input_file', file)
   await store.updateScraperConfig(cookieInput.value, outputFolder.value, file, headless.value)
-  fileOffset.value = fileState.value[file] !== undefined ? fileState.value[file] : 0
+  await loadFileState()
 }
 
 async function selectLinkOutputFile() {
@@ -518,7 +516,7 @@ function toggleExportPanelCollapsed() {
                   <div class="text-xs text-slate-500">
                     当前偏移量：
                     <span class="font-mono text-orange-600">
-                      {{ inputFile && fileState[inputFile] !== undefined ? fileState[inputFile] : fileOffset }}
+                      {{ fileOffset }}
                     </span>
                   </div>
                 </NSpace>

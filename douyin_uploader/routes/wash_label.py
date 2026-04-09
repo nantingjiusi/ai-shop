@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from PIL import Image, ImageDraw, ImageFont
 
-from database import WashLabelTemplateDAO, WashLabelCacheDAO, ConfigDAO, _format_fabric_text
+from database import WashLabelTemplateDAO, WashLabelCacheDAO, WashLabelStrategyDAO, _format_fabric_text
 
 router = APIRouter(prefix="/api/wash-label", tags=["wash_label"])
 
@@ -28,7 +28,8 @@ FONT_PATHS = [
 
 
 def _get_output_dir() -> Path:
-    output_dir = ConfigDAO.get("wash_label.output_dir", "uploads/wash_labels")
+    strategy = WashLabelStrategyDAO.get_strategy()
+    output_dir = strategy.get("output_dir", "uploads/wash_labels")
     base = Path(__file__).parent.parent
     result = base / output_dir
     result.mkdir(parents=True, exist_ok=True)
@@ -195,21 +196,10 @@ def _generate_image(data: Dict[str, Any], output_dir: Optional[Path] = None) -> 
 
 
 def _match_template_by_strategy(title: str) -> tuple[Optional[Dict[str, Any]], str]:
-    strategy_json = ConfigDAO.get("wash_label.strategy", "")
-    if not strategy_json:
-        return None, f"未配置策略 (title={title})"
-
-    try:
-        strategy_config = json.loads(strategy_json)
-    except Exception as e:
-        return None, f"策略JSON解析失败: {e}"
-
-    strategy_chain = strategy_config.get("strategy_chain", [])
-    if isinstance(strategy_chain, str):
-        try:
-            strategy_chain = json.loads(strategy_chain)
-        except Exception as e:
-            return None, f"策略链解析失败: {e}"
+    strategy = WashLabelStrategyDAO.get_strategy()
+    strategy_chain = strategy.get("strategy_chain", [])
+    if strategy_chain is None:
+        strategy_chain = []
 
     if not strategy_chain:
         return None, f"策略链为空 (title={title})"
@@ -312,6 +302,125 @@ def _generate_for_info_json(info_json_path: str) -> Optional[tuple[str, str]]:
         pass
 
     return image_path, f"{match_reason}, 新生成图片"
+
+
+def generate_wash_label_for_folder(folder_path: str, scrape_url: str = "") -> bool:
+    """Generate wash label for a scraped folder. Returns True if successful, False otherwise.
+
+    On failure, records a scrape_warning with the URL for retry.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    info_json_path = os.path.join(folder_path, "info.json")
+    if not os.path.exists(info_json_path):
+        logger.warning(f"[水洗标] 文件不存在: {info_json_path}")
+        _record_wash_label_warning(scrape_url, f"文件不存在: {info_json_path}", info_json_path)
+        return False
+
+    try:
+        with open(info_json_path, "r", encoding="utf-8") as f:
+            info_data = json.load(f)
+    except Exception as e:
+        logger.warning(f"[水洗标] 读取JSON失败 {info_json_path}: {e}")
+        _record_wash_label_warning(scrape_url, f"读取JSON失败: {e}", info_json_path)
+        return False
+
+    title = info_data.get("title", "") or info_json_path
+    template, match_reason = _match_template_by_strategy(title)
+    if not template:
+        logger.info(f"[水洗标] 未匹配到模板: {match_reason}, info_path={info_json_path}")
+        _record_wash_label_warning(scrape_url, f"未匹配到模板: {match_reason}", info_json_path)
+        return False
+
+    dom = info_data.get("dom", {})
+    fabric_list = dom.get("fabric", [])
+    fabric_text = _format_fabric_text(fabric_list)
+
+    cached = WashLabelCacheDAO.get_by_key(template["id"], fabric_text)
+    if cached:
+        logger.info(f"[水洗标] 命中缓存: template_id={template['id']}, fabric={fabric_text}, path={cached['image_path']}")
+        info_data["wash_label_image"] = cached["image_path"]
+        try:
+            with open(info_json_path, "w", encoding="utf-8") as f:
+                json.dump(info_data, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+        return True
+
+    output_dir = _get_output_dir()
+    fabric_str = fabric_text if fabric_text else template.get("fabric", "")
+
+    gen_data = {
+        "width": template.get("width", 450),
+        "height": template.get("height", 600),
+        "title": template.get("title", ""),
+        "product_name": template.get("product_name", ""),
+        "fabric": fabric_str,
+        "lining": template.get("lining", ""),
+        "color": template.get("color", ""),
+        "size": template.get("size", ""),
+        "standard": template.get("standard", ""),
+        "safety_level": template.get("safety_level", ""),
+        "wash_instruction": template.get("wash_instruction", ""),
+        "brand": template.get("brand", ""),
+        "manufacturer": template.get("manufacturer", ""),
+        "address": template.get("address", ""),
+        "wash_30": template.get("wash_30", True),
+        "no_bleach": template.get("no_bleach", True),
+        "line_dry": template.get("line_dry", True),
+        "no_dry_clean": template.get("no_dry_clean", True),
+    }
+
+    try:
+        _, filepath = _generate_image(gen_data, output_dir)
+        image_path = str(filepath)
+    except Exception as e:
+        logger.warning(f"[水洗标] 生成图片失败: {e}")
+        _record_wash_label_warning(scrape_url, f"生成图片失败: {e}", info_json_path)
+        return False
+
+    WashLabelCacheDAO.create(template["id"], fabric_text, image_path)
+    logger.info(f"[水洗标] 新生成图片: template_id={template['id']}, fabric={fabric_text}, path={image_path}")
+
+    info_data["wash_label_image"] = image_path
+    try:
+        with open(info_json_path, "w", encoding="utf-8") as f:
+            json.dump(info_data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+    return True
+
+
+def _record_wash_label_warning(scrape_url: str, reason: str, json_path: str):
+    """Record wash label failure to scrape_warnings table for retry."""
+    try:
+        from database import ScrapeWarningDAO
+        title = ""
+        try:
+            if json_path and os.path.exists(json_path):
+                with open(json_path, "r", encoding="utf-8") as f:
+                    info = json.load(f)
+                    title = info.get("title", "")
+        except Exception:
+            pass
+        ScrapeWarningDAO.add(
+            source="scrape",
+            category="wash_label",
+            code="WASH_LABEL_FAILED",
+            message=f"水洗标生成失败: {reason}",
+            url=scrape_url,
+            json_path=json_path,
+            title=title,
+        )
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"[水洗标] 已记录告警: url={scrape_url}, reason={reason}")
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"[水洗标] 记录告警失败: {e}")
 
 
 class WashLabelTemplateRequest(BaseModel):
@@ -455,14 +564,8 @@ async def generate_with_fabric(req: WashLabelGenerateWithFabricRequest):
 
 @router.get("/strategy")
 async def get_strategy():
-    strategy_json = ConfigDAO.get("wash_label.strategy", "")
-    if not strategy_json:
-        return {"success": True, "strategy": {"output_dir": "uploads/wash_labels", "strategy_chain": []}}
-    try:
-        strategy = json.loads(strategy_json)
-        return {"success": True, "strategy": strategy}
-    except Exception:
-        return {"success": True, "strategy": {"output_dir": "uploads/wash_labels", "strategy_chain": []}}
+    strategy = WashLabelStrategyDAO.get_strategy()
+    return {"success": True, "strategy": strategy}
 
 
 @router.put("/strategy")
@@ -471,12 +574,12 @@ async def update_strategy(req: StrategyRequest):
     logger = logging.getLogger(__name__)
     strategy_data = req.model_dump()
     logger.info(f"[水洗标] 保存策略: {strategy_data}")
-    strategy_json = json.dumps(strategy_data, ensure_ascii=False)
-    logger.info(f"[水洗标] 保存策略JSON: {strategy_json}")
-    ConfigDAO.set("wash_label.strategy", strategy_json)
-    saved = ConfigDAO.get("wash_label.strategy", "")
+    saved = WashLabelStrategyDAO.save_strategy(
+        output_dir=strategy_data.get("output_dir", "uploads/wash_labels"),
+        strategy_chain=strategy_data.get("strategy_chain", [])
+    )
     logger.info(f"[水洗标] 保存后读取验证: {saved}")
-    return {"success": True, "saved": saved}
+    return {"success": True, "strategy": saved}
 
 
 @router.get("/cache")
@@ -493,8 +596,70 @@ async def delete_cache(cache_id: int):
 
 @router.delete("/cache")
 async def clear_cache():
+    items = WashLabelCacheDAO.list_all()
+    deleted_files = 0
+    deleted_db = 0
+    for item in items:
+        image_path = item.get("image_path", "")
+        if image_path and os.path.exists(image_path):
+            try:
+                os.remove(image_path)
+                deleted_files += 1
+            except Exception:
+                pass
     WashLabelCacheDAO.clear()
-    return {"success": True}
+    return {"success": True, "deleted_files": deleted_files}
+
+
+@router.post("/batch-regenerate")
+async def batch_regenerate(request: dict):
+    """Batch regenerate wash labels for all info.json files in a directory.
+
+    Scans all subdirectories for info.json, generates wash label, and updates the file.
+    Returns count of success/failure.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    base_dir = request.get("base_dir", "")
+    if not base_dir or not os.path.isdir(base_dir):
+        return {"success": False, "message": "目录不存在或未指定"}
+
+    success_count = 0
+    fail_count = 0
+    skipped_count = 0
+    results = []
+
+    for entry in os.scandir(base_dir):
+        if not entry.is_dir():
+            continue
+        info_json_path = os.path.join(entry.path, "info.json")
+        if not os.path.exists(info_json_path):
+            skipped_count += 1
+            continue
+
+        try:
+            folder_path = entry.path
+            result = generate_wash_label_for_folder(folder_path, "")
+            if result:
+                success_count += 1
+                results.append({"folder": folder_path, "status": "success"})
+            else:
+                fail_count += 1
+                results.append({"folder": folder_path, "status": "failed"})
+        except Exception as e:
+            fail_count += 1
+            results.append({"folder": folder_path, "status": "error", "message": str(e)})
+            logger.warning(f"[批量生成] 失败 {folder_path}: {e}")
+
+    return {
+        "success": True,
+        "success_count": success_count,
+        "fail_count": fail_count,
+        "skipped_count": skipped_count,
+        "total": success_count + fail_count,
+        "results": results
+    }
 
 
 @router.get("/images/{filename}")

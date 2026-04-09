@@ -5,21 +5,27 @@ import {
   NButton,
   NCard,
   NDataTable,
+  NDescriptions,
+  NDescriptionsItem,
   NForm,
   NFormItem,
   NGrid,
   NGi,
   NInput,
+  NModal,
+  NProgress,
   NSelect,
   NSpace,
   NSpin,
   NTabs,
   NTabPane,
   NPopconfirm,
-  useMessage
+  useMessage,
+  useDialog
 } from 'naive-ui'
 
 const message = useMessage()
+const dialog = useDialog()
 const api = axios.create({ baseURL: '/api' })
 
 const activeTab = ref('strategy')
@@ -27,6 +33,12 @@ const templates = ref([])
 const strategyConfig = ref({ output_dir: 'uploads/wash_labels', strategy_chain: [] })
 const cacheList = ref([])
 const loading = ref(false)
+
+const batchModal = ref(false)
+const batchDir = ref('')
+const batchResult = ref(null)
+const batchLoading = ref(false)
+const batchProgress = ref(0)
 
 const templateOptions = computed(() =>
   templates.value.map(t => ({ label: t.name, value: t.id }))
@@ -49,12 +61,10 @@ async function loadStrategy() {
     const res = await api.get('/wash-label/strategy')
     if (res.data?.strategy) {
       strategyConfig.value = res.data.strategy
-    } else if (res.data?.saved) {
-      try {
-        const savedData = typeof res.data.saved === 'string' ? JSON.parse(res.data.saved) : res.data.saved
-        strategyConfig.value = savedData
-      } catch (e) {
-        console.error('解析策略失败', e)
+      for (const item of strategyConfig.value.strategy_chain) {
+        if (item.type === 'keyword') {
+          item.keywordsDisplay = Array.isArray(item.keywords) ? item.keywords.join(',') : (item.keywords || '')
+        }
       }
     }
   } catch (e) {
@@ -67,19 +77,21 @@ async function loadStrategy() {
 async function saveStrategy() {
   loading.value = true
   try {
-    const res = await api.put('/wash-label/strategy', strategyConfig.value)
+    const dataToSave = JSON.parse(JSON.stringify(strategyConfig.value))
+    for (const item of dataToSave.strategy_chain) {
+      if (item.type === 'keyword' && item.keywordsDisplay !== undefined) {
+        item.keywords = item.keywordsDisplay.split(/[,，]/).map(k => k.trim()).filter(k => k)
+        delete item.keywordsDisplay
+      }
+    }
+    const res = await api.put('/wash-label/strategy', dataToSave)
     message.success('策略已保存')
-    if (res.data?.saved) {
-      try {
-        const savedData = typeof res.data.saved === 'string' ? JSON.parse(res.data.saved) : res.data.saved
-        if (savedData.output_dir !== undefined) {
-          strategyConfig.value.output_dir = savedData.output_dir
+    if (res.data?.strategy) {
+      strategyConfig.value = res.data.strategy
+      for (const item of strategyConfig.value.strategy_chain) {
+        if (item.type === 'keyword') {
+          item.keywordsDisplay = Array.isArray(item.keywords) ? item.keywords.join(',') : (item.keywords || '')
         }
-        if (savedData.strategy_chain !== undefined) {
-          strategyConfig.value.strategy_chain = savedData.strategy_chain
-        }
-      } catch (e) {
-        console.error('解析保存结果失败', e)
       }
     }
   } catch (e) {
@@ -114,13 +126,21 @@ async function deleteCacheItem(id) {
 }
 
 async function clearAllCache() {
-  try {
-    await api.delete('/wash-label/cache')
-    message.success('缓存已清空')
-    await loadCache()
-  } catch (e) {
-    message.error(`清空失败: ${e.message}`)
-  }
+  dialog.warning({
+    title: '确认清空全部缓存',
+    content: '图片文件也会被删除，此操作不可恢复。',
+    positiveText: '确认清空',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        const res = await api.delete('/wash-label/cache')
+        message.success(`缓存已清空，删除了 ${res.data?.deleted_files || 0} 个图片文件`)
+        await loadCache()
+      } catch (e) {
+        message.error(`清空失败: ${e.message}`)
+      }
+    }
+  })
 }
 
 async function selectOutputDir() {
@@ -138,12 +158,45 @@ function addStrategyItem() {
   strategyConfig.value.strategy_chain.push({
     type: 'keyword',
     keywords: [],
+    keywordsDisplay: '',
     template_id: null
   })
 }
 
 function removeStrategyItem(index) {
   strategyConfig.value.strategy_chain.splice(index, 1)
+}
+
+async function selectBatchDir() {
+  try {
+    const res = await api.post('/wash-label/select-output-dir')
+    if (res.data?.success && res.data.path) {
+      batchDir.value = res.data.path
+    }
+  } catch (e) {
+    message.error(`选择目录失败: ${e.message}`)
+  }
+}
+
+async function startBatchRegenerate() {
+  if (!batchDir.value) return
+  batchLoading.value = true
+  batchResult.value = null
+  batchProgress.value = 0
+  try {
+    const res = await api.post('/wash-label/batch-regenerate', { base_dir: batchDir.value })
+    if (res.data?.success) {
+      batchResult.value = res.data
+      batchProgress.value = 100
+      message.success(`处理完成：成功 ${res.data.success_count}，失败 ${res.data.fail_count}`)
+    } else {
+      message.error(res.data?.message || '批量生成失败')
+    }
+  } catch (e) {
+    message.error(`批量生成失败: ${e.message}`)
+  } finally {
+    batchLoading.value = false
+  }
 }
 
 function updateStrategyItemType(index, type) {
@@ -241,10 +294,9 @@ onMounted(() => {
 
                   <div v-if="item.type === 'keyword'" class="mt-2">
                     <NInput
-                      v-model:value="item.keywords"
+                      v-model:value="item.keywordsDisplay"
                       type="text"
                       placeholder="关键词，多个用逗号分隔，如：牛仔裤,T恤"
-                      @update:value="(val) => item.keywords = val.split(',').map(k => k.trim()).filter(k => k)"
                     />
                   </div>
 
@@ -266,6 +318,9 @@ onMounted(() => {
               <NButton @click="loadStrategy">
                 重置
               </NButton>
+              <NButton type="warning" @click="batchModal = true">
+                批量重新生成
+              </NButton>
             </NSpace>
           </div>
         </NTabPane>
@@ -280,7 +335,7 @@ onMounted(() => {
                 <template #trigger>
                   <NButton size="small" type="error">清空全部</NButton>
                 </template>
-                确认清空所有缓存？图片文件不会被删除。
+                确认清空所有缓存？图片文件也会被删除。
               </NPopconfirm>
             </div>
 
@@ -297,5 +352,41 @@ onMounted(() => {
         </NTabPane>
       </NTabs>
     </NCard>
+
+    <NModal v-model:show="batchModal" preset="card" title="批量重新生成水洗标" style="max-width: 560px" :mask-closable="!batchLoading">
+      <div class="space-y-4">
+        <NFormItem label="商品目录" size="small">
+          <div class="flex gap-2">
+            <NInput v-model:value="batchDir" placeholder="选择要批量处理的商品目录，如 F:/Uku/杂图/17zwd_output" style="flex: 1" :disabled="batchLoading" />
+            <NButton @click="selectBatchDir" :disabled="batchLoading">浏览...</NButton>
+          </div>
+        </NFormItem>
+
+        <div class="text-sm text-slate-500">
+          将扫描该目录下所有子文件夹中的 info.json，为每个商品重新生成水洗标。已生成的图片会被覆盖。
+        </div>
+
+        <div v-if="batchLoading" class="space-y-2">
+          <NProgress type="line" :percentage="batchProgress" indicator-text-color="teal-600" />
+          <div class="text-sm text-slate-500">处理中...</div>
+        </div>
+
+        <div v-if="batchResult" class="space-y-2">
+          <NDescriptions :column="1" size="small" bordered>
+            <NDescriptionsItem label="成功">{{ batchResult.success_count }}</NDescriptionsItem>
+            <NDescriptionsItem label="失败">{{ batchResult.fail_count }}</NDescriptionsItem>
+            <NDescriptionsItem label="跳过">{{ batchResult.skipped_count }}</NDescriptionsItem>
+          </NDescriptions>
+        </div>
+      </div>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="batchModal = false" :disabled="batchLoading">关闭</NButton>
+          <NButton type="primary" @click="startBatchRegenerate" :loading="batchLoading" :disabled="!batchDir">
+            开始处理
+          </NButton>
+        </NSpace>
+      </template>
+    </NModal>
   </div>
 </template>

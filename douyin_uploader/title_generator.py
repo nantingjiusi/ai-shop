@@ -54,7 +54,12 @@ class DoubanTitleGenerator:
         self.api_key = config_manager.get("douban.api_key", "") or ""
         self.base_url = "https://ark.cn-beijing.volces.com/api/v3"
         self.model = config_manager.get("douban.model", "") or ""
+        self.provider = config_manager.get("douban.provider", "douban") or "douban"
+        self.openai_api_key = config_manager.get("douban.openai_api_key", "") or ""
+        self.openai_base_url = config_manager.get("douban.openai_base_url", "https://api.deepseek.com") or ""
+        self.openai_model = config_manager.get("douban.openai_model", "") or ""
         self.client = None
+        self.openai_client = None
         self._ensure_default_prompt_template()
         self._reload_runtime_config()
 
@@ -68,26 +73,66 @@ class DoubanTitleGenerator:
         else:
             self.client = None
 
+    def _build_openai_client(self):
+        if self.openai_api_key and self.openai_base_url:
+            try:
+                from openai import OpenAI
+                self.openai_client = OpenAI(
+                    api_key=self.openai_api_key,
+                    base_url=self.openai_base_url
+                )
+            except ImportError:
+                self.openai_client = None
+        else:
+            self.openai_client = None
+
     def _reload_runtime_config(self):
         latest_api_key = config_manager.get("douban.api_key", "") or ""
         latest_model = config_manager.get("douban.model", "") or ""
-        if latest_api_key != self.api_key or latest_model != self.model or self.client is None:
+        latest_provider = config_manager.get("douban.provider", "douban") or "douban"
+        latest_openai_key = config_manager.get("douban.openai_api_key", "") or ""
+        latest_openai_url = config_manager.get("douban.openai_base_url", "https://api.deepseek.com") or ""
+        latest_openai_model = config_manager.get("douban.openai_model", "") or ""
+        if latest_api_key != self.api_key or latest_model != self.model or \
+           latest_provider != self.provider or \
+           latest_openai_key != self.openai_api_key or \
+           latest_openai_model != self.openai_model or \
+           self.client is None:
             self.api_key = latest_api_key
             self.model = latest_model
+            self.provider = latest_provider
+            self.openai_api_key = latest_openai_key
+            self.openai_base_url = latest_openai_url
+            self.openai_model = latest_openai_model
             self._build_client()
+            self._build_openai_client()
 
     def get_runtime_config_summary(self) -> Dict[str, str]:
         self._reload_runtime_config()
-        if not self.api_key:
-            masked_key = ""
-        elif len(self.api_key) <= 8:
-            masked_key = self.api_key
+        if self.provider == "douban":
+            if not self.api_key:
+                masked_key = ""
+            elif len(self.api_key) <= 8:
+                masked_key = self.api_key
+            else:
+                masked_key = f"{self.api_key[:6]}...{self.api_key[-4:]}"
+            model_display = self.model or ""
         else:
-            masked_key = f"{self.api_key[:6]}...{self.api_key[-4:]}"
+            if not self.openai_api_key:
+                masked_key = ""
+            elif len(self.openai_api_key) <= 8:
+                masked_key = self.openai_api_key
+            else:
+                masked_key = f"{self.openai_api_key[:6]}...{self.openai_api_key[-4:]}"
+            model_display = self.openai_model or ""
         return {
+            "provider": self.provider,
             "api_key": masked_key,
-            "model": self.model or "",
-            "has_client": "yes" if self.client else "no",
+            "model": model_display,
+            "douban_model": self.model or "",
+            "openai_model": self.openai_model or "",
+            "base_url": self.openai_base_url if self.provider != "douban" else self.base_url,
+            "has_client": "yes" if (self.client or self.openai_client) else "no",
         }
 
     def _detect_product_type(self, text: str) -> str:
@@ -341,8 +386,14 @@ class DoubanTitleGenerator:
         })
 
     def _call_api(self, prompt: str) -> Optional[str]:
+        if self.provider == "douban":
+            return self._call_douban_api(prompt)
+        else:
+            return self._call_openai_compatible_api(prompt)
+
+    def _call_douban_api(self, prompt: str) -> Optional[str]:
         if not self.client:
-            raise DoubanAPIError("SDK 未安装或 API Key 未配置")
+            raise DoubanAPIError("豆包 SDK 未安装或 API Key 未配置")
 
         try:
             response = self.client.responses.create(
@@ -353,7 +404,7 @@ class DoubanTitleGenerator:
                 }],
             )
         except Exception as exc:
-            raise DoubanAPIError(f"API 调用失败: {exc}")
+            raise DoubanAPIError(f"豆包 API 调用失败: {exc}")
 
         try:
             for item in response.output:
@@ -361,6 +412,32 @@ class DoubanTitleGenerator:
                     for content in item.content:
                         if hasattr(content, "text") and content.text:
                             return content.text
+            raise DoubanAPIError("豆包 API 响应中未找到有效内容")
+        except DoubanAPIError:
+            raise
+        except Exception as exc:
+            raise DoubanAPIError(f"解析豆包响应失败: {exc}")
+
+    def _call_openai_compatible_api(self, prompt: str) -> Optional[str]:
+        if not self.openai_client:
+            raise DoubanAPIError("OpenAI 兼容客户端未配置，请检查 API Key 和 Base URL")
+        if not self.openai_model:
+            raise DoubanAPIError("OpenAI 兼容模型未配置，请先在后台配置")
+
+        try:
+            response = self.openai_client.chat.completions.create(
+                model=self.openai_model,
+                messages=[
+                    {"role": "system", "content": "你是一个专业的抖音商品标题生成专家。"},
+                    {"role": "user", "content": prompt},
+                ],
+            )
+        except Exception as exc:
+            raise DoubanAPIError(f"API 调用失败: {exc}")
+
+        try:
+            if response.choices and response.choices[0].message:
+                return response.choices[0].message.content
             raise DoubanAPIError("API 响应中未找到有效内容")
         except DoubanAPIError:
             raise
@@ -369,10 +446,14 @@ class DoubanTitleGenerator:
 
     def generate_title(self, source_texts: List[str], product_info: Dict = None) -> str:
         self._reload_runtime_config()
-        if not self.api_key:
-            raise DoubanAPIError("豆包 API Key 未配置，请先在后台配置")
+        if self.provider == "douban":
+            if not self.api_key:
+                raise DoubanAPIError("豆包 API Key 未配置，请先在后台配置")
+        else:
+            if not self.openai_api_key:
+                raise DoubanAPIError("OpenAI 兼容 API Key 未配置，请先在后台配置")
         if not self.model:
-            raise DoubanAPIError("豆包模型未配置，请先在后台配置")
+            raise DoubanAPIError("模型未配置，请先在后台配置")
 
         cleaned_text = self._clean_source_texts(source_texts)
         if not cleaned_text.strip():
@@ -398,10 +479,16 @@ class DoubanTitleGenerator:
         user_prompt: str = "",
     ) -> str:
         self._reload_runtime_config()
-        if not self.api_key:
-            raise DoubanAPIError("豆包 API Key 未配置，请先在后台配置")
-        if not self.model:
-            raise DoubanAPIError("豆包模型未配置，请先在后台配置")
+        if self.provider == "douban":
+            if not self.api_key:
+                raise DoubanAPIError("豆包 API Key 未配置，请先在后台配置")
+            if not self.model:
+                raise DoubanAPIError("豆包模型未配置，请先在后台配置")
+        else:
+            if not self.openai_api_key:
+                raise DoubanAPIError("OpenAI 兼容 API Key 未配置，请先在后台配置")
+            if not self.openai_model:
+                raise DoubanAPIError("OpenAI 兼容模型未配置，请先在后台配置")
 
         if not source_text or not source_text.strip():
             raise DoubanAPIError("标题来源文本为空，无法生成标题")

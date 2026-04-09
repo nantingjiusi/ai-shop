@@ -47,11 +47,16 @@ class ExcelProcessor:
         data = []
         for row in range(header_row + 1, max_row + 1):
             row_data = {}
+            has_value = False
             for col in range(1, max_col + 1):
                 header = headers[col - 1]
                 cell = ws.cell(row=row, column=col)
-                row_data[header] = cell.value
-            data.append(row_data)
+                val = cell.value
+                row_data[header] = val
+                if val is not None and str(val).strip():
+                    has_value = True
+            if has_value:
+                data.append(row_data)
 
         wb.close()
         return headers, data

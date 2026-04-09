@@ -69,6 +69,24 @@ async function clearScreenshots() {
   }
 }
 
+async function retryWashLabel(row) {
+  try {
+    const res = await store.state.api.post('/wash-label/retry', {
+      json_path: row.json_path,
+      url: row.url,
+      warning_id: row.id
+    })
+    if (res.data?.success) {
+      message.success('水洗标生成成功')
+    } else {
+      message.error(res.data?.message || '重试失败')
+    }
+    loadWarnings()
+  } catch (error) {
+    message.error(`重试失败: ${error.message}`)
+  }
+}
+
 const columns = [
   {
     title: '时间',
@@ -110,6 +128,21 @@ const columns = [
     key: 'message',
     minWidth: 320,
     render: (row) => row.message || row.code || '-'
+  },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 100,
+    render: (row) => {
+      if (row.category === 'wash_label') {
+        return h(NButton, {
+          size: 'small',
+          type: 'primary',
+          onClick: () => retryWashLabel(row)
+        }, () => '重试')
+      }
+      return '-'
+    }
   }
 ]
 

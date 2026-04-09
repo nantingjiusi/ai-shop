@@ -49,6 +49,10 @@ const doubanPromptTemplate = ref('')
 const doubanRequiredKeywords = ref('')
 const doubanExtraPrompt = ref('')
 const testing = ref(false)
+const doubanProvider = ref('douban')
+const doubanOpenaiApiKey = ref('')
+const doubanOpenaiBaseUrl = ref('https://api.deepseek.com')
+const doubanOpenaiModel = ref('')
 
 const autoPublish = ref(false)
 const uploadHeadless = ref(true)
@@ -172,9 +176,13 @@ async function loadConfig() {
 async function loadDoubanConfig() {
   const doubanConfig = await store.fetchDoubanConfig()
   doubanApiKey.value = doubanConfig.api_key || ''
-  doubanModel.value = doubanConfig.model || ''
+  doubanModel.value = doubanConfig.douban_model || ''
   doubanPromptTemplate.value = doubanConfig.prompt_template || ''
   doubanHasKey.value = doubanConfig.has_key || false
+  doubanProvider.value = doubanConfig.provider || 'douban'
+  doubanOpenaiApiKey.value = doubanConfig.openai_api_key || ''
+  doubanOpenaiBaseUrl.value = doubanConfig.openai_base_url || 'https://api.deepseek.com'
+  doubanOpenaiModel.value = doubanConfig.openai_model || ''
 }
 
 async function saveStrategyItem() {
@@ -268,6 +276,22 @@ async function interactiveLogin() {
   }
 }
 
+async function testLogin() {
+  saving.value = true
+  try {
+    const result = await store.checkLogin()
+    if (result.success) {
+      message.success('登录有效')
+    } else {
+      message.warning('登录已失效，请重新扫码登录')
+    }
+  } catch (error) {
+    message.error(`检查登录失败：${error.message}`)
+  } finally {
+    saving.value = false
+  }
+}
+
 async function refreshCookie() {
   saving.value = true
   try {
@@ -286,12 +310,20 @@ async function refreshCookie() {
 }
 
 async function saveDoubanConfig() {
-  if (!doubanApiKey.value) {
+  if (doubanProvider.value === 'douban' && !doubanApiKey.value) {
     message.warning('请输入豆包 API Key')
     return
   }
-  if (!doubanModel.value) {
-    message.warning('请输入模型 ID')
+  if (doubanProvider.value !== 'douban' && !doubanOpenaiApiKey.value) {
+    message.warning('请输入 OpenAI 兼容 API Key')
+    return
+  }
+  if (doubanProvider.value === 'douban' && !doubanModel.value) {
+    message.warning('请输入豆包模型 ID')
+    return
+  }
+  if (doubanProvider.value !== 'douban' && !doubanOpenaiModel.value) {
+    message.warning('请输入 OpenAI 兼容模型 ID')
     return
   }
 
@@ -300,7 +332,11 @@ async function saveDoubanConfig() {
     await store.updateDoubanConfig({
       api_key: doubanApiKey.value,
       model: doubanModel.value,
-      prompt_template: doubanPromptTemplate.value || ''
+      prompt_template: doubanPromptTemplate.value || '',
+      provider: doubanProvider.value,
+      openai_api_key: doubanOpenaiApiKey.value,
+      openai_base_url: doubanOpenaiBaseUrl.value,
+      openai_model: doubanOpenaiModel.value
     })
     await store.updateConfig('douban.extra_prompt', doubanExtraPrompt.value || '')
     const keywords = (doubanRequiredKeywords.value || '')
@@ -309,30 +345,45 @@ async function saveDoubanConfig() {
       .filter(Boolean)
     await store.updateConfig('douban.required_keywords', keywords)
     await loadDoubanConfig()
-    message.success('豆包配置保存成功')
+    message.success('配置保存成功')
     closeEditor()
   } catch (error) {
-    message.error(`保存豆包配置失败：${error.message}`)
+    message.error(`保存配置失败：${error.message}`)
   } finally {
     saving.value = false
   }
 }
 
 async function testDoubanConfig() {
-  if (!doubanApiKey.value) {
-    message.warning('请先输入豆包 API Key')
-    return
-  }
-  if (!doubanModel.value) {
-    message.warning('请先输入模型 ID')
-    return
+  if (doubanProvider.value === 'douban') {
+    if (!doubanApiKey.value) {
+      message.warning('请先输入豆包 API Key')
+      return
+    }
+    if (!doubanModel.value) {
+      message.warning('请先输入豆包模型 ID')
+      return
+    }
+  } else {
+    if (!doubanOpenaiApiKey.value) {
+      message.warning('请先输入 OpenAI 兼容 API Key')
+      return
+    }
+    if (!doubanOpenaiModel.value) {
+      message.warning('请先输入 OpenAI 兼容模型 ID')
+      return
+    }
   }
   testing.value = true
   try {
     await store.updateDoubanConfig({
       api_key: doubanApiKey.value,
       model: doubanModel.value,
-      prompt_template: doubanPromptTemplate.value || ''
+      prompt_template: doubanPromptTemplate.value || '',
+      provider: doubanProvider.value,
+      openai_api_key: doubanOpenaiApiKey.value,
+      openai_base_url: doubanOpenaiBaseUrl.value,
+      openai_model: doubanOpenaiModel.value
     })
     const result = await store.testDoubanConfig()
     if (result.success) {
@@ -626,6 +677,8 @@ onMounted(async () => {
           />
         </NFormItem>
         <NSpace wrap>
+          <NButton @click="testLogin" :loading="saving">测试登录</NButton>
+          <NButton secondary @click="refreshCookie" :loading="saving">刷新 Cookie</NButton>
           <NButton secondary @click="saveCookie" :loading="saving">保存 Cookie</NButton>
           <NButton type="primary" @click="interactiveLogin" :loading="saving">扫码登录</NButton>
         </NSpace>
@@ -643,12 +696,31 @@ onMounted(async () => {
       @close="closeEditor"
     >
       <NForm label-placement="top">
-        <NFormItem label="API Key" size="small">
-          <NInput v-model:value="doubanApiKey" type="password" placeholder="请输入豆包 API Key" />
+        <NFormItem label="API Provider" size="small">
+          <NSelect v-model:value="doubanProvider" :options="[
+            { label: '豆包/火山引擎', value: 'douban' },
+            { label: 'OpenAI 兼容 (DeepSeek等)', value: 'openai' }
+          ]" />
         </NFormItem>
-        <NFormItem label="模型 ID" size="small">
-          <NInput v-model:value="doubanModel" placeholder="例如：ep-20260312161454-vzs4x" />
-        </NFormItem>
+        <template v-if="doubanProvider === 'douban'">
+          <NFormItem label="豆包 API Key" size="small">
+            <NInput v-model:value="doubanApiKey" type="password" placeholder="请输入豆包 API Key" />
+          </NFormItem>
+          <NFormItem label="豆包模型 ID" size="small">
+            <NInput v-model:value="doubanModel" placeholder="例如：ep-20260312161454-vzs4x" />
+          </NFormItem>
+        </template>
+        <template v-else>
+          <NFormItem label="OpenAI 兼容 API Key" size="small">
+            <NInput v-model:value="doubanOpenaiApiKey" type="password" placeholder="请输入 API Key" />
+          </NFormItem>
+          <NFormItem label="Base URL" size="small">
+            <NInput v-model:value="doubanOpenaiBaseUrl" placeholder="https://api.deepseek.com" />
+          </NFormItem>
+          <NFormItem label="OpenAI 兼容模型 ID" size="small">
+            <NInput v-model:value="doubanOpenaiModel" placeholder="例如：deepseek-chat" />
+          </NFormItem>
+        </template>
         <NFormItem label="全局提示词模板" size="small">
           <NInput
             v-model:value="doubanPromptTemplate"

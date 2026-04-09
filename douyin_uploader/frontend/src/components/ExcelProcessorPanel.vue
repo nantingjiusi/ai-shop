@@ -29,6 +29,7 @@ const message = useMessage()
 const fileList = ref([])
 const uploading = ref(false)
 const processing = ref(false)
+const currentRecordId = ref(null)
 const filePath = ref('')
 const headers = ref([])
 const previewData = ref([])
@@ -39,7 +40,10 @@ const config = ref({
   titleColumn: '',
   dataColumns: [],
   prompt: '',
-  originalFilename: ''
+  originalFilename: '',
+  testMode: false,
+  maxTitleLength: 60,
+  maxLengthAction: 'truncate'
 })
 
 const columnOptions = ref([])
@@ -169,7 +173,7 @@ const progressPercent = computed(() => {
 })
 
 onMounted(async () => {
-  store.connectExcelProcessorWs()
+  await store.connectExcelProcessorWs()
   await loadProcessRecords()
   try {
     const status = await store.fetchExcelProcessorStatus()
@@ -287,17 +291,23 @@ async function handleProcess() {
   lastErrors.value = []
   downloadPath.value = ''
   try {
+    await store.connectExcelProcessorWs()
     const res = await store.processExcel({
       file_path: filePath.value,
       original_filename: config.value.originalFilename,
       header_row: config.value.headerRow,
       title_column: config.value.titleColumn,
       data_columns: config.value.dataColumns,
-      prompt: config.value.prompt
+      prompt: config.value.prompt,
+      test_mode: config.value.testMode,
+      max_title_length: config.value.maxTitleLength,
+      max_length_action: config.value.maxLengthAction
     })
     if (!res.success) {
       message.warning(res.message || '启动任务失败')
       processing.value = false
+    } else if (res.record_id) {
+      currentRecordId.value = res.record_id
     }
   } catch (error) {
     message.error(`处理失败：${error.message}`)
@@ -315,6 +325,9 @@ async function handleStop() {
 }
 
 watch(() => store.excelProcessorStatus, (status) => {
+  if (status.record_id && status.record_id !== currentRecordId.value) {
+    currentRecordId.value = status.record_id
+  }
   if (status.logs) {
     processLogs.value = status.logs
   }
@@ -349,23 +362,29 @@ async function handleRetryFailed() {
       title_column: config.value.titleColumn,
       data_columns: config.value.dataColumns,
       prompt: config.value.prompt,
-      failed_indices: failedIndices.value
+      failed_indices: failedIndices.value,
+      record_id: currentRecordId.value
     })
     if (res.success) {
-      downloadPath.value = res.output_path
-      failedIndices.value = []
-      lastErrors.value = []
-      message.success(`重试完成！成功 ${res.processed_count} 条${res.error_count > 0 ? `，失败 ${res.error_count} 条` : ''}`)
+      message.info('重试任务已启动')
     }
   } catch (error) {
     message.error(`重试失败：${error.message}`)
-  } finally {
     processing.value = false
   }
 }
 
 async function handleContinueProcess(recordId, cursor = null) {
   try {
+    const record = records.value.find(r => r.id === recordId)
+    if (record) {
+      config.value.testMode = record.test_mode || false
+      config.value.maxTitleLength = record.max_title_length || 60
+      config.value.maxLengthAction = record.max_length_action || 'truncate'
+      config.value.prompt = record.prompt || ''
+      filePath.value = record.file_path || ''
+      config.value.originalFilename = record.original_filename || ''
+    }
     await store.continueExcelProcess(recordId, cursor)
     processing.value = true
     await loadProcessRecords()
@@ -523,15 +542,36 @@ async function handleDeleteRecord(recordId) {
                 placeholder="输入提示词，例如：生成一个30字以内的抖音商品标题"
               />
             </NFormItem>
-          </NForm>
-          <NSpace justify="end">
+            <NGrid :cols="24" :x-gap="16">
+              <NGridItem :span="24" :m-span="8">
+                <NFormItem label="内容最大长度">
+                  <NInputNumber v-model:value="config.maxTitleLength" :min="-1" :max="500" placeholder="-1表示不限制" />
+                  <span style="margin-left: 8px; color: #888; font-size: 12px;">-1=不限制</span>
+                </NFormItem>
+              </NGridItem>
+              <NGridItem :span="24" :m-span="16">
+                <NFormItem label="超长处理">
+                  <NSelect v-model:value="config.maxLengthAction" :options="[
+                    { label: '截断', value: 'truncate' },
+                    { label: '重试', value: 'retry' }
+                  ]" />
+                </NFormItem>
+              </NGridItem>
+            </NGrid>
+            <NFormItem label="调试模式">
+              <NSwitch v-model:value="config.testMode" />
+              <span style="margin-left: 8px; color: #888;">开启后不调用AI，直接返回原数据</span>
+            </NFormItem>
+            <NSpace justify="end">
             <NButton v-if="processing" type="error" @click="handleStop">停止</NButton>
             <NButton type="primary" :loading="processing" @click="handleProcess" :disabled="!filePath">开始处理</NButton>
             <NButton v-if="failedIndices.length > 0" type="warning" :loading="processing" @click="handleRetryFailed">
               重试失败({{ failedIndices.length }})
             </NButton>
             <NButton v-if="downloadPath" type="success" @click="handleDownload">下载结果</NButton>
+            <NButton v-if="downloadPath" @click="handleClearFile">开始新任务</NButton>
           </NSpace>
+          </NForm>
           <NProgress
             v-if="processing"
             type="line"
