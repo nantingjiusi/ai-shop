@@ -88,18 +88,22 @@ async function pollStatus() {
   try {
     const res = await api.get('/business-opportunity/status')
     if (res.data) {
-      progress.value = res.data.progress || {}
-      running.value = res.data.running
+      const newLogs = res.data.progress?.logs || []
 
-      if (res.data.progress?.logs?.length > logs.value.length) {
-        const newLogs = res.data.progress.logs.slice(logs.value.length)
-        newLogs.forEach(log => {
-          logs.value.push(log.message || log)
-        })
+      if (newLogs.length !== logs.value.length) {
+        logs.value = newLogs.map(log => log.message || log)
       }
+
+      progress.value = {
+        current: res.data.progress?.current || 0,
+        total: res.data.progress?.total || 0,
+        current_keyword: res.data.progress?.current_keyword || ''
+      }
+      running.value = res.data.running
 
       if (!res.data.running && statusPolling) {
         stopPolling()
+        message.success('任务已完成')
       }
     }
   } catch (e) {
@@ -148,9 +152,29 @@ function getLogColor(msg) {
   return '#666'
 }
 
-onMounted(() => {
-  loadLogs()
+onMounted(async () => {
+  await loadLogs()
+  await checkRunningStatus()
 })
+
+async function checkRunningStatus() {
+  try {
+    const res = await api.get('/business-opportunity/status')
+    if (res.data?.running) {
+      running.value = true
+      progress.value = res.data.progress || {}
+      startPolling()
+
+      if (res.data.progress?.logs) {
+        logs.value = res.data.progress.logs.map(log => log.message || log)
+      }
+
+      message.info('检测到有任务正在运行，正在同步状态...')
+    }
+  } catch (e) {
+    console.error('Check running status error:', e)
+  }
+}
 
 onUnmounted(() => {
   stopPolling()

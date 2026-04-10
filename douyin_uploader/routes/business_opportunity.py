@@ -382,63 +382,55 @@ async def run_automation(keywords: List[str], filter_keyword: str, headless: boo
         "errors": []
     }
 
-    log_message("[run_automation] 正在启动 Playwright...")
     async with async_playwright() as p:
-        log_message("[run_automation] Playwright 已启动，正在启动 Chromium...")
+        for i, keyword in enumerate(keywords):
+            if automation_state["stopped"]:
+                log_message("检测到全局停止信号，退出自动化")
+                break
 
-        launch_args = [
-            '--start-maximized',
-            '--disable-popup-blocking',
-            '--no-sandbox'
-        ]
+            with automation_lock:
+                automation_state["progress"]["current"] = i + 1
+                automation_state["progress"]["total"] = len(keywords)
 
-        if not headless:
-            launch_args.append('--disable-blink-features=AutomationControlled')
+            log_message(f"进度更新: {i + 1}/{len(keywords)} | 当前: {keyword}")
+            log_message("正在启动新的浏览器实例...")
 
-        browser = await p.chromium.launch(
-            headless=headless,
-            args=launch_args
-        )
-        log_message("[run_automation] Chromium 已启动")
+            launch_args = [
+                '--start-maximized',
+                '--disable-popup-blocking',
+                '--no-sandbox'
+            ]
 
-        context_options = {
-            'ignore_https_errors': True
-        }
+            if not headless:
+                launch_args.append('--disable-blink-features=AutomationControlled')
 
-        if not headless:
-            context_options['no_viewport'] = True
-        else:
-            context_options['viewport'] = {"width": 1920, "height": 1200}
-            context_options['device_scale_factor'] = 1
+            browser = await p.chromium.launch(
+                headless=headless,
+                args=launch_args
+            )
+            log_message("浏览器已启动")
 
-        context = await browser.new_context(**context_options)
-        page = await context.new_page()
+            context_options = {
+                'ignore_https_errors': True
+            }
 
-        if cookie_str:
-            log_message("正在设置 Cookie...")
-            cookies = _parse_cookies(cookie_str)
-            if cookies:
-                await context.add_cookies(cookies)
-                log_message(f"Cookie 设置成功，共 {len(cookies)} 条")
+            if not headless:
+                context_options['no_viewport'] = True
             else:
-                log_message("Cookie 解析失败，将使用无 Cookie 模式", "WARNING")
-        else:
-            log_message("未配置 Cookie，将使用无 Cookie 模式", "WARNING")
+                context_options['viewport'] = {"width": 1920, "height": 1200}
+                context_options['device_scale_factor'] = 1
 
-        try:
-            await navigate_to_business_center(page)
+            context = await browser.new_context(**context_options)
+            page = await context.new_page()
 
-            for i, keyword in enumerate(keywords):
-                if automation_state["stopped"]:
-                    log_message("检测到全局停止信号，退出自动化")
-                    break
+            if cookie_str:
+                cookies = _parse_cookies(cookie_str)
+                if cookies:
+                    await context.add_cookies(cookies)
+                    log_message(f"Cookie 设置成功，共 {len(cookies)} 条")
 
-                with automation_lock:
-                    automation_state["progress"]["current"] = i + 1
-                    automation_state["progress"]["total"] = len(keywords)
-
-                log_message(f"进度更新: {i + 1}/{len(keywords)} | 当前: {keyword}")
-
+            try:
+                await navigate_to_business_center(page)
                 keyword_result = await associate_products_for_keyword(page, keyword, filter_keyword)
 
                 if keyword_result["success"]:
@@ -451,15 +443,18 @@ async def run_automation(keywords: List[str], filter_keyword: str, headless: boo
                     result["success"] = False
                     log_message(f"关键词失败: {keyword}", "WARNING")
 
-                await page.wait_for_timeout(LOOP_DELAY)
+            except Exception as e:
+                log_message(f"关键词 {keyword} 处理出错: {str(e)}", "ERROR")
+                result["failed_keywords"].append(keyword)
+                result["errors"].append(str(e))
+                result["success"] = False
+            finally:
+                log_message("关闭浏览器")
+                await context.close()
+                await browser.close()
+                log_message("浏览器已关闭，准备处理下一个关键词")
 
-        except Exception as e:
-            log_message(f"自动化执行出错: {str(e)}", "ERROR")
-            result["success"] = False
-            result["errors"].append(str(e))
-        finally:
-            log_message("关闭浏览器")
-            await browser.close()
+            await asyncio.sleep(LOOP_DELAY)
 
     log_message("=" * 60)
     log_message(f"自动化任务完成 | 成功: {result['processed_keywords']} | 失败: {len(result['failed_keywords'])} | 总关联: {result['total_associated']}")
