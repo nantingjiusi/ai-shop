@@ -189,7 +189,11 @@ async def select_items_per_page(page, count: int = ITEMS_PER_PAGE) -> bool:
         log_message(f"每页 {count} 条选择成功")
         return True
     except Exception as e:
-        log_message(f"选择每页条数失败: {str(e)}", "ERROR")
+        error_msg = str(e)
+        if "auxo-spin" in error_msg and "intercepts pointer events" in error_msg:
+            log_message("检测到加载遮罩，商机可能已无更多商品可选，标记为完成")
+            return "exhausted"
+        log_message(f"选择每页条数失败: {error_msg}", "ERROR")
         return False
 
 
@@ -213,23 +217,23 @@ async def submit_selection(page) -> bool:
         log_message("点击【提交】按钮")
         submit_button = page.get_by_role("button", name="提交")
         await submit_button.click()
-        await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
+        await page.wait_for_timeout(1000 + PAGE_ACTION_DELAY)
 
         try:
-            confirm_dialog = page.locator('.auxo-modal-confirm-body')
+            confirm_dialog = page.locator('.auxo-modal-confirm-title')
             await confirm_dialog.wait_for(timeout=3000, state='visible')
-            log_message("检测到提交成功对话框，点击【取消】关闭")
+            log_message("检测到提交成功对话框，尝试关闭")
             cancel_button = page.locator('.auxo-modal-footer-btn-wrapper .auxo-btn').nth(1)
             await cancel_button.click()
-            await page.wait_for_timeout(300 + PAGE_ACTION_DELAY)
+            await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
+            log_message("对话框已关闭")
         except Exception:
             try:
                 cancel_button = page.get_by_role("dialog").get_by_role("button", name="取消")
-                is_dialog_visible = await cancel_button.is_visible(timeout=2000)
-                if is_dialog_visible:
-                    log_message("检测到确认对话框，点击【取消】")
+                if await cancel_button.is_visible(timeout=2000):
                     await cancel_button.click()
                     await page.wait_for_timeout(300 + PAGE_ACTION_DELAY)
+                    log_message("对话框已关闭")
                 else:
                     log_message("提交成功，无确认对话框")
             except Exception:
@@ -305,6 +309,9 @@ async def associate_products_for_keyword(
                 continue
 
             page_selected = await select_items_per_page(page, ITEMS_PER_PAGE)
+            if page_selected == "exhausted":
+                log_message("商机已无更多商品可选，退出关键词处理")
+                break
             if not page_selected:
                 log_message(f"第 {attempt} 次: 选择每页条数失败，准备重试")
                 await page.wait_for_timeout(RETRY_DELAY)
