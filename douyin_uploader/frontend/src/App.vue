@@ -82,17 +82,19 @@ const primaryTabs = [
   { id: 'knowledge', name: '知识库', icon: '📚', desc: '记录心得，使用 Markdown 编辑。' },
    { id: 'scrape-warnings', name: '告警中心', icon: '🚨', desc: '集中查看采集异常与上传最终失败告警。' },
   { id: 'config', name: '配置管理', icon: '⚙️', desc: '统一维护系统参数、豆包配置和数量限制。' },
-  { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' }
+    { id: 'excel-processor', name: 'Excel处理', icon: '📊', desc: '上传Excel文件，使用AI批量处理数据。' },
+    { id: 'business-opportunity', name: '商机关联', icon: '🔗', desc: '自动化抖店商机中心商品关联流程。' }
 ]
 
 const secondaryTabs = [
   { id: 'report-repair', name: '报表修复', icon: '🛠', desc: '用抖音报表补全商品 ID 等关键字段。' },
   { id: 'color-options', name: '颜色图补充', icon: '🎨', desc: '补采颜色图资源并查看专用日志。' },
   { id: 'size-chart-supplement', name: '尺码图补充', icon: '📏', desc: '为缺少尺码图的失败任务补充详情图。' },
-  { id: 'excel-processor', name: 'Excel处理', icon: '📊', desc: '上传Excel文件，使用AI批量处理数据。' },
+
   { id: 'wash-label', name: '水洗标', icon: '🏷️', desc: '生成和管理水洗标模板。' },
   { id: 'wash-label-strategy', name: '水洗标策略', icon: '⚙️', desc: '配置自动生成策略和缓存管理。' },
-  { id: 'business-opportunity', name: '商机关联', icon: '🔗', desc: '自动化抖店商机中心商品关联流程。' }
+    { id: 'work-board-config', name: '看板配置', icon: '🧩', desc: '编辑看板标题、Todo 和展示内容。' }
+
 ]
 
 const tabs = [...primaryTabs, ...secondaryTabs]

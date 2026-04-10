@@ -158,15 +158,6 @@ async def enter_filter_keyword(page, filter_keyword: str) -> bool:
         await search_box.fill(filter_keyword)
         await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
 
-        log_message("选择下拉选项")
-        dropdown_trigger = page.locator('.auxo-select-selection-item').filter(has_text='条/页').first
-        await dropdown_trigger.click()
-        await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
-
-        option = page.get_by_text("10 条/页", exact=False)
-        await option.click()
-        await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
-
         log_message(f"筛选关键词输入成功: {filter_keyword}")
         return True
     except Exception as e:
@@ -179,11 +170,10 @@ async def select_items_per_page(page, count: int = ITEMS_PER_PAGE) -> bool:
         log_message(f"选择每页 {count} 条")
 
         await page.locator("span").filter(has_text='条/页').first.click()
-        await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
+        await page.wait_for_timeout(1000 + PAGE_ACTION_DELAY)
 
-        option = page.get_by_text(f"{count} 条/页").nth(1)
-        await option.wait_for(timeout=5000)
-        await option.click()
+        option_list = page.locator('.auxo-select-item-option-content').filter(has_text=f'{count} 条/页')
+        await option_list.first.click()
 
         await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
         log_message(f"每页 {count} 条选择成功")
@@ -201,6 +191,11 @@ async def select_all_visible_products(page) -> bool:
     try:
         log_message("勾选所有商品")
         checkbox = page.locator("th.auxo-table-selection-column input[type='checkbox']")
+
+        if not await checkbox.is_enabled():
+            log_message("复选框被禁用，商机可能已无更多商品可选")
+            return "exhausted"
+
         await checkbox.wait_for(timeout=5000)
         await checkbox.check()
         await page.wait_for_timeout(300 + PAGE_ACTION_DELAY)
@@ -208,36 +203,51 @@ async def select_all_visible_products(page) -> bool:
         log_message("商品全选成功")
         return True
     except Exception as e:
-        log_message(f"选中全部商品失败: {str(e)}", "ERROR")
+        error_msg = str(e)
+        if "disabled" in error_msg or "not enabled" in error_msg:
+            log_message("复选框被禁用，商机可能已无更多商品可选")
+            return "exhausted"
+        log_message(f"选中全部商品失败: {error_msg}", "ERROR")
         return False
 
 
 async def submit_selection(page) -> bool:
     try:
-        log_message("点击【提交】按钮")
         submit_button = page.get_by_role("button", name="提交")
-        await submit_button.click()
-        await page.wait_for_timeout(1000 + PAGE_ACTION_DELAY)
+        if not await submit_button.is_enabled():
+            log_message("提交按钮不可用，等待商品加载")
+            await page.wait_for_timeout(2000)
 
+        log_message("点击【提交】按钮")
+        await submit_button.click()
+        await page.wait_for_timeout(2000)
+
+        dialog_closed = False
         try:
             confirm_dialog = page.locator('.auxo-modal-confirm-title')
-            await confirm_dialog.wait_for(timeout=3000, state='visible')
+            await confirm_dialog.wait_for(timeout=5000, state='attached')
             log_message("检测到提交成功对话框，尝试关闭")
             cancel_button = page.locator('.auxo-modal-footer-btn-wrapper .auxo-btn').nth(1)
+            await cancel_button.wait_for(timeout=3000)
             await cancel_button.click()
             await page.wait_for_timeout(500 + PAGE_ACTION_DELAY)
             log_message("对话框已关闭")
-        except Exception:
+            dialog_closed = True
+        except Exception as e:
+            log_message(f"对话框处理异常: {str(e)[:100]}")
             try:
                 cancel_button = page.get_by_role("dialog").get_by_role("button", name="取消")
                 if await cancel_button.is_visible(timeout=2000):
                     await cancel_button.click()
                     await page.wait_for_timeout(300 + PAGE_ACTION_DELAY)
                     log_message("对话框已关闭")
-                else:
-                    log_message("提交成功，无确认对话框")
+                    dialog_closed = True
             except Exception:
-                log_message("提交成功，无确认对话框")
+                pass
+
+        if not dialog_closed:
+            log_message("对话框未正确关闭，标记需要重试")
+            return False
 
         return True
     except Exception as e:
@@ -318,6 +328,9 @@ async def associate_products_for_keyword(
                 continue
 
             all_selected = await select_all_visible_products(page)
+            if all_selected == "exhausted":
+                log_message("商机已无更多商品可选，退出关键词处理")
+                break
             if not all_selected:
                 log_message(f"第 {attempt} 次: 选中全部商品失败，准备重试")
                 await page.wait_for_timeout(RETRY_DELAY)
@@ -372,9 +385,33 @@ async def run_automation(keywords: List[str], filter_keyword: str, headless: boo
     log_message("[run_automation] 正在启动 Playwright...")
     async with async_playwright() as p:
         log_message("[run_automation] Playwright 已启动，正在启动 Chromium...")
-        browser = await p.chromium.launch(headless=headless)
+
+        launch_args = [
+            '--start-maximized',
+            '--disable-popup-blocking',
+            '--no-sandbox'
+        ]
+
+        if not headless:
+            launch_args.append('--disable-blink-features=AutomationControlled')
+
+        browser = await p.chromium.launch(
+            headless=headless,
+            args=launch_args
+        )
         log_message("[run_automation] Chromium 已启动")
-        context = await browser.new_context(viewport={"width": 1920, "height": 1080})
+
+        context_options = {
+            'ignore_https_errors': True
+        }
+
+        if not headless:
+            context_options['no_viewport'] = True
+        else:
+            context_options['viewport'] = {"width": 1920, "height": 1200}
+            context_options['device_scale_factor'] = 1
+
+        context = await browser.new_context(**context_options)
         page = await context.new_page()
 
         if cookie_str:
