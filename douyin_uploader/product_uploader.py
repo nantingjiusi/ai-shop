@@ -387,6 +387,38 @@ class ProductUploader:
             return best_option
         return None
 
+    async def _upload_wash_label_image(self, browser: DouyinBrowser, product: Dict):
+        wash_label_image = product.get('wash_label_image', '')
+        if not wash_label_image:
+            dom = product.get('dom', {})
+            wash_label_image = dom.get('wash_label_image', '')
+
+        if not wash_label_image:
+            self._emit_runtime_log("没有水洗标图片路径")
+            return
+
+        if not Path(wash_label_image).exists():
+            self._emit_runtime_log(f"水洗标图片文件不存在: {wash_label_image}")
+            return
+
+        self._emit_runtime_log(f"将上传水洗标图片: {Path(wash_label_image).name}")
+
+        try:
+            wash_label_block = browser.page.locator('[attr-field-id="水洗标/吊牌图"]')
+            if await wash_label_block.count() == 0:
+                self._emit_runtime_log("未找到水洗标上传区域")
+                return
+
+            file_input = wash_label_block.locator("input[type='file']").first
+            if await file_input.count() > 0:
+                await file_input.set_input_files(str(wash_label_image))
+                self._emit_runtime_log("水洗标图片已上传")
+                await asyncio.sleep(2)
+            else:
+                self._emit_runtime_log("未找到水洗标文件上传输入框")
+        except Exception as e:
+            self._emit_runtime_log(f"水洗标图片上传失败: {e}")
+
     async def _fill_fabric_composition(self, browser, fabric_list: list):
         if not fabric_list or len(fabric_list) == 0:
             self._emit_runtime_log("没有面料数据")
@@ -1217,8 +1249,22 @@ class ProductUploader:
             sku = dom.get('sku', '')
             if sku:
                 try:
-                    await browser.page.get_by_role("textbox", name="请输入").nth(1).fill(sku)
-                    self._emit_runtime_log(f"<<< 已填写: 货号 -> {sku}")
+                    sku_block = browser.page.locator('[attr-field-id="货号"]')
+                    if await sku_block.count() > 0:
+                        sku_input = sku_block.locator("input.ecom-g-input[type='text']").first
+                        if await sku_input.count() > 0:
+                            await sku_input.fill(sku)
+                            self._emit_runtime_log(f"<<< 已填写: 货号 -> {sku}")
+                        else:
+                            sku_input = sku_block.locator("input[type='text']").first
+                            if await sku_input.count() > 0:
+                                await sku_input.fill(sku)
+                                self._emit_runtime_log(f"<<< 已填写: 货号 -> {sku}")
+                            else:
+                                self._emit_runtime_log("未找到货号输入框")
+                    else:
+                        await browser.page.get_by_role("textbox", name="请输入").nth(1).fill(sku)
+                        self._emit_runtime_log(f"<<< 已填写: 货号 -> {sku}")
                     await asyncio.sleep(0.3)
                 except Exception as e:
                     self._emit_runtime_log(f"填写货号失败: {e}")
@@ -1242,6 +1288,8 @@ class ProductUploader:
                         input()
                     else:
                         raise
+
+            await self._upload_wash_label_image(browser, product)
 
             # 智能裁剪
             try:
@@ -1725,6 +1773,35 @@ class ProductUploader:
             self._emit_runtime_log(f"SKU设置错误: {e}")
         
         await self.wait_for_user("SKU设置完成")
+    async def _handle_publish_reminder_modal(self, browser: DouyinBrowser):
+        """处理发布提醒弹窗（如尺码表不一致等）"""
+        try:
+            self._emit_runtime_log("检查是否有发布提醒弹窗...")
+            modal = browser.page.locator('.ecom-g-modal-content')
+            max_wait = 5
+            for i in range(max_wait):
+                if await modal.filter(has_text="发布提醒").count() > 0:
+                    modal_elem = modal.filter(has_text="发布提醒").first
+                    if await modal_elem.is_visible():
+                        self._emit_runtime_log("检测到发布提醒弹窗")
+                        continue_btn = modal_elem.get_by_text("不修改，继续发布")
+                        if await continue_btn.count() > 0:
+                            await continue_btn.click()
+                            self._emit_runtime_log("已点击：不修改，继续发布")
+                            await asyncio.sleep(1)
+                            return
+                        else:
+                            close_btn = modal_elem.locator(".ecom-g-modal-close").first
+                            if await close_btn.count() > 0:
+                                await close_btn.click()
+                                self._emit_runtime_log("已关闭发布提醒弹窗")
+                                await asyncio.sleep(0.5)
+                                return
+                await asyncio.sleep(1)
+            self._emit_runtime_log("未检测到发布提醒弹窗")
+        except Exception as e:
+            self._emit_runtime_log(f"处理发布提醒弹窗失败: {e}")
+
     async def _submit_product(self, browser: DouyinBrowser):
         try:
             submit_btn = browser.page.get_by_role("button", name="发布商品")
@@ -1733,6 +1810,9 @@ class ProductUploader:
 
             await submit_btn.click()
             self._emit_runtime_log("已点击发布商品按钮")
+
+            await asyncio.sleep(1)
+            await self._handle_publish_reminder_modal(browser)
 
             success_title = "商品提交成功，继续发布商品视频，分享到抖音"
             success_buttons = [

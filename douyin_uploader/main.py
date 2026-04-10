@@ -2514,6 +2514,18 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             tasks = [t for t in tasks if t.get("offset", -1) not in completed_in_db]
                             if not tasks:
                                 log_msg("本轮任务均已完成，跳过")
+                                if idle_since is None:
+                                    idle_since = time.time()
+                                    log_msg("开始计算空闲超时...")
+                                idle_seconds = time.time() - idle_since
+                                if idle_seconds >= SCRAPER_IDLE_TIMEOUT_SECONDS:
+                                    timeout_minutes = SCRAPER_IDLE_TIMEOUT_SECONDS // 60
+                                    timeout_message = f"{timeout_minutes} 分钟内没有新任务，自动采集已停止"
+                                    scraper_status["idle_timed_out"] = True
+                                    scraper_status["idle_message"] = timeout_message
+                                    scraper_status["running"] = False
+                                    log_msg(timeout_message)
+                                    break
                                 time.sleep(1)
                                 continue
 
