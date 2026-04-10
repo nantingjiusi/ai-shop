@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import axios from 'axios'
 import {
   NAlert,
   NButton,
@@ -21,6 +22,8 @@ import {
 } from 'naive-ui'
 import { useAppStore } from '../stores/app'
 
+const api = axios.create({ baseURL: '/api' })
+
 const LAST_SELECTED_SHOP_KEY = 'scrape.last_selected_shop_id'
 const PANEL_COLLAPSED_KEY = 'scrape.panel_collapsed'
 const EXPORT_PANEL_COLLAPSED_KEY = 'scrape.export_panel_collapsed'
@@ -40,6 +43,16 @@ const inputFile = ref('')
 const fileOffset = ref(0)
 const scrapeMode = ref('links')
 const fileState = ref({})
+const retryQueueCount = ref(0)
+
+async function loadRetryQueueCount() {
+  try {
+    const res = await api.get('/scrape/retry-queue')
+    retryQueueCount.value = res.data?.count || 0
+  } catch (e) {
+    retryQueueCount.value = 0
+  }
+}
 const autoUploadEnabled = ref(false)
 const queueStatus = ref({})
 const queueRefreshTimer = ref(null)
@@ -126,6 +139,7 @@ onMounted(async () => {
   store.connectWs()
   await Promise.all([
     loadFileState(),
+    loadRetryQueueCount(),
     loadConfig(),
     loadShops(),
     loadQueueStatus(),
@@ -251,8 +265,22 @@ async function startScrape() {
       .filter((item) => item && /^https?:\/\//.test(item))
 
     if (!links.length) {
-      message.warning('请输入至少一个有效的商品链接')
-      return
+      if (retryQueueCount.value > 0) {
+        const confirmed = await new Promise((resolve) => {
+          dialog.warning({
+            title: '无有效链接',
+            content: `当前无有效链接，是否采集待采队列（${retryQueueCount.value} 条）？`,
+            positiveText: '采集队列',
+            negativeText: '取消',
+            onPositiveClick: () => resolve(true),
+            onNegativeClick: () => resolve(false)
+          })
+        })
+        if (!confirmed) return
+      } else {
+        message.warning('请输入至少一个有效的商品链接')
+        return
+      }
     }
 
     try {
@@ -478,6 +506,7 @@ function toggleExportPanelCollapsed() {
                     <NButton :type="scrapeMode === 'file' ? 'primary' : 'default'" size="small" @click="scrapeMode = 'file'">
                       文件轮询模式
                     </NButton>
+                    <NTag v-if="retryQueueCount > 0" round type="success" size="small">{{ retryQueueCount }} 条待采</NTag>
                   </NSpace>
                 </NFormItem>
               </NGi>

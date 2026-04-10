@@ -1,5 +1,6 @@
 <script setup>
 import { computed, h, onMounted, ref, watch } from 'vue'
+import axios from 'axios'
 import {
   NButton,
   NCard,
@@ -15,13 +16,24 @@ import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
 const message = useMessage()
+const api = axios.create({ baseURL: '/api' })
 
 const warnings = ref([])
 const keyword = ref('')
 const sourceFilter = ref('')
 const loading = ref(false)
 const clearingScreenshots = ref(false)
+const retryQueueCount = ref(0)
 const limit = 200
+
+async function loadRetryQueueCount() {
+  try {
+    const res = await api.get('/scrape/retry-queue')
+    retryQueueCount.value = res.data?.count || 0
+  } catch (e) {
+    retryQueueCount.value = 0
+  }
+}
 
 const sourceOptions = [
   { label: '全部告警', value: '' },
@@ -69,9 +81,26 @@ async function clearScreenshots() {
   }
 }
 
+async function retryScrape(row) {
+  try {
+    const res = await api.post('/scrape/retry', {
+      url: row.url
+    })
+    if (res.data?.success) {
+      message.success(res.data?.message || '已加入待采队列')
+      loadRetryQueueCount()
+    } else {
+      message.error(res.data?.message || '加入队列失败')
+    }
+    loadWarnings()
+  } catch (error) {
+    message.error(`加入队列失败: ${error.message}`)
+  }
+}
+
 async function retryWashLabel(row) {
   try {
-    const res = await store.state.api.post('/wash-label/retry', {
+    const res = await api.post('/wash-label/retry', {
       json_path: row.json_path,
       url: row.url,
       warning_id: row.id
@@ -132,16 +161,28 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
-    width: 100,
+    width: 180,
     render: (row) => {
-      if (row.category === 'wash_label') {
-        return h(NButton, {
-          size: 'small',
-          type: 'primary',
-          onClick: () => retryWashLabel(row)
-        }, () => '重试')
+      const buttons = []
+      if (row.url) {
+        buttons.push(
+          h(NButton, {
+            size: 'small',
+            type: 'warning',
+            onClick: () => retryScrape(row)
+          }, () => '重新采集')
+        )
       }
-      return '-'
+      if (row.category === 'wash_label') {
+        buttons.push(
+          h(NButton, {
+            size: 'small',
+            type: 'primary',
+            onClick: () => retryWashLabel(row)
+          }, () => '重试')
+        )
+      }
+      return buttons.length > 0 ? h(NSpace, { size: 'small' }, { default: () => buttons }) : '-'
     }
   }
 ]
@@ -162,7 +203,7 @@ async function loadWarnings() {
   }
 }
 
-onMounted(loadWarnings)
+onMounted(() => { loadWarnings(); loadRetryQueueCount() })
 
 watch(sourceFilter, loadWarnings)
 watch(keyword, () => {
@@ -221,6 +262,7 @@ watch(keyword, () => {
         <span>共 {{ warnings.length }} 条记录</span>
         <NTag round type="warning">采集告警 {{ sourceSummary.scrape }}</NTag>
         <NTag round type="error">上传告警 {{ sourceSummary.upload }}</NTag>
+        <NTag v-if="retryQueueCount > 0" round type="success">{{ retryQueueCount }} 条待采</NTag>
         <NTag round type="info">默认显示最近 {{ limit }} 条</NTag>
       </div>
 

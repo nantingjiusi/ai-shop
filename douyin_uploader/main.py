@@ -81,10 +81,12 @@ from routes.shop_details import router as shop_details_router
 from routes.knowledge import router as knowledge_router
 from routes.product_supplement import router as product_supplement_router
 from routes.wash_label import router as wash_label_router
+from routes.business_opportunity import router as business_opportunity_router
 app.include_router(shop_details_router)
 app.include_router(knowledge_router)
 app.include_router(product_supplement_router)
 app.include_router(wash_label_router)
+app.include_router(business_opportunity_router)
 
 class PriceStrategy(BaseModel):
     percentage: float
@@ -2010,7 +2012,7 @@ async def start_scrape(request: ScrapeRequest):
     scraper_status["mode"] = "file" if request.input_file else "links"
     import threading
     global scraper_stop_event
-    
+
     scraper_status["running"] = True
     scraper_status["current"] = 0
     scraper_status["logs"] = []
@@ -2022,8 +2024,16 @@ async def start_scrape(request: ScrapeRequest):
     scraper_status["idle_message"] = ""
     scraper_stop_event = threading.Event()
 
+    all_links = list(request.links) if request.links else []
+    from database import ScrapeRetryQueueDAO
+    retry_items = ScrapeRetryQueueDAO.get_pending()
+    if retry_items:
+        retry_urls = [item["url"] for item in retry_items]
+        all_links.extend(retry_urls)
+        scraper_status.setdefault("logs", []).append(f"[重试队列] 加载了 {len(retry_urls)} 条待采链接")
+
     asyncio.create_task(run_scraper_task(
-        links=request.links,
+        links=all_links,
         input_file=request.input_file if request.input_file else "",
         cookie=request.cookie,
         output_folder=request.output_folder,
@@ -2539,6 +2549,12 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
                             def on_scrape_success(result):
                                 folder_path = result.get('folder')
                                 scrape_url = result.get('url', '')
+                                if scrape_url:
+                                    try:
+                                        from database import ScrapeRetryQueueDAO
+                                        ScrapeRetryQueueDAO.remove(scrape_url)
+                                    except Exception:
+                                        pass
                                 if folder_path:
                                     try:
                                         queue_manager = get_task_queue()
@@ -2613,24 +2629,33 @@ async def run_scraper_task(links: Optional[List[str]], input_file: str, cookie: 
 
                         from concurrent_scraper import ConcurrentScraperManager
                         from database import ConfigDAO
+                        scraper_max_workers = ConfigDAO.get("scraper.concurrent_workers", 3)
                         def on_scrape_success(result):
+                            scrape_url = result.get('url', '')
                             folder_path = result.get('folder')
+                            if scrape_url:
+                                try:
+                                    from database import ScrapeRetryQueueDAO
+                                    ScrapeRetryQueueDAO.remove(scrape_url)
+                                except Exception:
+                                    pass
                             if folder_path:
                                 try:
+                                    from task_queue import _get_task_id
+                                    from database import ProcessedTaskDAO, TaskDAO
+                                    tid = _get_task_id(folder_path)
+                                    if ProcessedTaskDAO.is_processed(tid):
+                                        ProcessedTaskDAO.remove(tid)
+                                        log_msg(f"旧记录已处理，移除: {tid}")
+                                    if TaskDAO.get_task(tid):
+                                        TaskDAO.remove_task(tid)
+                                        log_msg(f"旧队列任务已移除: {tid}")
                                     queue_manager = get_task_queue()
                                     task_id = queue_manager.add_task(folder_path)
                                     if task_id:
                                         log_msg(f"采集成功，已加入上传队列: {folder_path}")
                                     else:
-                                        from task_queue import _get_task_id
-                                        from database import ProcessedTaskDAO, TaskDAO
-                                        tid = _get_task_id(folder_path)
-                                        if ProcessedTaskDAO.is_processed(tid):
-                                            log_msg(f"商品已处理过，跳过: {tid}")
-                                        elif TaskDAO.get_task(tid):
-                                            log_msg(f"商品已在队列中，跳过: {tid}")
-                                        else:
-                                            log_msg(f"添加队列失败，未知原因: {tid}")
+                                        log_msg(f"添加队列失败，未知原因: {tid}")
                                 except Exception as e:
                                     log_msg(f"加入上传队列异常: {e}")
 
@@ -2815,15 +2840,48 @@ async def stop_scraper():
     print("=" * 50)
     print("STOP REQUEST RECEIVED!")
     print("=" * 50)
-    
+
     global scraper_stop_event
-    
+
     scraper_status["running"] = False
-    
+
+
+@app.post("/api/scrape/retry")
+async def retry_scrape(request: dict):
+    """Add a URL to the scrape retry queue."""
+    url = request.get("url", "").strip()
+    if not url:
+        return {"success": False, "message": "URL 为空"}
+
+    from database import ScrapeRetryQueueDAO
+    ScrapeRetryQueueDAO.add(url=url, warning_id=request.get("warning_id"))
+    count = ScrapeRetryQueueDAO.count()
+    return {"success": True, "message": f"已加入待采队列，共 {count} 条"}
+
+
+@app.get("/api/scrape/retry-queue")
+async def get_retry_queue():
+    """Get current retry queue."""
+    from database import ScrapeRetryQueueDAO
+    items = ScrapeRetryQueueDAO.get_pending()
+    urls = [item["url"] for item in items]
+    return {"success": True, "count": len(items), "urls": urls}
+
+
+@app.post("/api/scrape/retry-queue/clear")
+async def clear_retry_queue():
+    """Clear the retry queue."""
+    from database import ScrapeRetryQueueDAO
+    ScrapeRetryQueueDAO.clear()
+    return {"success": True}
+
+
+@app.get("/api/scrape/status")
+async def get_scraper_status():
     if scraper_stop_event:
         scraper_stop_event.set()
         print("stop_event set")
-    
+
     await broadcast_scraper_status()
     print("Returning success")
     return {"success": True}

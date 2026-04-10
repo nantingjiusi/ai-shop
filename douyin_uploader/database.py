@@ -326,6 +326,18 @@ class Database:
         ''')
 
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS scrape_retry_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                url TEXT NOT NULL,
+                warning_id INTEGER,
+                status TEXT DEFAULT 'pending',
+                title TEXT DEFAULT '',
+                item_id TEXT DEFAULT '',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS wash_label_templates (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
@@ -374,6 +386,20 @@ class Database:
         ''')
 
         cursor.execute("INSERT OR IGNORE INTO wash_label_strategy (id, output_dir, strategy_chain) VALUES (1, 'uploads/wash_labels', '[]')")
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS business_opportunity_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                keyword TEXT NOT NULL,
+                filter_keyword TEXT,
+                associated_count INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'pending',
+                error TEXT,
+                started_at TEXT,
+                completed_at TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
 
         self._migrate_add_columns(cursor)
         self._create_indexes(cursor)
@@ -1075,6 +1101,50 @@ class ScrapeWarningDAO:
     @staticmethod
     def delete(warning_id: int):
         db.execute("DELETE FROM scrape_warnings WHERE id = ?", (warning_id,))
+
+
+class ScrapeRetryQueueDAO:
+    """Database access for scrape retry queue."""
+
+    @staticmethod
+    def add(url: str, warning_id: int = None, title: str = "", item_id: str = ""):
+        existing = db.fetchone(
+            "SELECT id, status FROM scrape_retry_queue WHERE url = ?",
+            (url,)
+        )
+        if existing:
+            if existing["status"] == "pending":
+                return
+            db.execute("UPDATE scrape_retry_queue SET status='pending', warning_id=?, title=?, item_id=? WHERE id=?",
+                       (warning_id, title, item_id, existing["id"]))
+            return
+        db.execute(
+            "INSERT INTO scrape_retry_queue (url, warning_id, title, item_id) VALUES (?, ?, ?, ?)",
+            (url, warning_id, title, item_id)
+        )
+
+    @staticmethod
+    def get_pending() -> List[Dict[str, Any]]:
+        return db.fetchall(
+            "SELECT * FROM scrape_retry_queue WHERE status = 'pending' ORDER BY created_at ASC"
+        )
+
+    @staticmethod
+    def count() -> int:
+        row = db.fetchone("SELECT COUNT(*) as cnt FROM scrape_retry_queue WHERE status = 'pending'")
+        return row["cnt"] if row else 0
+
+    @staticmethod
+    def remove(url: str):
+        db.execute("DELETE FROM scrape_retry_queue WHERE url = ?", (url,))
+
+    @staticmethod
+    def clear():
+        db.execute("DELETE FROM scrape_retry_queue")
+
+    @staticmethod
+    def get_all() -> List[Dict[str, Any]]:
+        return db.fetchall("SELECT * FROM scrape_retry_queue ORDER BY created_at DESC")
 
 
 class ScrapeCompletedOffsetDAO:
@@ -2183,6 +2253,60 @@ class WashLabelStrategyDAO:
             (output_dir, chain_json, get_shanghai_time().isoformat())
         )
         return WashLabelStrategyDAO.get_strategy()
+
+
+# ============================================================================
+# Business Opportunity Log DAO
+# ============================================================================
+
+class BusinessOpportunityLogDAO:
+    """Database access for business opportunity association logs."""
+
+    @staticmethod
+    def create(keyword: str, filter_keyword: str = "") -> int:
+        now = get_shanghai_time().isoformat()
+        cursor = db.execute(
+            """INSERT INTO business_opportunity_logs (keyword, filter_keyword, status, started_at, created_at)
+               VALUES (?, ?, 'running', ?, ?)""",
+            (keyword, filter_keyword, now, now)
+        )
+        return cursor.lastrowid
+
+    @staticmethod
+    def update_success(log_id: int, associated_count: int):
+        db.execute(
+            """UPDATE business_opportunity_logs
+               SET status='completed', associated_count=?, completed_at=?
+               WHERE id=?""",
+            (associated_count, get_shanghai_time().isoformat(), log_id)
+        )
+
+    @staticmethod
+    def update_error(log_id: int, error: str):
+        db.execute(
+            """UPDATE business_opportunity_logs
+               SET status='failed', error=?, completed_at=?
+               WHERE id=?""",
+            (error, get_shanghai_time().isoformat(), log_id)
+        )
+
+    @staticmethod
+    def get_recent(limit: int = 100) -> List[Dict[str, Any]]:
+        return db.fetchall(
+            "SELECT * FROM business_opportunity_logs ORDER BY created_at DESC LIMIT ?",
+            (limit,)
+        )
+
+    @staticmethod
+    def get_running() -> List[Dict[str, Any]]:
+        return db.fetchall(
+            "SELECT * FROM business_opportunity_logs WHERE status = 'running' ORDER BY created_at"
+        )
+
+    @staticmethod
+    def clear():
+        db.execute("DELETE FROM business_opportunity_logs")
+        return True
 
 
 # ============================================================================
