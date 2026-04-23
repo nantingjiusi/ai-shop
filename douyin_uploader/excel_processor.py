@@ -70,6 +70,7 @@ class ExcelProcessor:
         header_row: int = 1,
         title_column: str = "",
         update_rows: List[Dict[str, Any]] = None,
+        existing_output_path: str = None,
     ) -> str:
         if not openpyxl:
             raise ImportError("openpyxl is not installed")
@@ -77,7 +78,11 @@ class ExcelProcessor:
         import shutil
         file_id = str(uuid.uuid4())[:8]
         output_path = self.upload_dir / f"result_{file_id}.xlsx"
-        shutil.copy2(original_path, output_path)
+
+        if existing_output_path and Path(existing_output_path).exists():
+            shutil.copy2(existing_output_path, output_path)
+        else:
+            shutil.copy2(original_path, output_path)
 
         wb = openpyxl.load_workbook(output_path)
         ws = wb.active

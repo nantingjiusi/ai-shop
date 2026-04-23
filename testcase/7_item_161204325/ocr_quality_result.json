@@ -1,0 +1,326 @@
+{
+  "total_images": 35,
+  "usable_count": 0,
+  "rejected_count": 35,
+  "usable_ratio": 0.0,
+  "combined_text": "",
+  "combined_length": 0,
+  "is_qualified": false,
+  "results": [
+    {
+      "file": "main_1.jpeg",
+      "original": "48 f 党 y s3 A 7% bis 6S ar Bt ey vag oe Re Ra BS Br a re EI hE ort Baye anys 6 和 12 ae 7 Bee By RAS ",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "main_2.jpeg",
+      "original": "NEW FASHION LOOSE VERSATILE COMFORT 4 De eer at gee Tr i ie 9 res ih aN ae 4 og if ii i a ca. 用 eras",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "main_3.jpeg",
+      "original": "NN pe wd ts a uy 中 DO a wy ol RES sy 人 ja SS Ver i eae eee hae 2 Be Be al 4 at ia a ase ty. ciate 6 ",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "main_4.jpeg",
+      "original": "和 人 ee 人 a a 冰和氧吧 降温面料 JA Se . . a ae 清爽一夏天 ae 1 a 梧 Sa cy ae w . XA Yor",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "main_5.jpeg",
+      "original": "Ps cg wy iV ty Site 4 a a Bs ERY POY oo 5 es er Sag 区 了 入 让 总 i f MS id RS 人 的 e Ze ord Y BY. es a t",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_1.jpeg",
+      "original": "FALLOW LOOSE Re s lola ect HMRI We wake up to find that dear 你的时尚你的范 潮流时尚 ft . Al oe 休闲有型 更舒适 更有型",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_2.jpeg",
+      "original": "FASHION MATCH DETAIL AMPLIFICATION 可 a 免汤性 耐洗性 AIR PERMEABILITY CLEAR TEXTURE PLIABILITY WASHABILITY",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_3.jpeg",
+      "original": "INSTANT BRIGHTNESS YOUR EYES HAVE HAD A MOMENT OF BRIGHT MOONLIGHT AND THINK THAT HAS BEEN ENOUGH EN",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_4.jpeg",
+      "original": "颜色展示 COMETOMD 十 STRAY BIRDS OF SUMMER WINDOW FLYAWAY 矿 i a Se SS 浅监 怀旧色 ee i y",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_5.jpeg",
+      "original": "十 RRR STRAY BIRDS OF SUMMER WINDOW FLY AWAY OMD RE deal Se 0 ik 体重推荐 S 10 106 46 101 100 110 M 72 10",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_6.jpeg",
+      "original": "一 实担展示 COMETOMD 十 STRAY BIRDS OF SUMMER WINDOW FLY AWAY 四 有 二 二二 吕 ri b YOUR EYES HAVEHAD MOMENT BRI",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_7.jpeg",
+      "original": "i fina . iad 人 4 Ve Ww 和人 村 JERS SIR mod ORES ae wee ok f YOUR EYES HAVEHAD MOONLIGHT AND I THINK TH",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_8.jpeg",
+      "original": "i q 7 bs 二 f 和 i is if Ie 从 tt YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND I THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_9.jpeg",
+      "original": "ca tr 2 下 pe A 1 4s . r mn 1 Famed 1 wt os 站 5 人 . . SS o pate dn 一 . LS 3 YOUR EYES HAVEHAD MOMENT ",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_10.jpeg",
+      "original": "4 . 4 aI es ee 月 j 一一人 AN A YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND I THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_11.jpeg",
+      "original": "a 怀旧色 SRA 二3 ipa 5 a Ae YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT ANDI THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_12.jpeg",
+      "original": "ei y i ae fh I i Pe be 二 YOUR EYES HAVEHAD MOONLIGHT AND THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_13.jpeg",
+      "original": "本 re i I vz ms a NS Sea eee a BS aes i Be AS a JES Be oe iS ie aac 2 a ae 0 oe YOUR EYES HAVEHAD MOM",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_14.jpeg",
+      "original": "人 a Dre 4 3 人 A fr A 4 1 My i al J Se 了 ost ee Best NS Ee 5 See YOUR EYES HAVEHAD MOMENT BRIGHT",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_15.jpeg",
+      "original": "全 了全 he. Kes i 9 一一 一 有 YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_16.jpeg",
+      "original": "aw a 上 1 YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_17.jpeg",
+      "original": "Nt os x Vad ha 2 MM mat a a a ss a N . . 站 一 PT b lig YOUR EYES HAVEHAD MOONLIGHT ANDI THINK THAT MI",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_18.jpeg",
+      "original": "EN 说 1 y YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND I THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_19.jpeg",
+      "original": "Nin Y are NT f a F Y 2 多 we 1 y 所 fs 人 上 fe 7 x. i 4 bie . 四 a pp Pm YOUR EYES HAVEHAD MOMENT BRIGHT",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_20.jpeg",
+      "original": "3 rl 的 4 SF 人 二 ri ancy 1 ey 4 上 1 i s a a YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND THINK THAT ",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_21.jpeg",
+      "original": "ey a v ASS AE MG f ahs y 人 人 入 Be a Ml 1 全 4 i Naa 3 5 f AN YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGH",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_22.jpeg",
+      "original": "ad ae 有 到 a eae ay a SH i 有 a ASE aie AY t 1 大 Ls YOUR EYES HAVEHAD MOONLIGHT ANDI THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_23.jpeg",
+      "original": "卫生2 i MOD 5 y SHE 7 7 4 3 Ce oe 7 全 Z 4 4 上 AN YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND I THINK",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_24.jpeg",
+      "original": "gv 区 bf A qi y NE 2 YOUR EYES HAVEHAD MOMENT BRIGHT",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_25.jpeg",
+      "original": "y ee a vite ne 一 D 7 YOUR EYES HAVEHAD MOMENT BRIGHT MOONLIGHT AND THINK THAT MISS",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_26.jpeg",
+      "original": "三展示 细 TJ 43% COMETOMD STRAY BIRDS OF SUMMER WINDOW FLY AWAY",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_27.jpeg",
+      "original": "",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_28.jpeg",
+      "original": "",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_29.jpeg",
+      "original": "",
+      "washed": "",
+      "chinese_ratio": 0.0,
+      "chinese_count": 0,
+      "is_usable": false,
+      "reject_reason": "中文比例0%<30%"
+    },
+    {
+      "file": "detail_30.jpeg",
+      "original": "加 f",
+      "washed": "加",
+      "chinese_ratio": 1.0,
+      "chinese_count": 1,
+      "is_usable": false,
+      "reject_reason": "中文字数1<5"
+    }
+  ]
+}

@@ -30,7 +30,8 @@ const running = ref(false)
 const progress = ref({ current: 0, total: 0, current_keyword: '' })
 const logs = ref([])
 const result = ref(null)
-let statusPolling = null
+let ws = null
+let wsReconnectTimer = null
 
 const keywords = computed(() => {
   return keywordsInput.value
@@ -44,6 +45,66 @@ const progressPercent = computed(() => {
   return Math.round((progress.value.current / progress.value.total) * 100)
 })
 
+function connectWebSocket() {
+  if (ws) {
+    ws.close()
+  }
+
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const wsUrl = `${protocol}//${window.location.host}/ws/business-opportunity`
+
+  ws = new WebSocket(wsUrl)
+
+  ws.onopen = () => {
+    console.log('WebSocket connected')
+  }
+
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data)
+      running.value = data.running
+
+      progress.value = {
+        current: data.progress?.current || 0,
+        total: data.progress?.total || 0,
+        current_keyword: data.progress?.current_keyword || ''
+      }
+
+      if (data.progress?.logs) {
+        logs.value = data.progress.logs.map(log => log.message || log)
+      }
+
+      if (!data.running && result.value === null) {
+        message.success('任务已完成')
+      }
+    } catch (e) {
+      console.error('WebSocket message parse error:', e)
+    }
+  }
+
+  ws.onclose = () => {
+    console.log('WebSocket disconnected')
+    if (running.value) {
+      wsReconnectTimer = setTimeout(connectWebSocket, 3000)
+    }
+  }
+
+  ws.onerror = (error) => {
+    console.error('WebSocket error:', error)
+  }
+}
+
+function disconnectWebSocket() {
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer)
+    wsReconnectTimer = null
+  }
+  if (ws) {
+    ws.close()
+    ws = null
+  }
+}
+
 async function startAutomation() {
   if (keywords.value.length === 0) {
     message.warning('请输入至少一个商机关键词')
@@ -55,10 +116,8 @@ async function startAutomation() {
     return
   }
 
-  running.value = true
   result.value = null
   logs.value = []
-  progress.value = { current: 0, total: keywords.value.length, current_keyword: '' }
 
   try {
     const res = await api.post('/business-opportunity/start', {
@@ -68,10 +127,9 @@ async function startAutomation() {
     })
     result.value = res.data
     message.success('自动化任务已启动，请观察进度或打开浏览器查看')
-    startPolling()
+    connectWebSocket()
   } catch (e) {
     message.error(e.response?.data?.detail || `启动失败: ${e.message}`)
-    running.value = false
   }
 }
 
@@ -81,45 +139,6 @@ async function stopAutomation() {
     message.info('停止指令已发送')
   } catch (e) {
     message.error(e.response?.data?.detail || `停止失败: ${e.message}`)
-  }
-}
-
-async function pollStatus() {
-  try {
-    const res = await api.get('/business-opportunity/status')
-    if (res.data) {
-      const newLogs = res.data.progress?.logs || []
-
-      if (newLogs.length !== logs.value.length) {
-        logs.value = newLogs.map(log => log.message || log)
-      }
-
-      progress.value = {
-        current: res.data.progress?.current || 0,
-        total: res.data.progress?.total || 0,
-        current_keyword: res.data.progress?.current_keyword || ''
-      }
-      running.value = res.data.running
-
-      if (!res.data.running && statusPolling) {
-        stopPolling()
-        message.success('任务已完成')
-      }
-    }
-  } catch (e) {
-    console.error('Polling error:', e)
-  }
-}
-
-function startPolling() {
-  stopPolling()
-  statusPolling = setInterval(pollStatus, 2000)
-}
-
-function stopPolling() {
-  if (statusPolling) {
-    clearInterval(statusPolling)
-    statusPolling = null
   }
 }
 
@@ -163,13 +182,13 @@ async function checkRunningStatus() {
     if (res.data?.running) {
       running.value = true
       progress.value = res.data.progress || {}
-      startPolling()
 
       if (res.data.progress?.logs) {
         logs.value = res.data.progress.logs.map(log => log.message || log)
       }
 
       message.info('检测到有任务正在运行，正在同步状态...')
+      connectWebSocket()
     }
   } catch (e) {
     console.error('Check running status error:', e)
@@ -177,7 +196,7 @@ async function checkRunningStatus() {
 }
 
 onUnmounted(() => {
-  stopPolling()
+  disconnectWebSocket()
 })
 </script>
 

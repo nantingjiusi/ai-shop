@@ -81,12 +81,13 @@ from routes.shop_details import router as shop_details_router
 from routes.knowledge import router as knowledge_router
 from routes.product_supplement import router as product_supplement_router
 from routes.wash_label import router as wash_label_router
-from routes.business_opportunity import router as business_opportunity_router
+from routes.business_opportunity import router as business_opportunity_router, websocket_business_opportunity
 app.include_router(shop_details_router)
 app.include_router(knowledge_router)
 app.include_router(product_supplement_router)
 app.include_router(wash_label_router)
 app.include_router(business_opportunity_router)
+app.add_api_websocket_route("/ws/business-opportunity", websocket_business_opportunity)
 
 class PriceStrategy(BaseModel):
     percentage: float
@@ -134,6 +135,7 @@ class DoubanConfigRequest(BaseModel):
     openai_api_key: str = ""
     openai_base_url: str = ""
     openai_model: str = ""
+    use_wash_check: bool = False
 
 
 class TitleSourceTestRequest(BaseModel):
@@ -575,7 +577,8 @@ async def get_douban_config():
         "provider": provider,
         "openai_api_key": stored_openai_key,
         "openai_base_url": config_manager.get('douban.openai_base_url', 'https://api.deepseek.com') or '',
-        "has_key": has_key
+        "has_key": has_key,
+        "use_wash_check": config_manager.get('douban.use_wash_check', False)
     }
 
 @app.post("/api/config/douban")
@@ -601,6 +604,8 @@ async def update_douban_config(request: DoubanConfigRequest):
     else:
         config_manager.set('douban.openai_model', request.openai_model or '')
 
+    config_manager.set('douban.use_wash_check', request.use_wash_check)
+
     masked_key = ""
     if incoming_api_key:
         masked_key = incoming_api_key if len(incoming_api_key) <= 8 else f"{incoming_api_key[:6]}...{incoming_api_key[-4:]}"
@@ -618,7 +623,8 @@ async def update_douban_config(request: DoubanConfigRequest):
             "api_key": masked_key,
             "openai_api_key": masked_openai_key,
             "openai_base_url": request.openai_base_url or 'https://api.deepseek.com',
-            "has_key": bool((incoming_api_key and request.model) if request.provider == 'douban' else (incoming_openai_key and request.openai_model))
+            "has_key": bool((incoming_api_key and request.model) if request.provider == 'douban' else (incoming_openai_key and request.openai_model)),
+            "use_wash_check": request.use_wash_check
         }
     }
 
@@ -3110,7 +3116,7 @@ async def continue_excel_process(record_id: int, cursor: int = None):
         data_columns=record["data_columns"],
         prompt=record["prompt"],
         continue_from_record_id=record_id,
-        cursor=cursor,
+        cursor=cursor if cursor is not None else record.get("cursor", 0),
         test_mode=record.get("test_mode", False),
         max_title_length=record.get("max_title_length", 60),
         max_length_action=record.get("max_length_action", "truncate"),
@@ -3346,10 +3352,16 @@ async def run_excel_processor_task(
                 logger.info(f"[Excel] Progress: {idx+1}/{total}, completed={len(completed)}, failed={len(failed)}")
 
         logger.info(f"[Excel] Loop finished. Writing output... results count={len(results)}")
+        existing_output = None
+        if continue_from_record_id:
+            record = ExcelProcessRecordDAO.get_by_id(continue_from_record_id)
+            if record:
+                existing_output = record.get("output_path")
         output_path = excel_processor.write_excel(
             file_path, data, headers, file_path,
             header_row=header_row, title_column=title_column,
-            update_rows=results
+            update_rows=results,
+            existing_output_path=existing_output
         )
         logger.info(f"[Excel] write_excel returned: {output_path}")
 

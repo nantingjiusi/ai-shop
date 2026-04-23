@@ -943,7 +943,13 @@ class ProductUploader:
                     f"api_key={douban_config.get('api_key') or '-'}, "
                     f"client={douban_config.get('has_client') or 'no'}"
                 )
-                title = self.title_generator.generate_title(ocr_texts, product)
+
+                use_wash_check = config_manager.get("douban.use_wash_check", False)
+                if use_wash_check:
+                    self._emit_runtime_log("使用清洗检查模式生成标题")
+                    title = self.title_generator.generate_title_with_wash_check(ocr_texts, product)
+                else:
+                    title = self.title_generator.generate_title(ocr_texts, product)
                 title_source = "豆包API"
                 self._emit_runtime_log(f"通过豆包API生成标题: {title}")
 
@@ -1269,6 +1275,8 @@ class ProductUploader:
                 except Exception as e:
                     self._emit_runtime_log(f"填写货号失败: {e}")
 
+            await self._upload_wash_label_image(browser, product)
+
             fabric = product.get('fabric', [])
             if not fabric:
                 fabric = dom.get('fabric', [])
@@ -1288,8 +1296,6 @@ class ProductUploader:
                         input()
                     else:
                         raise
-
-            await self._upload_wash_label_image(browser, product)
 
             # 智能裁剪
             try:

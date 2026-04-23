@@ -55,7 +55,7 @@ class Database:
             CREATE TABLE IF NOT EXISTS config (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                updated_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -74,7 +74,7 @@ class Database:
                 status TEXT DEFAULT 'pending',
                 retry_count INTEGER DEFAULT 0,
                 error TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime')),
                 started_at TIMESTAMP,
                 completed_at TIMESTAMP,
                 reset_at TIMESTAMP
@@ -89,7 +89,7 @@ class Database:
                 shop_name TEXT,
                 sku TEXT,
                 title TEXT,
-                completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                completed_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -101,7 +101,7 @@ class Database:
                 status TEXT,
                 folder_path TEXT,
                 error TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -120,7 +120,7 @@ class Database:
                 task_id TEXT,
                 json_path TEXT,
                 detail_json TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -132,7 +132,7 @@ class Database:
                 status TEXT,
                 message TEXT,
                 json_path TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -146,7 +146,7 @@ class Database:
                 title TEXT,
                 price REAL DEFAULT 0,
                 error TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -155,8 +155,8 @@ class Database:
                 date TEXT PRIMARY KEY,
                 content TEXT DEFAULT '',
                 file_path TEXT DEFAULT '',
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                updated_at TIMESTAMP DEFAULT (datetime('now', 'localtime')),
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -168,8 +168,8 @@ class Database:
                 fixed_fee REAL DEFAULT 0,
                 min_profit REAL DEFAULT 0,
                 enabled INTEGER DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime')),
+                updated_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -192,8 +192,8 @@ class Database:
                 folder_path TEXT,
                 json_path TEXT UNIQUE,
                 shop_profile_id TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime')),
+                updated_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -211,8 +211,8 @@ class Database:
                 contract_end TEXT,
                 logo_image TEXT,
                 remarks TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime')),
+                updated_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -228,7 +228,7 @@ class Database:
                 is_primary INTEGER DEFAULT 0,
                 is_valid INTEGER DEFAULT 1,
                 last_used_at TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -238,7 +238,7 @@ class Database:
                 name TEXT NOT NULL,
                 color TEXT DEFAULT '#3b82f6',
                 sort_order INTEGER DEFAULT 0,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -251,8 +251,8 @@ class Database:
                 tags TEXT DEFAULT '',
                 is_pinned INTEGER DEFAULT 0,
                 view_count INTEGER DEFAULT 0,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime')),
+                updated_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -262,7 +262,7 @@ class Database:
                 task_id TEXT NOT NULL,
                 json_path TEXT NOT NULL,
                 size_chart_path TEXT NOT NULL,
-                supplemented_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                supplemented_at TEXT DEFAULT (datetime('now', 'localtime')),
                 UNIQUE(task_id)
             )
         ''')
@@ -272,7 +272,7 @@ class Database:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 json_path TEXT NOT NULL,
                 title TEXT NOT NULL,
-                cached_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                cached_at TEXT DEFAULT (datetime('now', 'localtime')),
                 UNIQUE(json_path)
             )
         ''')
@@ -298,7 +298,7 @@ class Database:
                 max_length_action TEXT DEFAULT 'truncate',
                 started_at TIMESTAMP,
                 completed_at TIMESTAMP,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
             )
         ''')
         columns = [row['name'] for row in self.fetchall("PRAGMA table_info(excel_process_records)")]
@@ -320,7 +320,7 @@ class Database:
             CREATE TABLE IF NOT EXISTS scrape_completed_offsets (
                 input_file TEXT NOT NULL,
                 offset INTEGER NOT NULL,
-                completed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                completed_at TEXT DEFAULT (datetime('now', 'localtime')),
                 PRIMARY KEY (input_file, offset)
             )
         ''')
@@ -333,7 +333,7 @@ class Database:
                 status TEXT DEFAULT 'pending',
                 title TEXT DEFAULT '',
                 item_id TEXT DEFAULT '',
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -359,8 +359,8 @@ class Database:
                 no_bleach INTEGER DEFAULT 1,
                 line_dry INTEGER DEFAULT 1,
                 no_dry_clean INTEGER DEFAULT 1,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime')),
+                updated_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -370,7 +370,7 @@ class Database:
                 template_id INTEGER NOT NULL,
                 fabric_text TEXT NOT NULL,
                 image_path TEXT NOT NULL,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                created_at TEXT DEFAULT (datetime('now', 'localtime')),
                 FOREIGN KEY (template_id) REFERENCES wash_label_templates(id),
                 UNIQUE(template_id, fabric_text)
             )
@@ -381,7 +381,7 @@ class Database:
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 output_dir TEXT NOT NULL DEFAULT 'uploads/wash_labels',
                 strategy_chain TEXT NOT NULL DEFAULT '[]',
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                updated_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 
@@ -397,7 +397,7 @@ class Database:
                 error TEXT,
                 started_at TEXT,
                 completed_at TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
         ''')
 

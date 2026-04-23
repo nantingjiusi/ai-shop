@@ -2,6 +2,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from config_manager import config_manager
+from text_washer import OcrQualityChecker
 
 try:
     from volcenginesdkarkruntime import Ark
@@ -456,6 +457,46 @@ class DoubanTitleGenerator:
             raise DoubanAPIError("模型未配置，请先在后台配置")
 
         cleaned_text = self._clean_source_texts(source_texts)
+        if not cleaned_text.strip():
+            raise DoubanAPIError("标题来源文本为空，无法生成标题")
+
+        prompt = self._build_prompt(cleaned_text, product_info)
+        title = self._call_api(prompt)
+        if not title or not title.strip():
+            raise DoubanAPIError("豆包 API 返回空标题，请检查 API 配置")
+
+        final_title = self._ensure_product_type_in_title(title.strip(), source_texts)
+        shop_name = (product_info or {}).get("shop_name", "")
+        shop_id = (product_info or {}).get("shop_profile_id", "") or (product_info or {}).get("shop_id", "")
+        _, required_keywords, _, _ = self._get_shop_prompt_config(shop_name, shop_id)
+        final_title = self._ensure_required_keywords(final_title, required_keywords)
+        return final_title
+
+    def generate_title_with_wash_check(
+        self,
+        source_texts: List[str],
+        product_info: Dict = None,
+        quality_threshold: float = 0.3,
+    ) -> str:
+        self._reload_runtime_config()
+        if self.provider == "douban":
+            if not self.api_key:
+                raise DoubanAPIError("豆包 API Key 未配置，请先在后台配置")
+        else:
+            if not self.openai_api_key:
+                raise DoubanAPIError("OpenAI 兼容 API Key 未配置，请先在后台配置")
+        if not self.model:
+            raise DoubanAPIError("模型未配置，请先在后台配置")
+
+        checker = OcrQualityChecker(min_chinese_ratio=quality_threshold)
+        texts_to_check = [{"file": f"text_{i}", "original": t} for i, t in enumerate(source_texts)]
+        quality_result = checker.check_batch(texts_to_check)
+
+        if quality_result["is_qualified"]:
+            cleaned_text = self._clean_source_texts([quality_result["combined_text"]])
+        else:
+            cleaned_text = self._clean_source_texts(source_texts)
+
         if not cleaned_text.strip():
             raise DoubanAPIError("标题来源文本为空，无法生成标题")
 

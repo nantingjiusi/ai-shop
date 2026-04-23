@@ -376,7 +376,7 @@ async function handleRetryFailed() {
 
 async function handleContinueProcess(recordId, cursor = null) {
   try {
-    const record = records.value.find(r => r.id === recordId)
+    const record = processRecords.value.find(r => r.id === recordId)
     if (record) {
       config.value.testMode = record.test_mode || false
       config.value.maxTitleLength = record.max_title_length || 60

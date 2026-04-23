@@ -12,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, WebSocket
 from pydantic import BaseModel
 
 import sys
@@ -41,10 +41,62 @@ automation_state = {
         "total": 0,
         "current_keyword": "",
         "logs": []
-    }
+    },
+    "ws_clients": []
 }
 automation_lock = threading.Lock()
+ws_broadcast_lock = threading.Lock()
 thread_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="business_opp_")
+
+
+async def broadcast_automation_status():
+    with ws_broadcast_lock:
+        if automation_state["ws_clients"]:
+            data = {
+                "running": automation_state["running"],
+                "headless": automation_state["headless"],
+                "progress": automation_state["progress"].copy()
+            }
+            disconnected = []
+            for client in automation_state["ws_clients"]:
+                try:
+                    await client.send_json(data)
+                except Exception:
+                    disconnected.append(client)
+            for client in disconnected:
+                automation_state["ws_clients"].remove(client)
+
+
+def broadcast_automation_status_sync():
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            asyncio.create_task(broadcast_automation_status())
+        else:
+            loop.run_until_complete(broadcast_automation_status())
+    except Exception:
+        pass
+
+
+async def websocket_business_opportunity(websocket: WebSocket):
+    await websocket.accept()
+    automation_state["ws_clients"].append(websocket)
+    try:
+        await websocket.send_json({
+            "running": automation_state["running"],
+            "headless": automation_state["headless"],
+            "progress": automation_state["progress"].copy()
+        })
+
+        while True:
+            data = await websocket.receive()
+            if "text" in data and data["text"] == "ping":
+                await websocket.send_text("pong")
+    except Exception:
+        pass
+    finally:
+        if websocket in automation_state["ws_clients"]:
+            automation_state["ws_clients"].remove(websocket)
 
 
 def get_shanghai_time():
@@ -112,6 +164,8 @@ def log_message(msg: str, level: str = "INFO"):
 
         if len(automation_state["progress"]["logs"]) > 500:
             automation_state["progress"]["logs"] = automation_state["progress"]["logs"][-500:]
+
+    broadcast_automation_status_sync()
 
 
 async def select_opportunity_keyword(page, keyword: str) -> bool:

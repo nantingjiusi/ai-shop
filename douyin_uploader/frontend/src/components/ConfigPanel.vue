@@ -48,6 +48,7 @@ const doubanHasKey = ref(false)
 const doubanPromptTemplate = ref('')
 const doubanRequiredKeywords = ref('')
 const doubanExtraPrompt = ref('')
+const doubanUseWashCheck = ref(false)
 const testing = ref(false)
 const doubanProvider = ref('douban')
 const doubanOpenaiApiKey = ref('')
@@ -183,6 +184,7 @@ async function loadDoubanConfig() {
   doubanOpenaiApiKey.value = doubanConfig.openai_api_key || ''
   doubanOpenaiBaseUrl.value = doubanConfig.openai_base_url || 'https://api.deepseek.com'
   doubanOpenaiModel.value = doubanConfig.openai_model || ''
+  doubanUseWashCheck.value = doubanConfig.use_wash_check || false
 }
 
 async function saveStrategyItem() {
@@ -336,7 +338,8 @@ async function saveDoubanConfig() {
       provider: doubanProvider.value,
       openai_api_key: doubanOpenaiApiKey.value,
       openai_base_url: doubanOpenaiBaseUrl.value,
-      openai_model: doubanOpenaiModel.value
+      openai_model: doubanOpenaiModel.value,
+      use_wash_check: doubanUseWashCheck.value
     })
     await store.updateConfig('douban.extra_prompt', doubanExtraPrompt.value || '')
     const keywords = (doubanRequiredKeywords.value || '')
@@ -734,6 +737,12 @@ onMounted(async () => {
         </NFormItem>
         <NFormItem label="补充提示词" size="small">
           <NInput v-model:value="doubanExtraPrompt" placeholder="例如：强调宽松版型、春季新款" />
+        </NFormItem>
+        <NFormItem label="OCR 清洗检查" size="small">
+          <NSwitch v-model:value="doubanUseWashCheck">
+            <template #checked>开启</template>
+            <template #unchecked>关闭</template>
+          </NSwitch>
         </NFormItem>
         <NSpace align="center" justify="space-between" wrap>
           <NSpace>
